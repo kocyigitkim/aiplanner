@@ -4,9 +4,36 @@
 
 AIPlanner shows the project plan, task progress, and test results in VS Code. You can use Codex or Claude Code to do a task. You decide when to accept the result.
 
-[Download v0.9.1](https://github.com/kocyigitkim/aiplanner/releases/download/v0.9.1/codex-plan-manager-0.9.1.vsix) · [Installation guide](INSTALL.md) · [Codex CLI](INSTALL.md#codex-cli) · [Claude Code](INSTALL.md#claude-code)
+[Download v0.10.5](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.5/codex-plan-manager-0.10.5.vsix) · [Installation guide](INSTALL.md) · [Codex CLI](INSTALL.md#codex-cli) · [Claude Code](INSTALL.md#claude-code)
 
 The task screens show sample data in VS Code.
+
+## Project Memory and Impact Analysis
+
+[Version 0.10.5](INSTALL.md#upgrade-to-version-0105) adds **Project Memory** below the development plan.
+Open a record to review its task, files, tests, and decisions.
+Use **Impact Analysis** before a change to identify related tasks and tests.
+Check the evidence before you approve a finding for use by Codex or Claude Code.
+
+Right-click a task. Select **Record a Decision, Rule, or Change Request**.
+Enter the reason for each decision or rule. For a change request, enter the request ID.
+Select the other tasks that need a change. Enter one proposed replacement for each task.
+Open **Impact Analysis** to compare the previous value with the proposal.
+Tasks with related files or dependencies can require review. The request does not change the plan.
+
+New runs store the task requirements, acceptance criteria, design limits, and task rules.
+Open **Memory details** to compare the saved values with the current values.
+For older runs, the report shows only the available information.
+
+## Plan work with Codex or Claude Code
+
+Select a planning provider. Check the proposed decisions, alternatives, rules, design limits,
+files, affected tasks, and change requests in the preview. Check the dependency paths and tests.
+Approve the plan only if the scope is correct.
+
+Each new AI task needs at least two acceptance criteria. The agent must read the task and
+check its impact before it starts work through MCP. If the task scope changes during the run,
+check the revised plan and start a new run. Supply evidence for each criterion before acceptance.
 
 ## Find the next task
 

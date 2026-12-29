@@ -4,15 +4,15 @@
 
 Use VS Code 1.120.0 or later. You can make a local plan without an AI account.
 
-The installation images show VS Code on macOS. Some images show version 0.9.0. Install version 0.9.1.
+The installation images show VS Code on macOS. Some images show version 0.9.0. For an existing installation, see [Upgrade to version 0.10.5](#upgrade-to-version-0105).
 
 To open the Command Palette, press **Command + Shift + P** on macOS. On Windows or Linux, press **Ctrl + Shift + P**.
 
 ## 1. Get the VSIX file
 
-[Download codex-plan-manager-0.9.1.vsix](https://github.com/kocyigitkim/aiplanner/releases/download/v0.9.1/codex-plan-manager-0.9.1.vsix).
+[Download codex-plan-manager-0.10.5.vsix](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.5/codex-plan-manager-0.10.5.vsix).
 
-If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/tag/v0.9.1), select the VSIX file under **Assets**. Do not select a source code archive.
+If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/tag/v0.10.5), select the VSIX file under **Assets**. Do not select a source code archive.
 
 ![The VSIX file in the VS Code Explorer](assets/download.jpg)
 
@@ -36,7 +36,7 @@ If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/
 4. Open **Extensions**.
 5. Enter `@installed Codex Plan Manager` in the search box.
 6. Select **Codex Plan Manager**.
-7. Make sure that **Version** is **0.9.1** and **Source** is **VSIX**.
+7. Make sure that **Version** is **0.10.5** and **Source** is **VSIX**.
 
 ![The extension details show version 0.9.0 and the VSIX source](assets/version.jpg)
 
@@ -224,3 +224,61 @@ For a command with a different label, open **Keyboard Shortcuts** in VS Code. En
 6. Restart VS Code.
 
 [Return to AIPlanner](README.md)
+
+### Noninteractive Codex runs
+
+Check that the local Plan Manager server has the correct path. If you trust this server,
+allow the two read-only checks in its existing `[mcp_servers.plan_manager]` section in `~/.codex/config.toml`.
+
+```toml
+tools.get_task_memory.approval_mode = "approve"
+tools.analyze_impact.approval_mode = "approve"
+```
+
+Start a new Codex session. Keep approval for other tools unchanged.
+
+## Upgrade to version 0.10.5
+
+1. Select **Extensions: Install from VSIX...**.
+2. Select **codex-plan-manager-0.10.5.vsix**.
+3. Run **Developer: Reload Window**.
+4. Open **Plan Manager**.
+5. Find **Project Memory** below **Development plan**.
+6. If you use Codex, check the path with `codex mcp get plan_manager`.
+7. Make sure that the path points to the new extension folder.
+
+### Project Memory
+
+Use a trusted folder. The extension saves records in `.aiplanner/memory`.
+Review the records before you share them. Filters cannot detect all secrets.
+Add `.aiplanner/` to the project ignore file if the records must stay local.
+
+1. Select **Manage project memory**.
+2. Select **Import task history** to review earlier runs.
+3. Select **Scan tracked files** to examine JavaScript, TypeScript, HTML, and CSS references.
+4. Select a record to inspect its files and evidence.
+   Select **Report actions** to edit or review the record.
+5. Check the evidence before you select **Verify**.
+
+Use **Search project memory** to filter the list. Use **Clear memory filters** to show all active records.
+Changes to linked files can invalidate approval. Review outdated records before you use them again.
+
+### Impact Analysis
+
+1. Open a file that you plan to change.
+2. Open the task menu in **Development plan**.
+3. Select **Impact Analysis**.
+4. Select **Report actions** to open a file or a task.
+5. Check the dependency paths, test results, and missing evidence.
+
+An impact report does not start a task. Dynamic imports and files outside Git can require a manual check.
+
+### Recovery
+
+1. Select **Manage project memory**.
+2. Select **Back up memory**.
+3. Select a new JSON file outside the project.
+4. To recover records, select **Restore memory**.
+5. Review the conflicts before you select **Restore**.
+
+The extension keeps the previous folder under `.aiplanner`. A restore does not delete unrelated records.
