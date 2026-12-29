@@ -1,3 +1,5 @@
+import { checkEnglish } from './english'
+import { structured } from './planScope'
 import { registerMemoryView } from './memoryView'
 import { Changes } from './events'
 import { editEdge, saveDates } from './roadmap'
@@ -468,6 +470,7 @@ export function activate(context: v.ExtensionContext) {
       validateInput: (s) => (s.trim() ? '' : 'Enter a title.'),
     })
     if (title) {
+      checkEnglish(title, 'title')
       const created = store.create(i, title)
       delete filter.text
       delete filter.sprint
@@ -480,8 +483,37 @@ export function activate(context: v.ExtensionContext) {
     if (i.kind === 'project') return
     const title = await v.window.showInputBox({ prompt: 'Title', value: i.title })
     if (!title) return
-    const description = await v.window.showInputBox({ prompt: 'Description', value: i.description })
-    if (description === undefined) return
+    if (title !== i.title) checkEnglish(title, 'title')
+    let description = i.description
+    if (i.kind === 'task' && structured(description)) {
+      const lines = description.split('\n')
+      const selected = await v.window.showQuickPick(
+        [
+          { label: 'Keep the requirements', index: -1 },
+          ...lines.map((line, index) => ({ label: line.split(' · ')[0], index })),
+        ],
+        { title: 'Select a field to edit' },
+      )
+      if (!selected) return
+      if (selected.index >= 0) {
+        const line = lines[selected.index]
+        const split = line.indexOf(' · ')
+        const prefix = split < 0 ? '' : line.slice(0, split + 3)
+        const value = await v.window.showInputBox({
+          prompt: selected.label,
+          value: line.slice(prefix.length),
+        })
+        if (value === undefined) return
+        if (value !== line.slice(prefix.length)) checkEnglish(value, selected.label)
+        lines[selected.index] = prefix + value
+        description = lines.join('\n')
+      }
+    } else {
+      const value = await v.window.showInputBox({ prompt: 'Description', value: description })
+      if (value === undefined) return
+      if (value !== description) checkEnglish(value, 'description')
+      description = value
+    }
     const criteria =
       i.kind === 'task'
         ? await v.window.showInputBox({
@@ -490,6 +522,7 @@ export function activate(context: v.ExtensionContext) {
           })
         : ''
     if (criteria !== undefined) {
+      if (criteria !== i.criteria) checkEnglish(criteria, 'acceptance criteria')
       store.edit(i, { title, description, criteria })
       refresh()
     }

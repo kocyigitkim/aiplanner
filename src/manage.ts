@@ -1,3 +1,4 @@
+import { checkEnglish } from './english'
 import { claudeArgs } from './claude'
 import { defaults, designFindings, audit, signature, currentDesign } from './standards'
 import { designMode } from './design'
@@ -325,6 +326,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
         placeHolder: 'Verification evidence',
       })
       if (text === undefined) return
+      checkEnglish(text, 'verification evidence')
       evidence.push(text)
     }
     if (path && ((await cleanHead(path)) !== reviewed || (await cleanHead(root)) !== base))

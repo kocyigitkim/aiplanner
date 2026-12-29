@@ -207,7 +207,11 @@ export function board(s: Store, root: Item) {
             .join('')
           const fields = (t.description || '')
             .split('\n')
-            .filter((l) => /^(Decision|Expected files|Technical requirements) · /.test(l))
+            .filter((l) =>
+              /^(Decision|Expected files|Technical requirements|Implementation steps|Constraints|Edge cases|Definition of done|Validation procedure|Rollback strategy) · /.test(
+                l,
+              ),
+            )
           return (
             '<div class="inspector" data-inspector="' +
             esc(t.id) +
