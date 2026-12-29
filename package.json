@@ -6,7 +6,7 @@
     "type": "git",
     "url": "https://github.com/kocyigitkim/aiplanner.git"
   },
-  "version": "0.10.5",
+  "version": "0.10.6",
   "publisher": "local",
   "private": true,
   "engines": {
@@ -592,7 +592,7 @@
         },
         {
           "command": "pm.reportActions",
-          "when": "resourceScheme == plan-memory"
+          "when": "resourceScheme == plan-memory || activeWebviewPanelId == pm.memoryReport"
         }
       ],
       "view/title": [
@@ -847,7 +847,7 @@
       "editor/title": [
         {
           "command": "pm.reportActions",
-          "when": "resourceScheme == plan-memory",
+          "when": "resourceScheme == plan-memory || activeWebviewPanelId == pm.memoryReport",
           "group": "navigation"
         }
       ]

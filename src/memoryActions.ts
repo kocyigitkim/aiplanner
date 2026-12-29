@@ -1,3 +1,4 @@
+import { memoryReport } from './memoryReport'
 import { reportRequirements, trace, taskSnapshot, affected, requestLines } from './memoryTrace'
 import * as v from 'vscode'
 import { Store, Item } from './store'
@@ -53,14 +54,129 @@ export function memoryActions(
       },
     ),
   )
+  let panel: v.WebviewPanel | undefined
+  let active: Pick<Report, 'project' | 'actions'> | undefined
+  let receiver: v.Disposable | undefined
+  context.subscriptions.push({
+    dispose() {
+      panel?.dispose()
+    },
+  })
   register('reportActions', async (p, uri?: v.Uri) => {
     const key = (uri ?? v.window.activeTextEditor?.document.uri)?.toString()
-    const report = key && docs.get(key)
+    const report = !uri && panel?.active ? active : key && docs.get(key)
     if (!report || report.project !== p)
       throw Error('Open the report again in the selected project.')
     await report.actions()
   })
   async function show(
+    p: string,
+    title: string,
+    summary: string[],
+    sections: [string, string[]][],
+    actions: () => Promise<void>,
+    item: Item | undefined,
+    row: MemoryRecord | undefined,
+    analysis: ReturnType<typeof impact> | undefined,
+    requirements: string[],
+    evidence: string[],
+    ids: string[],
+  ) {
+    if (p !== project() || !v.workspace.isTrusted) return
+    const items = s.list(p)
+    const linked = requirements
+      .join('\n')
+      .split('\n')
+      .filter((x) => x.startsWith('Affected tasks · '))
+      .join(' ')
+    const tasks = items.filter(
+      (t) =>
+        t.kind === 'task' && t.id !== item?.id && (ids.includes(t.id) || linked.includes(t.id)),
+    )
+    const files = [...new Set(row ? row.files.map((f) => f.path) : (analysis?.chains.flat() ?? []))]
+    const historyByRun = new Map(
+      rows()
+        .filter(
+          (r) =>
+            r.task === item?.id &&
+            r.category === 'Task history' &&
+            !['Archived', 'Rejected', 'Outdated'].includes(r.state),
+        )
+        .map((r) => [r.run, r]),
+    )
+    const history =
+      row ??
+      (item
+        ? s
+            .all<{ id: string }>(
+              'SELECT id FROM runs WHERE task=? ORDER BY started DESC,rowid DESC',
+              item.id,
+            )
+            .map((run) => historyByRun.get(run.id))
+            .find(Boolean)
+        : undefined) ??
+      (historyByRun.size === 1 ? [...historyByRun.values()][0] : undefined)
+    const alternate = row
+      ? item
+        ? 'Impact Analysis'
+        : undefined
+      : history
+        ? 'Project Memory'
+        : undefined
+    const html = memoryReport({
+      summary,
+      sections,
+      files,
+      related: tasks.map((t) => t.title),
+      risk: analysis?.risk,
+      requirements,
+      evidence: row ? evidence : (history?.evidence ?? []),
+      category: row?.category,
+      alternate,
+      proposed: row ? undefined : analysis?.proposed,
+      observed: row ? undefined : analysis?.observed,
+      sprint: items.find((t) => t.id === item?.parent)?.title,
+    })
+    if (!panel) {
+      panel = v.window.createWebviewPanel('pm.memoryReport', title, v.ViewColumn.Active, {
+        enableScripts: true,
+        localResourceRoots: [],
+        retainContextWhenHidden: true,
+      })
+      panel.onDidDispose(() => {
+        receiver?.dispose()
+        panel = undefined
+        active = undefined
+      })
+    } else {
+      panel.title = title
+      panel.reveal()
+    }
+    active = { project: p, actions }
+    receiver?.dispose()
+    const handlers = new Map<string, () => Promise<unknown>>([
+      ['actions', actions],
+      ['text', () => showText(p, title, summary, sections, actions)],
+    ])
+    files.forEach((f, i) => handlers.set('file' + i, () => open(p, 'file', f)))
+    tasks.forEach((t, i) => handlers.set('task' + i, () => open(p, 'task', t.id)))
+    if (alternate)
+      handlers.set('switch', async () =>
+        row
+          ? v.commands.executeCommand('pm.impact', item)
+          : v.commands.executeCommand('pm.memoryRecord', { project: p, row: history }),
+      )
+    receiver = panel.webview.onDidReceiveMessage(async (key) => {
+      if (!panel?.active || project() !== p || !v.workspace.isTrusted) return
+      try {
+        await handlers.get(key)?.()
+      } catch (e) {
+        void v.window.showErrorMessage(e instanceof Error ? e.message : 'Cannot open the report.')
+      }
+    })
+    panel.webview.html = html
+  }
+  async function showText(
     p: string,
     title: string,
     summary: string[],
@@ -268,6 +384,12 @@ export function memoryActions(
         const choice = await v.window.showQuickPick(choices, { title: 'Open a file or task' })
         if (choice) await open(p, choice.kindName, choice.value)
       },
+      i,
+      undefined,
+      report,
+      report.requirements,
+      [],
+      choices.filter((c) => c.kindName === 'task').map((c) => c.value),
     )
   })
   register('memoryRecord', async (p, arg) => {
@@ -333,6 +455,13 @@ export function memoryActions(
     const outside = evidence.filter((e) => e.startsWith('Outside scope · '))
     const display = evidence.filter((e) => !refs.includes(e) && !outside.includes(e))
     const details = await inspectSymbols(projectRoot(s, p), { ...row, evidence })
+    let analysis: ReturnType<typeof impact> | undefined
+    if (item)
+      try {
+        analysis = impact(s, item)
+      } catch {
+        /* A saved record remains readable without a live analysis. */
+      }
     await show(
       p,
       'Memory details',
@@ -404,13 +533,20 @@ export function memoryActions(
           input,
         )
         refresh()
-        if (v.window.activeTextEditor?.document.uri.scheme !== 'plan-memory') return
+        if (!panel?.active && v.window.activeTextEditor?.document.uri.scheme !== 'plan-memory')
+          return
         if (action === 'Archive') {
           await v.commands.executeCommand('workbench.action.closeActiveEditor')
           return
         }
         await v.commands.executeCommand('pm.memoryRecord', arg)
       },
+      item,
+      row,
+      analysis,
+      row.snapshot ?? info?.requirements ?? [],
+      display,
+      [...ids, ...(analysis?.tasks ?? [])],
     )
   })
   return { register, show }
