@@ -15,7 +15,7 @@ test('20 tasks, filter, reorder, archive, history and markup escaping', (t) => {
     if (n < 12) s.edit(item, { status: 'done' })
   }
   const data = tree(s.list(p.id), { sprint: b.id, text: 'Madde 19', status: 'pending' })
-  assert.equal(data.progress(p.id).label, '12/20 · %60')
+  assert.equal(data.progress(p.id).label, '12/20 · 60%')
   assert.equal(data.progress(c.id).label, '0/0')
   assert.deepEqual(data.items.map((i) => i.id).sort(), [p, a, b, item].map((i) => i.id).sort())
   assert.equal(tree(s.list(p.id), { text: item.id }).items.length, 4)
@@ -42,31 +42,31 @@ test('Codex panel renders only the active run controls and separates history and
   const p = s.project(process.cwd(), 'Demo')
   const a = s.create(
     s.create(s.create(p, 'F'), 'S'),
-    'Görev',
+    'Task',
     '<img src=x onerror="alert(1)">',
     'Dosya kaydı',
   )
   const current = () => s.get(p.id, a.id)
   assert.match(details(s, a), /class="primary" data-action="native"/)
-  assert.match(details(s, a), /App Server ile çalıştır/)
+  assert.match(details(s, a), /Run with App Server/)
   const run = start(s, a, 'App Server', 'thread', 'turn')
   const live = new Live()
   live.runId = run.id
   live.update('turn/started', {})
   live.update('item/agentMessage/delta', { delta: '<live text>' })
   const html = details(s, current(), live)
-  assert.match(html, /Codex canlı/)
+  assert.match(html, /Codex live/)
   assert.match(html, /data-action="openThread"/)
   assert.match(html, /data-action="steer"/)
   assert.match(html, /data-action="interrupt"/)
   assert.doesNotMatch(html, /<img|<live text>|data-action="develop"/)
   assert.match(details(s, current(), undefined), /data-action="reconnect"/)
   const old = details(s, current(), live, run.id)
-  assert.doesNotMatch(old, /id="output"|data-action="steer"|Codex canlı/)
+  assert.doesNotMatch(old, /id="output"|data-action="steer"|Codex live/)
   live.update('turn/completed', {})
   finish(s, current(), 'review')
   assert.match(details(s, current(), live), /data-action="complete"/)
-  assert.doesNotMatch(details(s, current(), live), /Codex canlı/)
+  assert.doesNotMatch(details(s, current(), live), /Codex live/)
   assert.notEqual(documentHtml(false), documentHtml(false))
   assert.doesNotMatch(documentHtml(true), /unsafe-inline|unsafe-eval/)
 })
@@ -78,21 +78,21 @@ test('responsive panel keeps accessible labels, scoped progress and optional det
   const sprint = s.create(phase, 'Sprint')
   const task = s.create(sprint, 'Seçili')
   s.edit(s.create(sprint, 'Tamamlanan'), { status: 'done' })
-  s.edit(s.create(sprint, 'Arşiv'), { archived: 1 })
+  s.edit(s.create(sprint, 'Archive'), { archived: 1 })
   s.create(s.create(phase, 'Başka sprint'), 'Ek görev')
   const html = details(s, task)
   assert.match(html, /role="progressbar"[^>]+aria-valuenow="1"[^>]+aria-valuemax="2"/)
-  assert.match(html, /%50/)
+  assert.match(html, /50%/)
   assert.ok(!html.split('id="connections"')[0].includes(task.id))
   assert.ok(html.split('id="connections"')[1].includes(task.id))
-  assert.doesNotMatch(html, /Çalışma geçmişi|Henüz işlem yok|<h2>Dosyalar/)
+  assert.doesNotMatch(html, /Run history|No activity|<h2>Files/)
   const summary = details(s, sprint)
-  assert.doesNotMatch(summary, /0\/0|0 engelli|Arşiv|Ek görev/)
-  assert.match(summary, /1\/2 görev tamamlandı/)
+  assert.doesNotMatch(summary, /0\/0|0 blocked|Archive|Additional task/)
+  assert.match(summary, /1\/2 tasks complete/)
   const compact = details(s, task, undefined, undefined, true, true)
-  assert.match(compact, /aria-label="Ayrıntıları aç"/)
-  assert.match(compact, /aria-label="Resmi Codex sohbetinde çalış"/)
-  assert.doesNotMatch(compact, /Bağlantılar|Görev kimliği/)
+  assert.match(compact, /aria-label="Open details"/)
+  assert.match(compact, /aria-label="Open Codex chat"/)
+  assert.doesNotMatch(compact, /Links|Task ID/)
 })
 test('task and sprint show live step progress without crediting unverified work or mixing retries', (t) => {
   const { start, finish } = require('../out/tasks')
@@ -116,9 +116,9 @@ test('task and sprint show live step progress without crediting unverified work 
     { step: 'c', status: 'pending' },
   ]
   emit('turn/plan/updated', { plan })
-  assert.match(details(s, get(), live), /1\. adım çalışıyor/)
+  assert.match(details(s, get(), live), /Step 1 in progress/)
   live.pendingApprovals = 1
-  assert.match(details(s, get(), live), /İzin bekleniyor/)
+  assert.match(details(s, get(), live), /Waiting for permission/)
   live.pendingApprovals = 0
   plan[0].status = 'completed'
   plan[1].status = 'in_progress'
@@ -135,17 +135,17 @@ test('task and sprint show live step progress without crediting unverified work 
   for (const i of [get(), sprint])
     for (const compact of [true, false]) {
       const html = details(s, i, live, undefined, true, compact)
-      assert.match(html, /%33/)
-      assert.match(html, /1\/3 adım tamamlandı/)
+      assert.match(html, /33%/)
+      assert.match(html, /1\/3 steps complete/)
       assert.match(html, /Sprint 0\/2/)
       assert.match(html, /aria-valuenow="1"[^>]+aria-valuemax="3"/)
     }
   assert.equal(tree(s.list(root.id)).progress(sprint.id).done, 0)
   finish(s, get(), 'review')
-  assert.match(details(s, get()), /%33/)
+  assert.match(details(s, get()), /33%/)
   start(s, get(), 'App Server', 'second', 'new')
-  assert.doesNotMatch(details(s, get(), live), /%33/)
-  assert.match(details(s, get(), undefined, run.id), /%33/)
+  assert.doesNotMatch(details(s, get(), live), /33%/)
+  assert.match(details(s, get(), undefined, run.id), /33%/)
 })
 test('restricted workspace retains editing and hides unavailable external actions', (t) => {
   const s = new Store(':memory:')
@@ -155,7 +155,7 @@ test('restricted workspace retains editing and hides unavailable external action
     task = s.create(sp, 'Test')
   for (const item of [p, sp, task]) {
     const html = details(s, item, undefined, undefined, false)
-    assert.match(html, /Kısıtlı mod/)
+    assert.match(html, /Restricted mode/)
     assert.match(html, /data-action="(edit|add)"/)
     assert.doesNotMatch(
       html,

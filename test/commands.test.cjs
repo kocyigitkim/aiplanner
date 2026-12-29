@@ -130,7 +130,7 @@ async function fixture(t, replies = []) {
     workspaceFolders: [{ name: project.title, uri: { scheme: 'file', fsPath: workspace } }],
   }
   api.window = {
-    showWarningMessage: async () => (accept ? 'Başlat' : undefined),
+    showWarningMessage: async () => (accept ? 'Start' : undefined),
     showInformationMessage: () => {},
     showErrorMessage: assert.fail,
   }
@@ -204,10 +204,10 @@ async function fixture(t, replies = []) {
 }
 test('panel command gates, double invocation and exact retry history', async (t) => {
   const { api, store, a, get, call, requests, workspace, reopen } = await fixture(t)
-  await assert.rejects(call('develop', a), /güveni/)
+  await assert.rejects(call('develop', a), /trust/i)
   api.workspace.isTrusted = true
   const first = call('develop', a)
-  await assert.rejects(call('develop', a), /Başka/)
+  await assert.rejects(call('develop', a), /A run is active/)
   await first
   await until(() => get(a).status === 'review')
   assert.equal(store.all('SELECT * FROM runs').length, 1)
@@ -290,7 +290,7 @@ test('generate → develop → test → complete → report with dependent task'
   api.window.showInformationMessage = async () => undefined
   await call('generate', seed)
   assert.ok(!store.list(seed.project).some((x) => x.title === row.title))
-  api.window.showInformationMessage = async () => 'Planı ekle'
+  api.window.showInformationMessage = async () => 'Add plan'
   await call('generate', seed)
   const [a, b] = [row.title, 'Dependent'].map((title) =>
     store.list(seed.project).find((x) => x.title === title),
@@ -366,11 +366,11 @@ test('generate → develop → test → complete → report with dependent task'
   assert.ok(ready(store, b.id))
   const report = await call('report', a)
   assert.match(report, /smoke.cjs/)
-  assert.match(report, /1\/2 görev tamamlandı/)
+  assert.match(report, /1\/2 tasks complete/)
   assert.ok(proof.duration > 0)
   assert.equal(proof.run, store.all('SELECT id FROM runs')[0].id)
   const html = require('../out/details').details(store, get(a), undefined, proof.run)
-  assert.ok(html.includes(task.name + ' · ' + proof.duration + ' ms · Geçti'))
+  assert.ok(html.includes(task.name + ' · ' + proof.duration + ' ms · Passed'))
 })
 test('CLI uses apply_patch and exec_command to write and run a Node file in the isolated workspace', async (t) => {
   const tool = (name, args) => ({
@@ -425,7 +425,7 @@ test('CLI command permission is displayed, declined, recorded and blocks the spr
   api.workspace.isTrusted = true
   const dialogs = []
   api.window.showWarningMessage = async (title, opts, choice) => {
-    if (choice === 'Başlat') return choice
+    if (choice === 'Start') return choice
     dialogs.push({ title, opts, choice })
     return undefined
   }
@@ -433,18 +433,18 @@ test('CLI command permission is displayed, declined, recorded and blocks the spr
   await until(() => get(a).status !== 'pending' && get(a).status !== 'running')
   assert.equal(dialogs.length, 1, JSON.stringify(store.all('SELECT tool,result FROM activity')))
   assert.match(dialogs[0].opts.detail, /PLAN_TEST/)
-  assert.match(dialogs[0].opts.detail, /Kararınız bekleniyor/)
-  assert.doesNotMatch(dialogs[0].opts.detail, /60 saniye/)
+  assert.match(dialogs[0].opts.detail, /A decision is necessary/)
+  assert.doesNotMatch(dialogs[0].opts.detail, /60 seconds/)
   assert.equal(dialogs[0].opts.modal, true)
   assert.equal(get(a).status, 'blocked')
   assert.equal(state(), 'paused')
   assert.equal(get(b).status, 'pending')
-  assert.equal(store.all("SELECT * FROM activity WHERE tool='İzin'").length, 1)
-  api.window.showQuickPick = async (choices) => choices.find((x) => x === 'Atla')
+  assert.equal(store.all("SELECT * FROM activity WHERE tool='Permission'").length, 1)
+  api.window.showQuickPick = async (choices) => choices.find((x) => x === 'Skip')
   await call('resume', sprint)
   await until(() => get(b).status === 'review')
   assert.equal(get(a).status, 'blocked')
-  assert.equal(store.all("SELECT summary FROM activity WHERE tool='Kuyruk'")[0].summary, 'Atla')
+  assert.equal(store.all("SELECT summary FROM activity WHERE tool='Queue'")[0].summary, 'Skip')
 })
 test('bind command, explicit consent, selected session and project only, unbind and chat copy', async (t) => {
   const { api, a, b, workspace, call, reopen, store, get } = await fixture(t)
@@ -462,7 +462,7 @@ test('bind command, explicit consent, selected session and project only, unbind 
   api.window.showInputBox = async () => 'session1'
   await call('bind', a)
   assert.equal(invoke('session1'), '')
-  api.window.showWarningMessage = async () => 'Bağla'
+  api.window.showWarningMessage = async () => 'Link'
   await call('bind', a)
   reopen()
   assert.equal(invoke('session2'), '')
@@ -488,7 +488,7 @@ test('bind command, explicit consent, selected session and project only, unbind 
   api.window.showInformationMessage = async () => undefined
   assert.equal(await call('chat', a), false)
   assert.equal(clipboard, undefined)
-  api.window.showInformationMessage = async () => 'Kopyala'
+  api.window.showInformationMessage = async () => 'Copy'
   assert.equal(await call('chat', a), false)
   assert.equal(clipboard, ctx)
 })
@@ -526,7 +526,7 @@ test('file approval dialog identifies the file and rejects a dismissed request',
   }
   await call('develop', a)
   await until(() => get(a).status === 'blocked')
-  assert.match(dialog.title, /Dosya/)
+  assert.match(dialog.title, /file change/)
   assert.ok(dialog.opts.modal)
   assert.ok(dialog.opts.detail.includes('demo.js'))
 })
@@ -677,16 +677,16 @@ test('generate command edits before commit, cancel, duplicate replay', async (t)
         ? JSON.stringify([{ ...JSON.parse(content)[0], title: 'edited', minutes: 37 }])
         : content,
   })
-  const actions = [undefined, 'Düzenle', 'Önizle', 'Planı ekle', 'Düzenle', 'Önizle', 'Planı ekle']
+  const actions = [undefined, 'Edit', 'Preview', 'Add plan', 'Edit', 'Preview', 'Add plan']
   api.window.showInformationMessage = async () => actions.shift()
   await call('generate', a)
   assert.equal(store.all('select * from imports').length, 0)
   await call('generate', a)
   assert.match(
     store.all("select description from items where title='edited'")[0].description,
-    /37 dk/,
+    /37 min/,
   )
-  await assert.rejects(call('generate', a), /zaten/)
+  await assert.rejects(call('generate', a), /already/)
   assert.equal(store.all('select * from imports').length, 1)
 })
 test('managed worktree runs Node in each branch, pins approval, rejects drift and cleans only merged tree', async (t) => {
@@ -777,11 +777,11 @@ test('managed worktree runs Node in each branch, pins approval, rejects drift an
   await call('complete', a)
   assert.equal(get(a).status, 'done')
   await git(workspace, 'commit', '--allow-empty', '-m', 'new target')
-  await assert.rejects(call('merge', a), /Hedef/)
+  await assert.rejects(call('merge', a), /target/)
   await call('start', a)
   await call('complete', a)
   await git(trees[0].path, 'commit', '--allow-empty', '-m', 'new source')
-  await assert.rejects(call('merge', a), /Hedef/)
+  await assert.rejects(call('merge', a), /target/)
   await call('start', a)
   await call('complete', a)
   api.window.showWarningMessage = async (_q, _o, y) => y
@@ -830,7 +830,7 @@ test('design settings command restores previous system and preserves rules', asy
     rows[0].label === 'Locked' ? rows[1] : rows[0].label ? [] : rows[width ? 1 : 2]
   api.window.showInputBox = async ({ value }) => value
   api.window.showTextDocument = async () => {}
-  api.window.showInformationMessage = async () => 'Kaydet'
+  api.window.showInformationMessage = async () => 'Save'
   api.workspace.openTextDocument = async ({ content }) => ({
     getText: () => JSON.stringify({ ...JSON.parse(content), spacing: [width] }),
   })
@@ -879,9 +879,9 @@ test('skill changes invalidate design preview before any write', async (t) => {
   api.window.showTextDocument = async () => {}
   api.window.showInformationMessage = async () => {
     fs.appendFileSync(pathMd, 'changed')
-    return 'Planı ekle'
+    return 'Add plan'
   }
-  await assert.rejects(call('generate', a), /değişti/)
+  await assert.rejects(call('generate', a), /changed/)
   assert.equal(store.all('select * from imports').length, 0)
 })
 test('design review rejects with history then accepts only a verified matrix', async (t) => {
@@ -952,16 +952,16 @@ test('design review rejects with history then accepts only a verified matrix', a
   api.window.showInputBox = async ({ prompt }) =>
     prompt.includes('JSON') ? 'audit.json' : 'reason'
   write([{ severity: 'high' }])
-  await assert.rejects(call('complete', a), /Kritik/)
+  await assert.rejects(call('complete', a), /critical/)
   write([])
-  api.window.showWarningMessage = async () => 'Reddet'
+  api.window.showWarningMessage = async () => 'Reject'
   await call('complete', a)
   assert.equal(
-    store.all("select summary from activity where tool='Görsel ret'")[0].summary,
+    store.all("select summary from activity where tool='Design rejected'")[0].summary,
     'reason',
   )
   assert.notEqual(get(a).status, 'done')
-  api.window.showWarningMessage = async () => 'Kabul et'
+  api.window.showWarningMessage = async () => 'Accept'
   await call('complete', a)
   assert.equal(get(a).status, 'done')
 })

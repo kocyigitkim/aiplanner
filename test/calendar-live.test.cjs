@@ -7,5 +7,5 @@ test('accepts leap day in a leap year', () => {
 })
 
 test('rejects February 29 in a non-leap year', () => {
-  assert.throws(() => dateValue('2027-02-29'), /Geçerli tarih girin\./)
+  assert.throws(() => dateValue('2027-02-29'), /Enter a valid date\./)
 })

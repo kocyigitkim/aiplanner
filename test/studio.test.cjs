@@ -39,7 +39,7 @@ test('generated plan validation, dependencies, budget and escaping', (t) => {
     "INSERT INTO activity(id,project,run,source,tool,summary) VALUES('a',?,'r','test','Tokens','10')",
     p.id,
   )
-  assert.throws(() => guard(s, snap.rows[1]), /bütçesi/)
+  assert.throws(() => guard(s, snap.rows[1]), /budget/)
 })
 for (const count of [1000, 10000])
   test('snapshot ' + count, (t) => {
@@ -89,7 +89,7 @@ test('calendar validation, graph revisions, cycle rejection and background repor
   assert.throws(() => saveDates(s, sp, '', '', ''))
   assert.match(board(s, p), /2027-03-05/)
   editEdge(s, p, a.id, b.id, b.version, false)
-  assert.throws(() => editEdge(s, p, b.id, a.id, a.version, false), /Döngü/)
+  assert.throws(() => editEdge(s, p, b.id, a.id, a.version, false), /Circular dependency/)
   assert.throws(() => editEdge(s, p, a.id, b.id, b.version, true))
   assert.equal(snapshot(s, p).links.length, 1)
   editEdge(s, p, a.id, b.id, s.get(p.id, b.id).version, true)

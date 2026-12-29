@@ -92,7 +92,7 @@ test('project scope, stale version, concurrent starts, criteria, history, cycle 
   const a = run('start_task', { id })
   assert.equal(run('start_task', { id }).id, a.id)
   run('add_task_note', { id, note: 'hello' })
-  assert.throws(() => run('complete_task', { id, evidence: ['test', 'ok'] }), /İnsan/)
+  assert.throws(() => run('complete_task', { id, evidence: ['test', 'ok'] }), /human/i)
   assert.equal(s.get(p.id, id).status, 'running')
   assert.equal(run('get_task_history', { id }).length, 1)
   const b = s.create(sp, 'b'),
@@ -104,7 +104,11 @@ test('project scope, stale version, concurrent starts, criteria, history, cycle 
   run('get_task', { id: c.id })
   run('start_task', { id: c.id })
   run('block_task', { id: c.id, note: 'blocked' })
-  const draft = parsePlan(fs.readFileSync('PLAN.md', 'utf8'))
+  const draft = parsePlan(Array.from({ length: 7 }, (_, i) => [
+    '## ' + (i === 0 ? 'Faz' : 'Phase') + ' ' + (i + 1),
+    '### Sprint ' + (i + 1),
+    ...Array.from({ length: i < 4 ? 8 : 7 }, (_, n) => '- [ ] Task ' + i + '.' + n),
+  ].join('\n')).join('\n'))
   assert.equal(draft.length, 7)
   assert.equal(draft.flatMap((x) => x.sprints.flatMap((y) => y.tasks)).length, 53)
   assert.ok(importPlan(s, p, draft))

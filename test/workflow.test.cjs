@@ -34,16 +34,26 @@ test('planning, queued approval, stale scope and movement', (t) => {
   const { run, preview, ops } = setup(t)
   run('apply_plan', { id: preview(ops).id })
   const [, , b, a, c] = run('get_plan')
-  run('set_mode', { mode: 'Planlama' })
+  run('set_mode', { mode: 'Planning' })
   assert.throws(() => run('start_task', { id: a.id }))
   const old = preview([{ op: 'edit', id: a.id, title: 'yeni' }])
   run('apply_plan', { id: preview([{ op: 'move', id: c.id, target: a.id }]).id })
   assert.equal(run('get_plan')[3].id, c.id)
   assert.throws(() => run('apply_plan', { id: old.id }))
-  run('set_mode', { mode: 'Otomatik pilot' })
+  run('set_mode', { mode: 'Autopilot' })
   run('sprint_control', { id: b.id, action: 'start' })
   assert.equal(run('get_context').requests.length, 1)
   run('sprint_control', { id: b.id, action: 'pause' })
   assert.equal(run('get_context').requests.length, 0)
   assert.match(run('sprint_report', { id: b.id }), /0\/2/)
+})
+
+test('Read the work mode from version 0.9.0 without changing the saved value', (t) => {
+  const { s, p, run } = setup(t)
+  run('get_context')
+  for (const [saved, label] of [['Planlama', 'Planning'], ['Geliştirme', 'Development'], ['Otomatik pilot', 'Autopilot']]) {
+    s.run('INSERT OR REPLACE INTO pm_modes VALUES(?,?)', p.id, saved)
+    assert.equal(run('get_context').mode, label)
+    assert.equal(s.all('SELECT mode FROM pm_modes WHERE project=?', p.id)[0].mode, saved)
+  }
 })

@@ -235,24 +235,24 @@ test('queue decisions, restart, late test results and scoped retry', (t) => {
   check(s, r, 'npm test', 1, 52)
   assert.equal(item().status, 'failed')
   assert.equal(queue(s, parent).state, 'paused')
-  decide(s, parent, item(), 'Yeniden dene')
+  decide(s, parent, item(), 'Try again')
   assert.equal(item().status, 'pending')
   const r2 = start(s, item(), 'App Server', 's2', 't2')
   assert.notEqual(r.id, r2.id)
   check(s, r, 'old check', 1, 20)
   assert.equal(item().status, 'running')
   finish(s, item(), 'blocked')
-  const remaining = decide(s, parent, item(), 'Atla')
+  const remaining = decide(s, parent, item(), 'Skip')
   assert.deepEqual(remaining.tasks, [b.id])
   remaining.state = 'running'
   save(s, remaining)
   assert.equal(next(s, parent, remaining).id, b.id)
-  const br = start(s, b, 'Yerel')
+  const br = start(s, b, 'Local')
   check(s, br, 'test', undefined, 101)
-  assert.equal(decide(s, parent, s.get(p.id, b.id), 'Kuyruğu iptal et').state, 'cancelled')
+  assert.equal(decide(s, parent, s.get(p.id, b.id), 'Cancel queue').state, 'cancelled')
   assert.deepEqual(
-    s.all("SELECT summary FROM activity WHERE tool='Kuyruk' ORDER BY rowid").map((x) => x.summary),
-    ['Yeniden dene', 'Atla', 'Kuyruğu iptal et'],
+    s.all("SELECT summary FROM activity WHERE tool='Queue' ORDER BY rowid").map((x) => x.summary),
+    ['Try again', 'Skip', 'Cancel queue'],
   )
 })
 
@@ -318,7 +318,7 @@ test('dynamic plan tool rejects foreign turns, malformed plans and failed update
   notify('item/completed')
   notify('item/completed')
   notify('item/started', { status: 'inProgress' })
-  assert.equal(live.steps, 'Çalışıyor · A\nBekliyor · B')
+  assert.equal(live.steps, 'In progress · A\nPending · B')
   const rows = s.all("SELECT summary FROM activity WHERE tool='update_plan' AND summary!=''")
   assert.equal(rows.length, 1)
   assert.deepEqual(JSON.parse(rows[0].summary), [

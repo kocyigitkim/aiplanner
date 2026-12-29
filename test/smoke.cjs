@@ -18,7 +18,7 @@ exports.run = async () => {
   assert.equal(roots.length, 2)
   assert.notEqual(roots[0].id, roots[1].id)
   const { backgroundReport } = require(path.join(ext.extensionPath, 'out/reportWorker'))
-  assert.match(await backgroundReport(store, roots[0]), /görev tamamlandı/)
+  assert.match(await backgroundReport(store, roots[0]), /tasks complete/)
   console.log('Worker report OK')
   if (mode === 'dev') {
     require(path.join(ext.extensionPath, 'out/studio')).set(

@@ -66,6 +66,11 @@ async function main() {
             contrast: (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05),
           }
         })
+        // Let Chromium paint the new viewport and keyboard focus before capture.
+        await page.evaluate(async () => {
+          await document.fonts.ready
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+        })
         const name = theme + '-' + width + '.png',
           file = dir + '/' + name,
           img = await page.screenshot({ path: file, fullPage: true }),
@@ -132,7 +137,7 @@ async function main() {
     for (const size of [1000, 10000]) {
       transaction(s.db, () => {
         while (n < size) {
-          stmt.run(String(n), p.id, sp.id, 'Görev ' + n, n)
+          stmt.run(String(n), p.id, sp.id, 'Task ' + n, n)
           n++
         }
       })
@@ -175,7 +180,7 @@ async function main() {
     const compare = await browser.newPage({ viewport: { width: 1024, height: 720 } })
     await compare.setContent(
       require('../out/screen').designPreview('current', 'proposed', [
-        { type: 'button', label: 'Kaydet' },
+        { type: 'button', label: 'Save' },
         { type: 'ticket', label: 'Test' },
       ]),
     )
