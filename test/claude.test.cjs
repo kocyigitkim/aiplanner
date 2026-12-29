@@ -56,8 +56,28 @@ test('Claude CLI binds MCP writes to one task and leaves acceptance to the user'
   ])
   assert.equal(wrong.isError, true)
   assert.ok(!ctx.isError && !read.isError)
-  assert.equal(list.tools.length, 7)
+  assert.equal(list.tools.length, 14)
+  assert.ok(list.tools.some((t) => t.name === 'submit_memory'))
+  assert.ok(list.tools.some((t) => t.name === 'analyze_impact'))
   const run = JSON.parse(start.content[0].text).id
+  const [mem, report, wrongTask, wrongRun, submitted] = send([
+    ['get_task_memory', { id: a.id }],
+    ['analyze_impact', { id: a.id }],
+    ['get_task_memory', { id: b.id }],
+    ...['other', run].map((value) => [
+      'submit_memory',
+      {
+        id: a.id,
+        run: value,
+        note: 'Test decision',
+        kind: 'Decision',
+        reason: 'Maintain compatibility.',
+        alternative: 'Rewrite.',
+      },
+    ]),
+  ])
+  assert.ok(!mem.isError && !report.isError && !submitted.isError)
+  assert.ok(wrongTask.isError && wrongRun.isError)
   const result = send([
     ...[0, 1, 2].map((n) => [
       'report_progress',

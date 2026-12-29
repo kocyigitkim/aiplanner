@@ -1,3 +1,6 @@
+import { executionInstructions } from './planScope'
+import { contextFor } from './memoryContext'
+import { impactContext } from './memoryContext'
 import { linkLifecycle } from './activity'
 import { defaults, designFindings } from './standards'
 import { designMode, taskDesign } from './design'
@@ -85,7 +88,7 @@ export function execute(
                   : 'review'
           if (active(s, i)?.id === run.id) {
             const saved = finish(s, s.get(i.project, i.id), result)
-            if (saved.status === 'failed' && playing) stop(playing)
+            if ((saved.status === 'failed' || saved.status === 'blocked') && playing) stop(playing)
           }
           sessions.delete(i.id)
           server.close()
@@ -221,6 +224,10 @@ export function execute(
         run.session,
         prompt(i) +
           taskDesign(s, i) +
+          '\n' +
+          executionInstructions +
+          '\n' +
+          impactContext(s, i, run.id, contextFor(s, i)) +
           (setting(s, i.project, 'memory')
             ? '\nProject note · ' + setting(s, i.project, 'memory')
             : '') +

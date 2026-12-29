@@ -1,3 +1,5 @@
+import { executionKey } from './planInputs'
+import { forecast } from './memoryImpact'
 import { setting, set } from './studio'
 import { currentDesign, visualCheck } from './standards'
 import { Store, Item, Status, tree, transaction } from './store'
@@ -105,6 +107,9 @@ export function start(
       Date.now(),
     )
     const run = active(s, i)!
+    const scope = executionKey(s, s.get(i.project, i.id))
+    if (scope) set(s, i.id, 'plan:' + run.id, scope)
+    forecast(s, i, run.id)
     if (setting(s, i.id, 'designBrief'))
       set(s, i.id, 'scope:' + run.id, setting(s, i.id, 'designApproval'))
     if (session && turn)
@@ -180,6 +185,15 @@ export function finish(s: Store, i: Item, status: Status, evidence: string[] = [
       s.all('SELECT 1 FROM checks WHERE run=? AND passed=0', run.id).length
     )
       status = 'failed'
+    if (run && (status === 'done' || status === 'review')) {
+      const baseline = setting(s, i.id, 'plan:' + run.id)
+      if (baseline && baseline !== executionKey(s, s.get(i.project, i.id))) {
+        const message = 'The task scope changed. Check the plan and start a new run.'
+        if (status === 'done') throw Error(message)
+        status = 'blocked'
+        note(s, run.id, message)
+      }
+    }
     if (reason && run) note(s, run.id, reason)
     if (status === 'done') {
       if (!ready(s, i.id)) throw Error('A prerequisite is missing.')

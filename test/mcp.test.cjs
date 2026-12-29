@@ -44,9 +44,16 @@ test('MCP CLI registration, stdio tools and explicit prompt binding', (t) => {
     .split('\n')
     .map(JSON.parse)
   const names = out[1].result.tools.map((x) => x.name)
-  assert.equal(new Set(names).size, 21)
+  assert.equal(new Set(names).size, 28)
   assert.ok(!names.includes('complete_task'))
-  for (const name of ['get_task', 'report_progress', 'submit_review'])
+  for (const name of [
+    'get_task',
+    'report_progress',
+    'submit_review',
+    'analyze_impact',
+    'get_task_memory',
+    'submit_memory',
+  ])
     assert.ok(names.includes(name))
   assert.equal(s.list(p.id).length, 2)
   configure('codex', process.execPath, script, db, false, root)
@@ -82,13 +89,20 @@ test('project scope, stale version, concurrent starts, criteria, history, cycle 
   const phase = run('create_phase', { title: 'P' }),
     sp = run('create_sprint', { title: 'S', parent: phase.id })
   assert.throws(() => run('create_sprint', { title: 'X', parent: q.id }))
-  const task = run('create_task', { title: 'T', parent: sp.id, criteria: 'first|second' })
+  const task = run('create_task', {
+    title: 'T',
+    parent: sp.id,
+    criteria: 'first|second',
+    scope: JSON.stringify(require('./planFixture.cjs')),
+  })
   const { id } = task
   assert.equal(run('get_next_task').id, id)
   run('plan_manager.update_plan', { id, version: 1, title: 'New' })
   assert.throws(() => run('plan_manager.update_plan', { id, version: 1, title: 'Old' }))
   run('get_plan')
   run('get_task', { id })
+  assert.throws(() => run('start_task', { id }), /analyze_impact/)
+  run('analyze_impact', { id })
   const a = run('start_task', { id })
   assert.equal(run('start_task', { id }).id, a.id)
   run('add_task_note', { id, note: 'hello' })
@@ -104,11 +118,15 @@ test('project scope, stale version, concurrent starts, criteria, history, cycle 
   run('get_task', { id: c.id })
   run('start_task', { id: c.id })
   run('block_task', { id: c.id, note: 'blocked' })
-  const draft = parsePlan(Array.from({ length: 7 }, (_, i) => [
-    '## ' + (i === 0 ? 'Faz' : 'Phase') + ' ' + (i + 1),
-    '### Sprint ' + (i + 1),
-    ...Array.from({ length: i < 4 ? 8 : 7 }, (_, n) => '- [ ] Task ' + i + '.' + n),
-  ].join('\n')).join('\n'))
+  const draft = parsePlan(
+    Array.from({ length: 7 }, (_, i) =>
+      [
+        '## ' + (i === 0 ? 'Faz' : 'Phase') + ' ' + (i + 1),
+        '### Sprint ' + (i + 1),
+        ...Array.from({ length: i < 4 ? 8 : 7 }, (_, n) => '- [ ] Task ' + i + '.' + n),
+      ].join('\n'),
+    ).join('\n'),
+  )
   assert.equal(draft.length, 7)
   assert.equal(draft.flatMap((x) => x.sprints.flatMap((y) => y.tasks)).length, 53)
   assert.ok(importPlan(s, p, draft))

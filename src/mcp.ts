@@ -1,3 +1,14 @@
+import { setting } from './studio'
+import {
+  executionInstructions,
+  planned,
+  planningInstructions,
+  scopeLines,
+  validateRows,
+} from './planScope'
+import { executionKey } from './planInputs'
+import { memoryTools, memoryQuery } from './memoryContext'
+import { memoryText } from './memory'
 import { taskDesign } from './design'
 import { setup, mode, workflow, workflowSpecs } from './workflow'
 import { readPlan } from './planTool'
@@ -10,6 +21,17 @@ import { execFileSync } from 'node:child_process'
 
 const specs: Record<string, string[]> = {
   ...Object.fromEntries(Object.entries(workflowSpecs).map(([k, v]) => [k, v[0]])),
+  ...Object.fromEntries(
+    memoryTools.map((name) => [
+      name,
+      name === 'get_file_context'
+        ? ['id', 'path']
+        : name === 'search_memory'
+          ? ['id', 'query']
+          : ['id'],
+    ]),
+  ),
+  submit_memory: ['id', 'run', 'note', 'kind', 'reason', 'alternative'],
   get_plan: [],
   get_task: ['id'],
   report_progress: ['id', 'run', 'steps'],
@@ -28,6 +50,10 @@ const tools = Object.entries(specs).map(([name, required]) => {
   const fields = [...required]
   if (name.startsWith('create_') || name === 'plan_manager.update_plan')
     fields.push('description', 'criteria')
+  if (name === 'add_task_note') fields.push('run', 'kind', 'reason', 'alternative')
+  if (name === 'create_task') fields.push('scope')
+  if (name === 'report_progress' || name === 'submit_review') fields.push('testResult')
+  if (name === 'analyze_impact') fields.push('path')
   if (name === 'start_task') fields.push('session', 'turn')
   const properties = Object.fromEntries(
     fields.map((k) => [k, k === 'version' ? { type: 'integer' } : { type: 'string' }]),
@@ -36,17 +62,22 @@ const tools = Object.entries(specs).map(([name, required]) => {
     name,
     description:
       workflowSpecs[name]?.[1] ??
-      (name === 'start_task'
-        ? 'First call get_context and then get_task for this id. Immediately publish a plan via report_progress. Never complete tasks. Only submit_review for human approval.'
-        : name === 'report_progress'
-          ? 'Use start_task result id as run. steps is a JSON string array of at least two fixed {step,status} entries. Begin with first in_progress, rest pending. Advance one completed step per call, next in_progress. Submit only after all completed.'
-          : name === 'submit_review'
-            ? 'Use start_task result id as run. Submit for human review.'
-            : 'Plan Manager · ' + name),
+      (name === 'create_task'
+        ? 'Supply scope as a JSON string and two criteria separated by |. ' + planningInstructions
+        : name === 'start_task'
+          ? 'First call get_context and then get_task for this id. Call analyze_impact before start_task. Immediately publish a plan via report_progress. Never complete tasks. Only submit_review for human approval.'
+          : name === 'report_progress'
+            ? 'Use start_task result id as run. steps is a JSON string array of at least two fixed {step,status} entries. Begin with first in_progress, rest pending. Advance one completed step per call, next in_progress. For a structured task, include testResult set to passed on the final update only after all tests pass. Otherwise call block_task.'
+            : name === 'submit_review'
+              ? 'Use start_task result id as run. For structured tasks, set testResult to passed only if all tests passed. Otherwise call block_task. Submit evidence for human review.'
+              : name === 'add_task_note' || name === 'submit_memory'
+                ? 'For a decision or lesson, supply run, kind (Decision or Lesson), note, reason, and alternative. Do not include secrets.'
+                : 'Plan Manager · ' + name),
     inputSchema: { type: 'object', properties, required, additionalProperties: false },
   }
 })
 // One Store per stdio server. A read in another client cannot authorize a start.
+const checks = new WeakMap<Store, Map<string, string>>()
 const reads = new WeakMap<Store, Map<string, Map<string, number>>>()
 export function call(s: Store, project: string, name: string, a: Record<string, any>) {
   if (name === 'complete_task')
@@ -71,6 +102,7 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
   if (name === 'get_context' || name === 'get_plan') {
     const result = name === 'get_plan' ? plan(s, project) : workflow(s, project, name, a)
     contexts.set(project, new Map())
+    checks.set(s, new Map())
     return result
   }
   if (Object.hasOwn(workflowSpecs, name)) return workflow(s, project, name, a)
@@ -90,6 +122,17 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
       create_task: 'sprint',
     }
     if (parent.kind !== kinds[name]) throw Error('Invalid parent item.')
+    if (name === 'create_task') {
+      if (mode(s, project) === 'Planning') throw Error('Use preview_plan in Planning mode.')
+      const fields = JSON.parse(a.scope || '{}')
+      validateRows([{ ...fields, criteria: (a.criteria ?? '').split('|') }])
+      return s.create(
+        parent,
+        a.title,
+        [...scopeLines(fields), a.description].filter(Boolean).join('\n'),
+        a.criteria,
+      )
+    }
     return s.create(parent, a.title, a.description, a.criteria)
   }
   const i = get(a.id)
@@ -103,10 +146,16 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
       },
     )
   if (i.kind !== 'task') throw Error('Select a task.')
+  if (memoryTools.includes(name)) {
+    const result = memoryQuery(s, i, name, a)
+    if (name === 'analyze_impact' && contexts.get(project)?.get(i.id) === i.version)
+      checks.get(s)?.set(i.id, executionKey(s, i))
+    return result
+  }
   switch (name) {
     case 'get_task':
       contexts.get(project)?.set(i.id, i.version)
-      return { ...i, design: taskDesign(s, i) }
+      return { ...i, design: taskDesign(s, i), executionInstructions }
     case 'report_progress':
     case 'submit_review':
       return transaction(s.db, () => {
@@ -120,6 +169,16 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
         const previous: { step: string; status: string }[] = JSON.parse(
           reports.at(-1)?.summary ?? '[]',
         )
+        function checkTests() {
+          if (!setting(s, i.id, 'plan:' + a.run)) return
+          if (
+            a.testResult !== 'passed' ||
+            s.all('SELECT 1 FROM checks WHERE run=? AND passed=0', a.run).length
+          )
+            throw Error(
+              'Run the tests. Set testResult to passed only if all tests pass. If a test fails or cannot run, call block_task.',
+            )
+        }
         if (name === 'submit_review') {
           if (
             previous.length < 2 ||
@@ -129,6 +188,7 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
             )
           )
             throw Error('Use report_progress to report progress and then completion of all steps.')
+          checkTests()
           return permitted(s, i.id, 'review', () => finish(s, i, 'review', [], a.note))
         }
         const steps = readPlan({ plan: JSON.parse(a.steps) })
@@ -150,6 +210,7 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
           throw Error(
             'Set the first step to in_progress and the others to pending. Complete one step per call. Set the next step to in_progress.',
           )
+        if (done === steps.length) checkTests()
         if (previous.length && done === last) return steps
         const now = Date.now()
         const result = s.run(
@@ -172,6 +233,8 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
         throw Error('Call get_context first. Then call get_task to read the current task.')
       if (i.status === 'done' || i.status === 'review')
         throw Error('A person must decide after review or acceptance.')
+      if (planned(i.description) && checks.get(s)?.get(i.id) !== executionKey(s, i))
+        throw Error('Call analyze_impact for the current task before you start.')
       const result = permitted(s, i.id, 'start', () => start(s, i, 'MCP', a.session, a.turn))
       seen.set(i.id, get(i.id).version)
       return result
@@ -179,10 +242,21 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
     case 'block_task':
       if (active(s, i)?.source !== 'MCP') throw Error('An active MCP run is necessary.')
       return finish(s, i, 'blocked', [], a.note)
+    case 'submit_memory':
     case 'add_task_note': {
       const run = active(s, i)
       if (!run) throw Error('No active run.')
-      note(s, run.id, a.note)
+      if (a.kind !== undefined) {
+        if (run.source !== 'MCP' || a.run !== run.id || !['Decision', 'Lesson'].includes(a.kind))
+          throw Error('Check the finding type and active MCP run.')
+        const summary =
+          memoryText(a.note, 600) +
+          '\nReason · ' +
+          memoryText(a.reason, 600) +
+          '\nAlternative · ' +
+          memoryText(a.alternative, 600)
+        note(s, run.id, summary, a.kind)
+      } else note(s, run.id, a.note)
       return { ok: true }
     }
   }
@@ -218,6 +292,8 @@ if (require.main === module) {
     'submit_review',
     'block_task',
     'add_task_note',
+    'submit_memory',
+    ...memoryTools,
   ])
   const exposed = task ? tools.filter((t) => allowed.has(t.name)) : tools
   const s = new Store(process.argv[2])
