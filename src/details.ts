@@ -2,7 +2,7 @@ import { designMode, selected } from './design'
 import { budget, setting } from './studio'
 import { board } from './board'
 import { summarize } from './review'
-import { proof, criteria, evidenceText, acceptanceText } from './tasks'
+import { active, proof, criteria, evidenceText, acceptanceText } from './tasks'
 import { activityLabel, Item, Store, statuses, tree } from './store'
 import { button, esc, heading, icon } from './screen'
 import { planText } from './planTool'
@@ -121,6 +121,16 @@ function children(s: Store, i: Item) {
       })
       .join('')}</section>`
 }
+// A chat can start a task without changing the selection in the editor.
+export function activityItem(s: Store, item: Item) {
+  if (item.archived || (item.kind === 'task' && item.status !== 'done')) return item
+  const running = tree(s.list(item.project)).items.filter(
+    (t) => t.kind === 'task' && t.status === 'running',
+  )
+  if (running.length !== 1 || running[0].parent === item.id) return item
+  return active(s, running[0])?.source === 'MCP' ? running[0] : item
+}
+
 export function details(
   s: Store,
   i: Item,

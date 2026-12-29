@@ -18,7 +18,7 @@ import { join } from 'node:path'
 import { Store, Item, Filter, tree, statuses, Status } from './store'
 import { stepProgress } from './planTool'
 import { documentHtml } from './screen'
-import { details } from './details'
+import { activityItem, details } from './details'
 
 export function activate(context: v.ExtensionContext) {
   const store = new Store(join(context.globalStorageUri.fsPath, 'plan.sqlite'))
@@ -193,14 +193,15 @@ export function activate(context: v.ExtensionContext) {
       const current = selected ?? view.selection[0]
       const item = current && folders.has(current.project) ? current : roots()[0]
       const compact = side === sidebar
-      if (item)
+      if (item) {
+        const currentItem = store.get(item.project, item.id)
         frame(
           side.webview,
-          store.get(item.project, item.id),
+          compact ? activityItem(store, currentItem) : currentItem,
           compact,
           compact ? undefined : focusedRun,
         )
-      else {
+      } else {
         states.delete(side.webview)
         void side.webview.postMessage({
           type: 'frame',
