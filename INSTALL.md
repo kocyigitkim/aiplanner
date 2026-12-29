@@ -4,17 +4,15 @@
 
 Use VS Code 1.120.0 or later. You can make a local plan without an AI account.
 
-The screenshots show VS Code on macOS. Select an image to open a larger view. For an existing installation, see [Upgrade to version 0.10.5](#upgrade-to-version-0105).
+The screenshots show VS Code on macOS. Select an image to open a larger view. For an existing installation, see [Upgrade to version 0.10.6](#upgrade-to-version-0106).
 
 To open the Command Palette, press **Command + Shift + P** on macOS. On Windows or Linux, press **Ctrl + Shift + P**.
 
 ## 1. Get the VSIX file
 
-[Download codex-plan-manager-0.10.5.vsix](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.5/codex-plan-manager-0.10.5.vsix).
+[Download codex-plan-manager-0.10.6.vsix](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.6/codex-plan-manager-0.10.6.vsix).
 
-If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/tag/v0.10.5), select the VSIX file under **Assets**. Do not select a source code archive.
-
-![The VSIX file in the VS Code Explorer](assets/download-0.10.5.jpg)
+If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/tag/v0.10.6), select the VSIX file under **Assets**. Do not select a source code archive.
 
 ## 2. Install the extension
 
@@ -36,9 +34,7 @@ If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/
 4. Open **Extensions**.
 5. Enter `@installed Codex Plan Manager` in the search box.
 6. Select **Codex Plan Manager**.
-7. Make sure that **Version** is **0.10.5** and **Source** is **VSIX**.
-
-![The extension details show version 0.10.5 and the VSIX source](assets/version-0.10.5.jpg)
+7. Make sure that **Version** is **0.10.6** and **Source** is **VSIX**.
 
 ## 4. Open the project plan
 
@@ -245,10 +241,10 @@ tools.analyze_impact.approval_mode = "approve"
 
 Start a new Codex session. Keep approval for other tools unchanged.
 
-## Upgrade to version 0.10.5
+## Upgrade to version 0.10.6
 
 1. Select **Extensions: Install from VSIX...**.
-2. Select **codex-plan-manager-0.10.5.vsix**.
+2. Select **codex-plan-manager-0.10.6.vsix**.
 3. Run **Developer: Reload Window**.
 4. Open **Plan Manager**.
 5. Find **Project Memory** below **Development Plan**.
@@ -272,7 +268,14 @@ Open a project folder that you trust. You can inspect records without an AI acco
 
 5. Select a record. Make sure that the task title in **Memory details** is correct.
 
-![The Sprint 11 record shows the objective, technical requirements, decision, reason, and alternative.](assets/project-memory.jpg)
+6. Select **Overview**. Select **Replay** to see the sequence. You can also select one step to read its description.
+7. Check **Test results**. If no results are available, check the run record before you accept the task.
+
+![The Sprint 11 overview shows the reading filter, test results, related tasks, and risk level.](assets/project-memory.jpg)
+
+8. Select **Files**. Select a file name to open the file.
+9. Select **History** to read the full requirements, decisions, and evidence.
+10. To open a read-only copy in the text editor, select **Text report**.
 
 The number beside each category shows how many records match the filters. A new project can have zero records. Start a planned task to record a new run. To use earlier runs, import the task history.
 
@@ -297,7 +300,7 @@ The scan examines references in JavaScript, TypeScript, HTML, and CSS files. A s
 2. Enter part of a file path, a task description, or a request ID. For the example in this guide, enter `filter-reset.test.cjs`.
 3. Select **All states** or select one state.
 4. Open the matching record. Compare the source task, file, and test results.
-5. Select **Report actions** at the top of the report.
+5. Select **Report actions** below the task details.
 
 ![The record action menu shows the linked file, the source task, Impact Analysis, and the review commands.](assets/report-actions.jpg)
 
@@ -329,11 +332,11 @@ To remove the search and state filters, run **Plan Manager: Clear memory filters
 
 1. Open the file that you plan to change, if applicable.
 2. Right-click the task in **Development Plan**.
-3. Select **Impact Analysis**. You can also select this command from **Report actions** in a task history record.
+3. Select **Impact Analysis**. From a task history record, select **Impact Analysis** next to the task title.
 4. Check the task title, risk level, and reasons.
-5. Check the proposed files, observed files, and dependency paths.
+5. Select **Files**. Check the proposed files, observed files, and dependency paths.
 6. Select **Report actions** to open a related file or task.
-7. Compare the current task rules with the proposed change. Select the regression tests that you must run.
+7. Select **History**. Compare the current task rules with the proposed change. Select the regression tests that you must run.
 
 ![The report shows Medium risk, the test file, and both test results.](assets/impact-analysis.jpg)
 
@@ -371,12 +374,12 @@ The extension saves the request separately. It does not edit the selected tasks.
 ### Check the result after a run
 
 1. Open the run in **Project Memory → Task history**.
-2. Compare each numbered criterion with the evidence. Check any files outside the planned scope.
+2. On **Overview**, expand each acceptance criterion. Read the evidence. Check any files outside the planned scope.
 3. Run the applicable tests. Check that the results apply to the current files.
 4. If all criteria are satisfied, select **Accept with evidence** on the task. Enter the result for each criterion.
 5. Open the record again. Check the task status and the saved evidence.
 
-![The Sprint 11 record shows three acceptance criteria and the results of the Chrome tests.](assets/memory-evidence.jpg)
+![The expanded criteria show which books appeared after each operation.](assets/memory-evidence.jpg)
 
 The **Forecast** in the record applies to the start of the run. **Impact Analysis** uses the information available when you open the report. The two risk levels can differ.
 
