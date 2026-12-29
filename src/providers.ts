@@ -1,3 +1,4 @@
+import { claudePlan } from './claude'
 import { alternative, rejectedModel, plannerModel } from './model'
 import * as v from 'vscode'
 import { execFile } from 'node:child_process'
@@ -47,6 +48,10 @@ export function providers(root: string, override?: string): PlanProvider[] {
           const sub = token.onCancellationRequested(() => proc.kill())
           proc.stdin?.on('error', () => {}).end(prompt)
         }),
+    },
+    {
+      label: 'Claude Code · talep, proje notu ve seçilen tasarım rehberleri',
+      generate: (prompt, token) => claudePlan(executable('claude'), root, prompt, token),
     },
     {
       label: 'VS Code dil modeli · talep, proje notu ve seçilen tasarım rehberleri',
