@@ -674,8 +674,7 @@ test('generate command edits before commit, cancel, duplicate replay', async (t)
     sprint: 'sprint',
     title: 'initial',
     minutes: 1,
-    criteria: ['ok', 'check'],
-    tests: 'node',
+    criteria: ['The index returns matches', 'The empty list has no rows'],
     after: [],
   }
   api.window.showQuickPick = async (rows) =>
@@ -876,10 +875,7 @@ test('skill changes invalidate design preview before any write', async (t) => {
         title: 'T',
         minutes: 1,
         ui: true,
-        objective: 'Goal',
-        technical: 'requirements',
-        criteria: ['a', 'b'],
-        tests: 'test',
+        criteria: ['Search remains visible', 'The control keeps its label'],
         after: [],
       },
     ],

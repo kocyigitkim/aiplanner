@@ -1,3 +1,4 @@
+import { validateEdit } from './planScope'
 import { DatabaseSync, SQLInputValue } from 'node:sqlite'
 import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, realpathSync } from 'node:fs'
@@ -223,6 +224,11 @@ export class Store {
     fields: Partial<Pick<Item, 'title' | 'description' | 'criteria' | 'archived' | 'status'>>,
   ) {
     const next = { ...item, ...fields }
+    if (
+      item.kind === 'task' &&
+      (next.description !== item.description || next.criteria !== item.criteria)
+    )
+      validateEdit(item, next)
     if (item.status === 'done' && item.criteria !== next.criteria) next.status = 'review'
     const r = this.run(
       `UPDATE items SET title=?,description=?,criteria=?,archived=?,status=?,version=version+1,updated=?

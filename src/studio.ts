@@ -1,4 +1,4 @@
-import { scopeLines, ScopeFields } from './planScope'
+import { scopeLines, ScopeFields, validateRows } from './planScope'
 import { Item, Store, transaction } from './store'
 import { dependencies, plan } from './tasks'
 
@@ -76,6 +76,7 @@ export function applyDraft(
   skip: (string | undefined)[] = [],
 ) {
   return transaction(s.db, () => {
+    validateRows(rows.filter((r) => r.decision !== undefined))
     const groups = new Map<string, Item>(),
       tasks: Item[] = []
     for (const r of rows) {

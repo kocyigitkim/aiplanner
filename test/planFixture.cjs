@@ -9,5 +9,11 @@ module.exports = {
   files: 'src/store.ts',
   affectedTasks: 'Review search and index loading.',
   changes: 'None',
+  implementationSteps: '1. Read the local search index. 2. Filter the entries by title.',
+  constraints: 'Keep stored book records unchanged.',
+  edgeCases: 'Empty index -> Show no results.',
+  definitionOfDone: 'A title search shows only matching books.',
+  validationProcedure: 'Run node --test search.test.cjs -> Both search tests pass.',
+  rollbackStrategy: 'If matches disappear -> Restore the prior filter in src/store.ts.',
   tests: 'Search an empty index and a populated index.',
 }

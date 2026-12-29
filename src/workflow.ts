@@ -1,4 +1,5 @@
-import { planningInstructions, scopeLines, validateRows } from './planScope'
+import { checkEnglish } from './english'
+import { planningInstructions, taskDescription } from './planScope'
 import { planningData, planImpact } from './planInputs'
 import { Store, Item, key, transaction } from './store'
 import { plan, dependencies, active } from './tasks'
@@ -67,13 +68,13 @@ function apply(s: Store, p: string, ops: any[]) {
               title.toLocaleLowerCase('en-US').replace(/\u0307/g, ''),
         )
       if (matches.length > 1) throw Error('Ambiguous title ' + title)
+      if (!matches.length)
+        for (const field of ['title', 'description', 'criteria']) checkEnglish(o[field], field)
       let description = o.description
       if (parent.kind === 'sprint' && !matches.length) {
-        const criteria = (o.criteria ?? '').split('|')
         if (!o.scope || typeof o.scope !== 'object')
           throw Error('Supply a scope object. ' + planningInstructions)
-        validateRows([{ ...o.scope, criteria }])
-        description = [...scopeLines(o.scope), description].filter(Boolean).join('\n')
+        description = taskDescription(o.scope, description, o.criteria)
       }
       const item = matches[0] ?? s.create(parent, title, description, o.criteria)
       if (o.ref) {
@@ -95,11 +96,13 @@ function apply(s: Store, p: string, ops: any[]) {
     if (i.kind === 'project' || active(s, i) || i.archived)
       throw Error('Select an item that you can edit.')
     if (o.op === 'edit') {
-      const next = s.edit(i, {
-        title: o.title ?? i.title,
-        description: o.description ?? i.description,
-        criteria: o.criteria ?? i.criteria,
-      })
+      for (const field of ['title', 'description', 'criteria']) checkEnglish(o[field], field)
+      const criteria = o.criteria ?? i.criteria
+      const description =
+        i.kind === 'task' && o.scope
+          ? taskDescription(o.scope, o.description, criteria)
+          : (o.description ?? i.description)
+      const next = s.edit(i, { title: o.title ?? i.title, description, criteria })
       out.push(
         '~ ' +
           [i.title, i.description, i.criteria].join(' · ') +
@@ -272,7 +275,7 @@ export const workflowSpecs: Record<string, [string[], string]> = {
   preview_plan: [
     ['operations'],
     planningInstructions +
-      ' Put those fields in the scope object for each task add. Include at least two criteria separated by |. Preview JSON string array. Example [{"op":"add","ref":"@p","title":"Phase"},{"op":"add","parent":"@p","ref":"@s","title":"Sprint"},{"op":"add","parent":"@s","title":"Task","criteria":"A|B","scope":{"objective":"Describe the result","technical":"List implementation limits","decision":"Select approach","reason":"Explain why","alternative":"Compare options","rules":"Task limits","designCriteria":"UI limits","files":"Paths","affectedTasks":"IDs and reasons","changes":"None","tests":"Regression steps"}}}]. Existing parent IDs accepted. edit uses id,title,description,criteria. move uses id,target (before sibling or into parent). depends uses id,ids array. Use @refs or IDs. Show changes before applying.',
+      ' Put all fields in the scope object for each new task. Use criteria separated by |. Supply operations as a JSON array. Use op add with title, parent and an optional @ref in ref. Use IDs or earlier references. Use op edit with id and the fields to change. Supply a complete scope to replace task requirements. Use op move with id and target. Use op depends with id and an ids array. Show changes before applying.',
   ],
   apply_plan: [['id'], 'Apply preview id only after user approval.'],
   undo_plan: [['id'], 'Restore previous scope of an applied version on explicit request.'],

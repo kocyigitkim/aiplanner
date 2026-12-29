@@ -1,3 +1,4 @@
+import { checkEnglish } from './english'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -94,8 +95,8 @@ export function designPrompt(s: Store, id: string, request: string, guide: strin
     'Objective',
     request,
     'Return one valid JSON object. In design, specify layout, components, visual limits, narrow screens, and error states. In wireframe, draw a text layout with line breaks. In Locked mode, document only the existing screen. Convert the selected checks into separate measurable criteria. Do not claim that tests ran. Use at most 100 tasks. In after, use zero-based indexes of earlier tasks only. Use one line per criterion. Set ui to false for tasks without an interface.',
-    'Use only heading, button, ticket, and label in components. Give each component one short label.',
-    '{"components":[{"type":"heading","label":"Title"}],"design":"design decisions","wireframe":"screen layout","tasks":[{"phase":"Phase 1","sprint":"Sprint 1","title":"Task","objective":"specific objective","technical":"technical requirements","ui":true,"criteria":["behavior","visual check"],"tests":"test steps","minutes":60,"after":[]}]}',
+    'Include all 17 task fields in each task. The example shows only the base fields. Use only heading, button, ticket, and label in components. Give each component one short label.',
+    '{"components":[{"type":"heading","label":"Title"}],"design":"design decisions","wireframe":"screen layout","tasks":[{"phase":"Phase 1","sprint":"Sprint 1","title":"Task","objective":"specific objective","technical":"technical requirements","ui":true,"criteria":["behavior","visual check"],"minutes":60,"after":[]}]}',
   ].join('\n')
 }
 export function parseDesign(text: string) {
@@ -128,6 +129,9 @@ export function parseDesign(text: string) {
     )
   )
     throw Error('Invalid design component.')
+  checkEnglish(result.design, 'design')
+  checkEnglish(result.wireframe, 'wireframe')
+  for (const component of components) checkEnglish(component.label, 'component label')
   return {
     rows,
     components,

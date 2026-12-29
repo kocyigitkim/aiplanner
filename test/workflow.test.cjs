@@ -16,7 +16,7 @@ function setup(t) {
       parent: '@s',
       title: 'T',
       ref: '@a',
-      criteria: 'test|check',
+      criteria: 'The search finds titles|The filter preserves records',
       scope: require('./planFixture.cjs'),
     },
     {
@@ -24,7 +24,7 @@ function setup(t) {
       parent: '@s',
       title: 'B',
       ref: '@b',
-      criteria: 'test|check',
+      criteria: 'The search finds titles|The filter preserves records',
       scope: require('./planFixture.cjs'),
     },
     { op: 'depends', id: '@b', ids: ['@a'] },
@@ -50,7 +50,8 @@ test('planning, queued approval, stale scope and movement', (t) => {
   const [, , b, a, c] = run('get_plan')
   run('set_mode', { mode: 'Planning' })
   assert.throws(() => run('start_task', { id: a.id }))
-  const old = preview([{ op: 'edit', id: a.id, title: 'yeni' }])
+  assert.throws(() => preview([{ op: 'edit', id: a.id, title: 'yeni' }]), /STE-100/)
+  const old = preview([{ op: 'edit', id: a.id, title: 'New title' }])
   run('apply_plan', { id: preview([{ op: 'move', id: c.id, target: a.id }]).id })
   assert.equal(run('get_plan')[3].id, c.id)
   assert.throws(() => run('apply_plan', { id: old.id }))

@@ -92,7 +92,7 @@ test('project scope, stale version, concurrent starts, criteria, history, cycle 
   const task = run('create_task', {
     title: 'T',
     parent: sp.id,
-    criteria: 'first|second',
+    criteria: 'The search finds titles|The filter preserves records',
     scope: JSON.stringify(require('./planFixture.cjs')),
   })
   const { id } = task

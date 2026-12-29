@@ -195,7 +195,7 @@ export function workspace(
     const memoryContext = contextFor(s, i, request)
     const prompt = choice.design
       ? designPrompt(s, i.project, request, guidance(names))
-      : 'Do not change files. Make a project plan in English. Return only a JSON array. Use at most 100 tasks. Use zero-based indexes of earlier tasks in after. Schema [{"phase":"Phase 1","sprint":"Sprint 1","title":"Task","criteria":["measurable behavior","regression check"],"tests":"test plan","minutes":30,"after":[]}]. Project note ' +
+      : 'Do not change files. Make a project plan in English. Return only a JSON array. Use at most 100 tasks. Use zero-based indexes of earlier tasks in after. Include all 17 task fields in each row. The following example shows only the base fields. [ {"phase":"Phase 1","sprint":"Sprint 1","title":"Task","criteria":["measurable behavior","regression check"],"minutes":30,"after":[]}]. Project note ' +
         setting(s, i.project, 'memory') +
         '\nObjective · ' +
         request
@@ -207,7 +207,13 @@ export function workspace(
       },
       async (_, token) => {
         const text = await provider.generate(
-          prompt + '\n' + planningInstructions + '\nProject data · ' + inputs + memoryContext,
+          'Plan Manager supplied the project context for this draft. Do not call MCP. Return the draft for review.\n' +
+            prompt +
+            '\n' +
+            planningInstructions +
+            '\nProject data · ' +
+            inputs +
+            memoryContext,
           token,
         )
         return token.isCancellationRequested ? '' : text
