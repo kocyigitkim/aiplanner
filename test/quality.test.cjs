@@ -168,11 +168,44 @@ test('MCP rejects incomplete scope changes, unrelated progress and missing revie
       note: 'Review the search results.',
       evidence: JSON.stringify(evidence),
     })
-  assert.throws(() => submit({}), /passing test/)
+  assert.throws(() => submit({}), /acceptance criterion/)
+  assert.throws(() => submit({ ...report, testResult: 'failed' }), /testResult/)
+  assert.throws(() => submit({ ...report, testResult: null }), /testResult/)
   assert.equal(s.get(p.id, id).status, 'running')
   assert.equal(submit(report).status, 'review')
   assert.ok(runEvidence(s, args.run).some((x) => x.includes(report.constraints)))
   assert.equal(s.all('SELECT * FROM proofs').length, 0)
+})
+test('MCP uses the test result from submit_review when the evidence omits it', (t) => {
+  const { s, p, sp, invoke } = fixture(t)
+  const { id } = s.create(sp, 'Search', task.description, task.criteria)
+  invoke('get_context')
+  const { approvedSteps } = invoke('get_task', { id })
+  invoke('get_task_memory', { id })
+  invoke('analyze_impact', { id })
+  const run = invoke('start_task', { id }).id
+  for (let n = 0; n <= approvedSteps.length; n++) {
+    invoke('report_progress', {
+      id,
+      run,
+      steps: JSON.stringify(
+        approvedSteps.map((step, k) => ({
+          step,
+          status: k < n ? 'completed' : k === n ? 'in_progress' : 'pending',
+        })),
+      ),
+      ...(n === approvedSteps.length && { testResult: 'passed' }),
+    })
+  }
+  const evidence = JSON.stringify({ ...report, testResult: undefined })
+  const args = { id, run, evidence, note: 'Check the search results.' }
+  assert.throws(() => reviewResults(task, evidence), /testResult/)
+  assert.throws(() => invoke('submit_review', args), /testResult/)
+  assert.throws(() => invoke('submit_review', { ...args, testResult: 'failed' }), /testResult/)
+  assert.equal(s.get(p.id, id).status, 'running')
+  assert.equal(invoke('submit_review', { ...args, testResult: 'passed' }).status, 'review')
+  assert.equal(s.all('SELECT * FROM proofs').length, 0)
+  assert.ok(runEvidence(s, run).some((x) => x.includes(report.criteria[1])))
 })
 test('App Server blocks missing reports and cannot accept a task without review', (t) => {
   const { s, p, sp } = fixture(t)

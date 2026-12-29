@@ -229,8 +229,16 @@ export function validateEdit(before: TaskText, after: TaskText) {
 }
 
 export const evidenceInstructions =
-  'Supply a JSON object. Set testResult to passed only if every test passed. Include constraints, edgeCases, definitionOfDone, validationProcedure and rollbackStrategy. Give a specific observation in each field. Set edgeCases and validationProcedure to JSON arrays of strings. Give one result per approved pair in order. Keep each explanation in the same array item as its result. For rollbackStrategy, state if recovery is necessary. Set criteria to an array of actual results in the order of the acceptance criteria. Use one line per result. Do not copy requirements as evidence.'
-export function taskEvidenceInstructions(i: TaskText) {
+  'Supply a JSON object. Include constraints, edgeCases, definitionOfDone, validationProcedure and rollbackStrategy. Give a specific observation in each field. Set edgeCases and validationProcedure to JSON arrays of strings. Give one result per approved pair in order. Keep each explanation in the same array item as its result. For rollbackStrategy, state if recovery is necessary. Set criteria to an array of actual results in the order of the acceptance criteria. Use one line per result. Do not copy requirements as evidence.'
+export const mcpEvidenceInstructions =
+  'Set testResult to passed in the submit_review request only if all tests passed. Otherwise call block_task. You can omit testResult inside evidence. ' +
+  evidenceInstructions
+export function taskEvidenceInstructions(i: TaskText, source: 'MCP' | 'App Server' = 'App Server') {
+  const instructions =
+    source === 'MCP'
+      ? mcpEvidenceInstructions
+      : 'Set testResult to passed in the JSON object only if every test passed. ' +
+        evidenceInstructions
   const fields = readScope(i.description)
   const counts = (['edgeCases', 'validationProcedure'] as const).map((k) => {
     const pairs = fields[k]!.split(';')
@@ -243,24 +251,25 @@ export function taskEvidenceInstructions(i: TaskText) {
       pairs.map((p, index) => index + 1 + '. ' + p.split('->')[0].trim()).join(' | ')
     )
   })
-  return [evidenceInstructions, ...counts, 'Do not group results by test file or test name.'].join(
-    '\n',
-  )
+  return [instructions, ...counts, 'Do not group results by test file or test name.'].join('\n')
 }
-export function reviewResults(i: TaskText, raw: string) {
+export function reviewResults(i: TaskText, raw: string, mcpTestResult?: string) {
   let data
   try {
     data = JSON.parse(raw.trim().replace(/^```(?:json)?\s*|\s*```$/g, ''))
   } catch {
     throw Error('Supply the review results as JSON.')
   }
+  // MCP checks the result on the request. Never override a conflicting report.
+  const result = data?.testResult === undefined ? mcpTestResult : data.testResult
+  if (result !== 'passed') throw Error('Set testResult to passed only if all tests passed.')
   const criteria = i.criteria.split(/[|\n]/)
-  if (
-    data?.testResult !== 'passed' ||
-    !Array.isArray(data.criteria) ||
-    data.criteria.length !== criteria.length
-  )
-    throw Error('Supply passing test results and one result for each acceptance criterion.')
+  if (!Array.isArray(data?.criteria) || data.criteria.length !== criteria.length)
+    throw Error(
+      'Supply one result for each acceptance criterion. The number of results must be ' +
+        criteria.length +
+        '.',
+    )
   const fields = readScope(i.description)
   for (const k of ['edgeCases', 'validationProcedure'] as const) {
     const count = fields[k]!.split(';').length

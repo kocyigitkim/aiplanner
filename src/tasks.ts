@@ -179,7 +179,7 @@ export function finish(
   status: Status,
   evidence: string[] = [],
   reason = '',
-  review?: { steps: { step: string; status: string }[]; report: string },
+  review?: { steps: { step: string; status: string }[]; report: string; testResult?: string },
 ) {
   return transaction(s.db, () => {
     if (i.kind !== 'task') throw Error('Select a task.')
@@ -221,7 +221,11 @@ export function finish(
             )
           )
             throw Error('Complete the approved steps in order before review.')
-          const results = reviewResults(i, review.report)
+          const results = reviewResults(
+            i,
+            review.report,
+            run.source === 'MCP' ? review.testResult : undefined,
+          )
           for (const [label, result] of results)
             note(s, run.id, label + ' · ' + result, 'Validation')
           set(s, i.id, 'quality:' + run.id, 'reviewed')

@@ -5,7 +5,7 @@ import {
   planned,
   planningInstructions,
   approvedSteps,
-  evidenceInstructions,
+  mcpEvidenceInstructions,
   taskEvidenceInstructions,
   taskDescription,
 } from './planScope'
@@ -73,8 +73,8 @@ const tools = Object.entries(specs).map(([name, required]) => {
           : name === 'report_progress'
             ? 'Use start_task result id as run. steps is a JSON string array of at least two fixed {step,status} entries. If get_task returns approvedSteps, use these exact steps in this order. Begin with first in_progress, rest pending. Advance one completed step per call, next in_progress. For a structured task, include testResult set to passed on the final update only after all tests pass. Otherwise call block_task.'
             : name === 'submit_review'
-              ? 'Use start_task result id as run. For structured tasks, set testResult to passed only if all tests passed. Otherwise call block_task. For tasks with approvedSteps, supply evidence as a JSON string. ' +
-                evidenceInstructions
+              ? 'Use the ID from start_task as run. For tasks with approvedSteps, supply evidence as a JSON string. ' +
+                mcpEvidenceInstructions
               : name === 'add_task_note' || name === 'submit_memory'
                 ? 'For a decision or lesson, supply run, kind (Decision or Lesson), note, reason, and alternative. Do not include secrets.'
                 : 'Plan Manager · ' + name),
@@ -171,7 +171,7 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
         design: taskDesign(s, i),
         executionInstructions,
         approvedSteps: steps,
-        reviewInstructions: steps ? taskEvidenceInstructions(i) : undefined,
+        reviewInstructions: steps ? taskEvidenceInstructions(i, 'MCP') : undefined,
       }
     }
     case 'report_progress':
@@ -208,7 +208,11 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
             throw Error('Use report_progress to report progress and then completion of all steps.')
           checkTests()
           return permitted(s, i.id, 'review', () =>
-            finish(s, i, 'review', [], a.note, { steps: previous, report: a.evidence }),
+            finish(s, i, 'review', [], a.note, {
+              steps: previous,
+              report: a.evidence,
+              testResult: a.testResult,
+            }),
           )
         }
         const steps = readPlan({ plan: JSON.parse(a.steps) })
