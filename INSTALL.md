@@ -332,13 +332,19 @@ To remove the search and state filters, run **Plan Manager: Clear memory filters
 
 1. Open the file that you plan to change, if applicable.
 2. Right-click the task in **Development Plan**.
-3. Select **Impact Analysis**. From a task history record, select **Impact Analysis** next to the task title.
+3. Select **Impact Analysis**.
 4. Check the task title, risk level, and reasons.
 5. Select **Files**. Check the proposed files, observed files, and dependency paths.
 6. Select **Report actions** to open a related file or task.
 7. Select **History**. Compare the current task rules with the proposed change. Select the regression tests that you must run.
 
-![The report shows Medium risk, the test file, and both test results.](assets/impact-analysis.jpg)
+### Check the regression test results
+
+In **Overview**, find **Regression tests**. Compare the run ID at the end of each line. In this example, both results are from the same run.
+
+![The risk factor is incomplete dependency data. The individual test and all 28 tests in the suite passed.](assets/impact-checks.jpg)
+
+The individual test took 715 ms. The full suite took 12,734 ms. Do not add the two test counts. The suite includes the individual test.
 
 ### Interpret the risk level
 

@@ -56,6 +56,8 @@ Before you change a task, right-click it in **Development Plan**. Select **Impac
 
 ![Impact Analysis shows Medium risk, incomplete dependency data, the planned and observed test file, and two test results.](assets/impact-analysis.jpg)
 
+[Check the regression test results](INSTALL.md#check-the-regression-test-results) in the installation guide.
+
 Select a task under **Related tasks** to open its details. Select **Project Memory** to return to the task record when a record is available.
 
 In Sprint 11, the test file appears under **Proposed and observed files**. The plan specified the file. The run record also includes it. The earlier **Forecast** was **High**. The current report shows **Medium** because dependency data is still incomplete. The project had no Git index. Check file references manually before you exclude a possible effect.
