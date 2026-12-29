@@ -1,12 +1,12 @@
 import { planningInstructions } from './planScope'
 import * as v from 'vscode'
 import { Store, Item } from './store'
-import { setup, workflow, mode, modes, versions } from './workflow'
+import { setup, workflow, mode, modes, versions, currentPreview } from './workflow'
 import { Register } from './observe'
 import { button, esc } from './screen'
 export function controls(s: Store, i: Item) {
   const m = mode(s, i.project)
-  const draft = versions(s, i.project).find((x) => x.state === 'draft')
+  const draft = v.workspace.isTrusted ? currentPreview(s, i.project) : undefined
   return (
     '<div class="pmtools">' +
     button('mode', m) +
@@ -15,9 +15,18 @@ export function controls(s: Store, i: Item) {
     button('threads', 'Chats') +
     '</div>' +
     (draft
-      ? '<details id="preview" open><summary>Plan preview</summary><ul>' +
+      ? '<details id="preview"><summary>Plan preview · ' +
+        JSON.parse(draft.changes).length +
+        '</summary><ul>' +
         JSON.parse(draft.changes)
-          .map((c: string) => '<li>' + esc(c) + '</li>')
+          .map(
+            (c: string) =>
+              '<li><details><summary>' +
+              esc(c.split(' · ').slice(0, 2).join(' · ')) +
+              '</summary><p>' +
+              esc(c) +
+              '</p></details></li>',
+          )
           .join('') +
         '</ul>' +
         button('versions', 'Select and apply a version') +

@@ -127,6 +127,15 @@ function apply(s: Store, p: string, ops: any[]) {
   }
   return out
 }
+export function currentPreview(s: Store, p: string) {
+  const drafts = s.all<{ id: string; base: string; changes: string }>(
+    "SELECT id,base,changes FROM pm_versions WHERE project=? AND state='draft' ORDER BY rowid DESC LIMIT 30",
+    p,
+  )
+  if (!drafts.length) return
+  const base = key(key(scope(s, p)), planningData(s, p))
+  return drafts.find((d) => d.base === base)
+}
 export function versions(s: Store, p: string) {
   return s.all<{ id: string; state: string; changes: string; created: number }>(
     'SELECT id,state,changes,created FROM pm_versions WHERE project=? ORDER BY rowid DESC LIMIT 30',

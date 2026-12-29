@@ -180,3 +180,26 @@ test('A structured task cannot report completion or review without passing tests
   )
   assert.equal(run('block_task', { id, note: 'Browser unavailable.' }).status, 'blocked')
 })
+
+test('Only show a plan preview that still applies to the project', (t) => {
+  const { s, p, run, preview, ops } = setup(t)
+  const { currentPreview } = require('../out/workflow')
+  require('../out/workflow').setup(s)
+  assert.equal(currentPreview(s, p.id), undefined)
+  preview(ops)
+  const newest = preview(ops)
+  assert.equal(currentPreview(s, p.id).id, newest.id)
+  run('apply_plan', { id: newest.id })
+  assert.equal(currentPreview(s, p.id), undefined)
+  assert.equal(run('plan_history').length, 2)
+})
+
+test('The board separates pending tasks that need a prerequisite', (t) => {
+  const { s, p, run, preview, ops } = setup(t)
+  run('apply_plan', { id: preview(ops).id })
+  const { board } = require('../out/board')
+  const html = board(s, p)
+  assert.match(html, /Waiting for prerequisites/)
+  assert.match(html, /data-tone="waiting".*?>B<\/span>/)
+  assert.match(html, /data-tone="pending".*?>T<\/span>/)
+})
