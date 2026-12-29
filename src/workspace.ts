@@ -1,3 +1,6 @@
+import { planningInstructions, scopeLines, validateRows } from './planScope'
+import { planInput, planImpact } from './planInputs'
+import { contextFor } from './memoryContext'
 import {
   rules,
   designMode,
@@ -158,7 +161,8 @@ export function workspace(
   register('generate', async (i) => {
     trusted()
     const request = await v.window.showInputBox({
-      prompt: 'Plan objective · Model fees can apply.',
+      prompt:
+        'Enter the objective. The model receives task titles, file paths, rules, decisions, and change requests. Fees can apply.',
     })
     if (!request?.trim()) return
     const names = selected(s, i.project)
@@ -187,9 +191,11 @@ export function workspace(
     const baseline = policy(s, i.project)
     const provider = await v.window.showQuickPick(providers(root(i)))
     if (!provider) return
+    const inputs = planInput(s, i.project)
+    const memoryContext = contextFor(s, i, request)
     const prompt = choice.design
       ? designPrompt(s, i.project, request, guidance(names))
-      : 'Do not change files. Make a project plan in English. Return only a JSON array. Use at most 100 tasks. Use zero-based indexes of earlier tasks in after. Schema [{"phase":"Phase 1","sprint":"Sprint 1","title":"Task","criteria":["measurable criterion"],"tests":"test plan","minutes":30,"after":[]}]. Project note ' +
+      : 'Do not change files. Make a project plan in English. Return only a JSON array. Use at most 100 tasks. Use zero-based indexes of earlier tasks in after. Schema [{"phase":"Phase 1","sprint":"Sprint 1","title":"Task","criteria":["measurable behavior","regression check"],"tests":"test plan","minutes":30,"after":[]}]. Project note ' +
         setting(s, i.project, 'memory') +
         '\nObjective · ' +
         request
@@ -200,7 +206,10 @@ export function workspace(
         cancellable: true,
       },
       async (_, token) => {
-        const text = await provider.generate(prompt, token)
+        const text = await provider.generate(
+          prompt + '\n' + planningInstructions + '\nProject data · ' + inputs + memoryContext,
+          token,
+        )
         return token.isCancellationRequested ? '' : text
       },
     )
@@ -209,11 +218,14 @@ export function workspace(
       ? parseDesign(raw)
       : { rows: parseDraft(raw), brief: '', components: [] }
     for (;;) {
+      validateRows(rows)
+      const analyzeTask = planImpact(s, i.project)
       const matches = duplicates(s, i.project, rows)
       const detail =
+        (memoryContext ? 'Project memory · ' + memoryContext.split('\n').at(-1) + '\n' : '') +
         (brief
           ? 'DESIGN PROPOSAL · ' + names.join(' + ') + '\n' + baseline + '\n\n' + brief + '\n\n'
-          : '') +
+          : 'Design limits · ' + baseline + '\n') +
         rows
           .map((r, n) =>
             [
@@ -228,15 +240,15 @@ export function workspace(
                 ' · ' +
                 r.minutes +
                 ' min',
-              ...(choice.design
-                ? [
-                    r.ui ? 'Interface task' : 'Technical task',
-                    'Objective · ' + r.objective,
-                    'Technical · ' + r.technical,
-                  ]
-                : []),
+              ...(choice.design ? [r.ui ? 'Interface task' : 'Technical task'] : []),
               ...r.criteria.map((c) => '  □ ' + c),
-              'Test · ' + r.tests,
+              ...scopeLines(r),
+              ...analyzeTask({
+                ...i,
+                id: 'draft-' + n,
+                title: r.title,
+                description: scopeLines(r).join('\n'),
+              }),
               'Prerequisite · ' + (r.after.map((x) => x + 1).join(', ') || 'none'),
             ].join('\n'),
           )
@@ -287,6 +299,7 @@ export function workspace(
             return
           try {
             const next = editedDraft(doc.getText())
+            validateRows(next)
             if (brief) parseDesign(JSON.stringify({ design: 'ok', wireframe: 'ok', tasks: next }))
             rows = next
             break
@@ -301,6 +314,7 @@ export function workspace(
       const p = s.get(i.project, i.project)
       if (
         preview.isClosed ||
+        inputs !== planInput(s, i.project) ||
         preview.getText().replace(/\r\n/g, '\n') !== detail.replace(/\r\n/g, '\n') ||
         (choice.design && fingerprint !== key(sources(s, i.project))) ||
         baseline !== policy(s, i.project) ||

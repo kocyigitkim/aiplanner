@@ -50,11 +50,11 @@ export function providers(root: string, override?: string): PlanProvider[] {
         }),
     },
     {
-      label: 'Claude Code · request, project note, and selected design guides',
+      label: 'Claude Code · project plan, memory, and design guides',
       generate: (prompt, token) => claudePlan(executable('claude'), root, prompt, token),
     },
     {
-      label: 'VS Code language model · request, project note, and selected design guides',
+      label: 'VS Code language model · project plan, memory, and design guides',
       async generate(prompt, token) {
         const models = await v.lm.selectChatModels()
         if (!models.length) throw Error('No VS Code language model available.')

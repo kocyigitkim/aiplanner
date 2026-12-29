@@ -1,3 +1,4 @@
+import { planningInstructions } from './planScope'
 import * as v from 'vscode'
 import { Store, Item } from './store'
 import { setup, workflow, mode, modes, versions } from './workflow'
@@ -41,6 +42,8 @@ export function modesUI(
       'Read the project scope with plan_manager get_context. ' +
         ask +
         ' · Use preview_plan to propose phases, sprints, tasks, dependencies, and acceptance criteria. Wait for approval. ' +
+        planningInstructions +
+        '  ' +
         s.get(i.project, i.project).title,
     )
     await v.commands.executeCommand('chatgpt.openSidebar')

@@ -1,3 +1,4 @@
+import { scopeLines, ScopeFields } from './planScope'
 import { Item, Store, transaction } from './store'
 import { dependencies, plan } from './tasks'
 
@@ -26,7 +27,7 @@ export function guard(s: Store, i: Item) {
     if (limit && used >= limit) throw Error(t.title + ' has no remaining token budget.')
   }
 }
-export type Draft = {
+export type Draft = Partial<ScopeFields> & {
   objective?: string
   technical?: string
   ui?: boolean
@@ -40,6 +41,11 @@ export type Draft = {
 }
 export function parseDraft(text: string): Draft[] {
   const rows = JSON.parse(text.trim().replace(/^\x60\x60\x60(?:json)?\s*|\s*\x60\x60\x60$/g, ''))
+  if (Array.isArray(rows) && rows.length <= 100) {
+    for (const row of rows) {
+      if (Number.isSafeInteger(row?.sprint) && row.sprint > 0) row.sprint = 'Sprint ' + row.sprint
+    }
+  }
   const valid = (v: unknown) => typeof v === 'string' && v.trim() && v.length <= 1000
   if (
     !Array.isArray(rows) ||
@@ -87,10 +93,12 @@ export function applyDraft(
       const task = s.create(
         parent,
         r.title,
-        (r.objective ? 'Objective · ' + r.objective + '\n' : '') +
-          (r.technical ? 'Technical requirements · ' + r.technical + '\n' : '') +
-          'Test · ' +
-          r.tests +
+        (r.decision !== undefined
+          ? scopeLines(r).join('\n')
+          : (r.objective ? 'Objective · ' + r.objective + '\n' : '') +
+            (r.technical ? 'Technical requirements · ' + r.technical + '\n' : '') +
+            'Test · ' +
+            r.tests) +
           '\nEstimate · ' +
           r.minutes +
           ' min',

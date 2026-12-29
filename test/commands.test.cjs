@@ -273,17 +273,23 @@ test('generate → develop → test → complete → report with dependent task'
   api.window.withProgress = (_, f) => f(null, {})
   api.window.showInputBox = async () => 'Prepare'
   const row = {
+    ...require('./planFixture.cjs'),
     phase: 'E2E',
     sprint: 'Acceptance',
     title: 'Generated',
     minutes: 10,
-    criteria: ['Node passes'],
+    criteria: ['Node passes', 'Smoke test passes'],
     tests: 'node',
     after: [],
   }
   api.window.showQuickPick = async (rows) =>
     rows.find((x) => x.design === false) || {
-      generate: async () => JSON.stringify([row, { ...row, title: 'Dependent', after: [0] }]),
+      generate: async (prompt) => {
+        assert.match(prompt, /affectedTasks/)
+        assert.match(prompt, /designCriteria/)
+        assert.match(prompt, /Project data/)
+        return JSON.stringify([row, { ...row, title: 'Dependent', after: [0] }])
+      },
     }
   api.window.showTextDocument = async () => {}
   api.workspace.openTextDocument = async ({ content }) => ({ getText: () => content })
@@ -660,11 +666,12 @@ test('generate command edits before commit, cancel, duplicate replay', async (t)
   api.window.withProgress = (_, f) => f(null, {})
   api.window.showInputBox = async () => 'Prepare'
   const row = {
+    ...require('./planFixture.cjs'),
     phase: 'phase',
     sprint: 'sprint',
     title: 'initial',
     minutes: 1,
-    criteria: ['ok'],
+    criteria: ['ok', 'check'],
     tests: 'node',
     after: [],
   }
@@ -860,6 +867,7 @@ test('skill changes invalidate design preview before any write', async (t) => {
     wireframe: 'safe',
     tasks: [
       {
+        ...require('./planFixture.cjs'),
         phase: 'F',
         sprint: 'S',
         title: 'T',

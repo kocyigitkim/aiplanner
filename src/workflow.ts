@@ -1,3 +1,5 @@
+import { planningInstructions, scopeLines, validateRows } from './planScope'
+import { planningData, planImpact } from './planInputs'
 import { Store, Item, key, transaction } from './store'
 import { plan, dependencies, active } from './tasks'
 import { pause } from './queue'
@@ -40,6 +42,7 @@ type Scope = ReturnType<typeof scope>
 function apply(s: Store, p: string, ops: any[]) {
   if (!Array.isArray(ops) || !ops.length || ops.length > 500)
     throw Error('Supply 1 to 500 operations.')
+  let inspect: ReturnType<typeof planImpact> | undefined
   const aliases = new Map<string, string>(),
     out: string[] = []
   const get = (id: string) => s.get(p, aliases.get(id) ?? id)
@@ -64,7 +67,15 @@ function apply(s: Store, p: string, ops: any[]) {
               title.toLocaleLowerCase('en-US').replace(/\u0307/g, ''),
         )
       if (matches.length > 1) throw Error('Ambiguous title ' + title)
-      const item = matches[0] ?? s.create(parent, title, o.description, o.criteria)
+      let description = o.description
+      if (parent.kind === 'sprint' && !matches.length) {
+        const criteria = (o.criteria ?? '').split('|')
+        if (!o.scope || typeof o.scope !== 'object')
+          throw Error('Supply a scope object. ' + planningInstructions)
+        validateRows([{ ...o.scope, criteria }])
+        description = [...scopeLines(o.scope), description].filter(Boolean).join('\n')
+      }
+      const item = matches[0] ?? s.create(parent, title, description, o.criteria)
       if (o.ref) {
         if (aliases.has(o.ref) || !/^@[\w-]+$/.test(o.ref)) throw Error('Supply a unique @ref')
         aliases.set(o.ref, item.id)
@@ -75,7 +86,8 @@ function apply(s: Store, p: string, ops: any[]) {
           ' → ' +
           item.title +
           (item.criteria ? ' · ' + item.criteria : '') +
-          (item.description ? ' · ' + item.description : ''),
+          (item.description ? ' · ' + item.description : '') +
+          (item.kind === 'task' ? '\n' + (inspect ??= planImpact(s, p))(item).join('\n') : ''),
       )
       continue
     }
@@ -97,7 +109,9 @@ function apply(s: Store, p: string, ops: any[]) {
     } else if (o.op === 'move') {
       const dest = get(o.target)
       s.move(i, dest)
-      out.push('↗ ' + i.title + ' → ' + dest.title + (dest.kind === i.kind ? ' before' : ' sonu'))
+      out.push(
+        '↗ ' + i.title + ' → ' + dest.title + (dest.kind === i.kind ? ' before' : ' at the end'),
+      )
     } else if (o.op === 'depends') {
       if (!Array.isArray(o.ids)) throw Error('Supply a dependency list')
       const list: Item[] = o.ids.map(get)
@@ -124,6 +138,8 @@ export function workflow(s: Store, p: string, name: string, a: any): unknown {
   get(p)
   if (name === 'get_context')
     return {
+      planning: planningData(s, p),
+      planningInstructions,
       mode: mode(s, p),
       plan: plan(s, p),
       dependencies: scope(s, p).links,
@@ -177,7 +193,7 @@ export function workflow(s: Store, p: string, name: string, a: any): unknown {
         id,
         p,
         Date.now(),
-        base,
+        key(base, planningData(s, p)),
         a.operations,
         JSON.stringify(changes),
       )
@@ -192,7 +208,7 @@ export function workflow(s: Store, p: string, name: string, a: any): unknown {
     }>('SELECT * FROM pm_versions WHERE project=? AND id=?', p, a.id)[0]
     if (!row) throw Error('Version not found')
     if (name === 'apply_plan') {
-      if (row.state !== 'draft' || base !== row.base)
+      if (row.state !== 'draft' || key(base, planningData(s, p)) !== row.base)
         throw Error('The plan changed. Make a new preview.')
       const changes = apply(s, p, JSON.parse(row.ops))
       s.run(
@@ -246,7 +262,8 @@ export const workflowSpecs: Record<string, [string[], string]> = {
   ],
   preview_plan: [
     ['operations'],
-    'Preview JSON string array. Example [{"op":"add","ref":"@p","title":"Phase"},{"op":"add","parent":"@p","ref":"@s","title":"Sprint"},{"op":"add","parent":"@s","title":"Task","criteria":"A|B"}]. Existing parent IDs accepted. edit uses id,title,description,criteria. move uses id,target (before sibling or into parent). depends uses id,ids array. Use @refs or IDs. Show changes before applying.',
+    planningInstructions +
+      ' Put those fields in the scope object for each task add. Include at least two criteria separated by |. Preview JSON string array. Example [{"op":"add","ref":"@p","title":"Phase"},{"op":"add","parent":"@p","ref":"@s","title":"Sprint"},{"op":"add","parent":"@s","title":"Task","criteria":"A|B","scope":{"objective":"Describe the result","technical":"List implementation limits","decision":"Select approach","reason":"Explain why","alternative":"Compare options","rules":"Task limits","designCriteria":"UI limits","files":"Paths","affectedTasks":"IDs and reasons","changes":"None","tests":"Regression steps"}}}]. Existing parent IDs accepted. edit uses id,title,description,criteria. move uses id,target (before sibling or into parent). depends uses id,ids array. Use @refs or IDs. Show changes before applying.',
   ],
   apply_plan: [['id'], 'Apply preview id only after user approval.'],
   undo_plan: [['id'], 'Restore previous scope of an applied version on explicit request.'],
