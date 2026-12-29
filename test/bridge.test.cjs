@@ -27,8 +27,8 @@ test('IDE progress stays scoped to the MCP run and review needs acceptance', (t)
   assert.throws(() => invoke('start_task', { session: 'other' }))
   assert.throws(() => start(s, get(), 'App Server'))
   const steps = JSON.stringify([
-    { step: 'Oku', status: 'completed' },
-    { step: 'Yaz', status: 'in_progress' },
+    { step: 'Read', status: 'completed' },
+    { step: 'Write', status: 'in_progress' },
   ])
   assert.throws(() => invoke('report_progress', { run: 'another', steps }))
   assert.throws(() => invoke('report_progress', { run: r.id, steps: '[]' }))
@@ -39,14 +39,15 @@ test('IDE progress stays scoped to the MCP run and review needs acceptance', (t)
   assert.throws(() => progress(final))
   progress(steps.replace('in_progress', 'pending').replace('completed', 'in_progress'))
   assert.throws(() => progress(final))
-  assert.throws(() => progress(steps.replace('Yaz', 'Test')))
+  assert.throws(() => progress(steps.replace('Write', 'Test')))
   progress(steps)
   assert.throws(review)
   assert.doesNotMatch(details(s, get()), /data-action="complete"/)
   assert.match(details(s, get()), /1\/2 steps/)
   assert.match(details(s, p), /&lt;Arama&gt;/)
   progress(final)
-  invoke('submit_review', { run: r.id, note: 'Hazır' })
+  assert.throws(() => invoke('submit_review', { run: r.id, note: 'Hazır' }), /STE-100/)
+  invoke('submit_review', { run: r.id, note: 'Ready for review.' })
   assert.throws(() => invoke('complete_task', { evidence: ['ok'] }), /human/i)
   assert.match(details(s, get()), /data-action="complete"/)
   assert.equal(get().status, 'review')

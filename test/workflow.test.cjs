@@ -162,7 +162,7 @@ test('A structured task cannot report completion or review without passing tests
       ...args,
       ...(testResult ? { testResult } : {}),
       steps: JSON.stringify(
-        ['Code', 'Test'].map((step, k) => ({
+        run('get_task', { id }).approvedSteps.map((step, k) => ({
           step,
           status: k < n ? 'completed' : k === n ? 'in_progress' : 'pending',
         })),
@@ -170,9 +170,10 @@ test('A structured task cannot report completion or review without passing tests
     })
   progress(0)
   progress(1)
-  assert.throws(() => progress(2), /testResult/)
-  assert.throws(() => progress(2, 'blocked'), /testResult/)
-  progress(2, 'passed')
+  progress(2)
+  assert.throws(() => progress(3), /testResult/)
+  assert.throws(() => progress(3, 'blocked'), /testResult/)
+  progress(3, 'passed')
   assert.throws(() => run('submit_review', { ...args, note: 'No tests' }), /testResult/)
   s.run('INSERT INTO checks VALUES(?,?,0,1)', args.run, 'Run browser')
   assert.throws(

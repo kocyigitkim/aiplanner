@@ -55,6 +55,12 @@ export function runEvidence(s: Store, run: string) {
       (c) => (c.passed ? 'Passed' : 'Failed') + ' · ' + c.name + ' · ' + c.duration + ' ms',
     ),
     ...proofs.map((p) => p.criterion + ' · ' + p.proof),
+    ...s
+      .all<{ summary: string }>(
+        "SELECT summary FROM activity WHERE run=? AND tool='Validation' ORDER BY rowid",
+        run,
+      )
+      .map((row) => 'Agent report · ' + row.summary),
   ]
 }
 

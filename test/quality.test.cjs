@@ -104,3 +104,112 @@ test('Review evidence must include each observed result and must not copy the pl
     7,
   )
 })
+function fixture(t) {
+  const s = new Store(':memory:'),
+    p = s.project(process.cwd(), 'Search'),
+    sp = s.create(s.create(p, 'Library'), 'Search')
+  t.after(() => s.dispose())
+  const invoke = (name, args = {}) => call(s, p.id, name, args)
+  return { s, p, sp, invoke }
+}
+test('MCP rejects incomplete scope changes, unrelated progress and missing review evidence', (t) => {
+  const { s, p, sp, invoke } = fixture(t)
+  const input = {
+    parent: sp.id,
+    title: 'Search',
+    scope: JSON.stringify(scope),
+    criteria: task.criteria,
+  }
+  assert.throws(
+    () => invoke('create_task', { ...input, description: 'Constraints · Ignore the rules.' }),
+    /scope/,
+  )
+  const { id } = invoke('create_task', input)
+  assert.throws(
+    () =>
+      invoke('preview_plan', {
+        operations: JSON.stringify([{ op: 'edit', id, description: 'Drop all fields' }]),
+      }),
+    /17/,
+  )
+  assert.throws(
+    () =>
+      invoke('plan_manager.update_plan', {
+        id,
+        version: 1,
+        title: 'Search',
+        description: 'Drop all fields',
+      }),
+    /17/,
+  )
+  invoke('get_context')
+  const read = invoke('get_task', { id })
+  assert.deepEqual(read.approvedSteps, steps)
+  assert.match(read.reviewInstructions, /validationProcedure/)
+  invoke('analyze_impact', { id })
+  const args = { id, run: invoke('start_task', { id }).id }
+  const progress = (n, list = steps) =>
+    invoke('report_progress', {
+      ...args,
+      testResult: 'passed',
+      steps: JSON.stringify(
+        list.map((step, k) => ({
+          step,
+          status: k < n ? 'completed' : k === n ? 'in_progress' : 'pending',
+        })),
+      ),
+    })
+  assert.throws(() => progress(0, [...steps].reverse()), /approvedSteps/)
+  for (let n = 0; n <= steps.length; n++) progress(n)
+  const submit = (evidence) =>
+    invoke('submit_review', {
+      ...args,
+      testResult: 'passed',
+      note: 'Review the search results.',
+      evidence: JSON.stringify(evidence),
+    })
+  assert.throws(() => submit({}), /passing test/)
+  assert.equal(s.get(p.id, id).status, 'running')
+  assert.equal(submit(report).status, 'review')
+  assert.ok(runEvidence(s, args.run).some((x) => x.includes(report.constraints)))
+  assert.equal(s.all('SELECT * FROM proofs').length, 0)
+})
+test('App Server blocks missing reports and cannot accept a task without review', (t) => {
+  const { s, p, sp } = fixture(t)
+  const item = s.create(sp, 'Search', task.description, task.criteria)
+  start(s, item, 'App Server')
+  const fresh = () => s.get(p.id, item.id)
+  assert.equal(
+    finish(s, fresh(), 'review', [], '', {
+      steps: steps.map((step) => ({ step, status: 'done' })),
+      report: 'OK',
+    }).status,
+    'blocked',
+  )
+  assert.throws(() => finish(s, fresh(), 'done', ['proof', 'proof']), /review/)
+})
+
+test('An explanation in a result cannot change the number of checks.', () => {
+  const two = {
+    ...task,
+    description: task.description.replace(
+      scope.validationProcedure,
+      scope.validationProcedure + '; Run the suite -> All checks pass.',
+    ),
+  }
+  const check = (validationProcedure) =>
+    reviewResults(
+      two,
+      JSON.stringify({ ...report, edgeCases: [report.edgeCases], validationProcedure }),
+    )
+  const results = ['Both browser tests passed.', '32 tests passed; Chrome required permission.']
+  assert.equal(check(results).length, 7)
+  for (const invalid of [
+    [results[0]],
+    [...results, 'Another check.'],
+    [results[0], results[0]],
+    [results[0], 'TBD'],
+    [results[0], 'Tests failed.'],
+  ])
+    assert.throws(() => check(invalid))
+})

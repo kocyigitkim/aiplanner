@@ -23,6 +23,7 @@ export class Server {
     private disconnected: () => void,
     private rejected: (reason: 'timeout' | 'declined') => void = () => {},
     private approvalMs = 0,
+    private checkPlan?: (steps: Step[]) => boolean,
   ) {
     this.proc = spawn(codex, ['app-server', '--listen', 'stdio://'], { cwd, stdio: 'pipe' })
     this.stopped = new Promise((resolve) => this.proc.once('close', () => resolve()))
@@ -62,15 +63,21 @@ export class Server {
     }
     if (m.method === 'item/tool/call') {
       const p = m.params
+      const steps = readPlan(p?.arguments)
       const success = !!(
         this.scope?.turnId &&
         p?.threadId === this.scope.threadId &&
         p.turnId === this.scope.turnId &&
         p.callId &&
         isPlan(p) &&
-        readPlan(p.arguments)
+        steps &&
+        (!this.checkPlan || this.checkPlan(steps))
       )
-      const text = success ? 'Plan updated.' : 'Invalid tool, plan or inactive turn.'
+      const text = success
+        ? 'Plan updated.'
+        : this.checkPlan
+          ? 'Keep the approved steps. Start with the first step in progress. Complete one step per update.'
+          : 'Invalid tool, plan or inactive turn.'
       this.send({ id: m.id, result: { success, contentItems: [{ type: 'inputText', text }] } })
       return
     }
@@ -230,10 +237,15 @@ export class Live {
   final: string | undefined
   commands = ''
   output = ''
+  lastMessage = ''
   diff = ''
   changes = new Map<string, string[]>()
   denied = false
-  failed = false
+  planFailed = false
+  toolFailed = false
+  get failed() {
+    return this.planFailed || this.toolFailed
+  }
   get text() {
     return [this.steps, this.final ?? this.preview, this.output].filter(Boolean).join('\n\n')
   }
@@ -258,6 +270,8 @@ export class Live {
     if (method === 'item/completed' && p.item.type === 'plan') this.final = p.item.text
     if (method === 'item/commandExecution/outputDelta')
       this.commands = (this.commands + p.delta).slice(-16384)
+    if (method === 'item/completed' && p.item.type === 'agentMessage')
+      this.lastMessage = p.item.text ?? ''
     if (method === 'item/agentMessage/delta') this.output = (this.output + p.delta).slice(-8192)
     if (
       method === 'item/completed' &&
@@ -314,7 +328,10 @@ export function record(s: Store, run: Run, live: Live, method: string, p: Params
     if (steps) live.setPlan(steps)
     // A shell probe may exit non-zero and be recovered within the same turn.
     // Explicit test failures are checked separately in finish().
-    if (item.status === 'failed' && item.type !== 'commandExecution') live.failed = true
+    // A rejected plan update can be corrected within the same turn.
+    if (plan && done) live.planFailed = !steps
+    else if (!plan && item.status === 'failed' && item.type !== 'commandExecution')
+      live.toolFailed = true
     if (item.status === 'declined') live.denied = true
     const files = item.type === 'fileChange' ? item.changes.map((c: Params) => c.path) : []
     if (item.type === 'fileChange') live.changes.set(item.id, files)

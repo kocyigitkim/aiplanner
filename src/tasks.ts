@@ -1,3 +1,4 @@
+import { approvedSteps, reviewResults } from './planScope'
 import { executionKey } from './planInputs'
 import { forecast } from './memoryImpact'
 import { setting, set } from './studio'
@@ -34,6 +35,9 @@ export function plan(s: Store, project: string) {
   }
   walk(null)
   return ordered
+}
+export function nextTask(s: Store, items: Item[]) {
+  return items.find((i) => i.kind === 'task' && i.status === 'pending' && ready(s, i.id)) ?? null
 }
 export function ready(s: Store, id: string) {
   return !s.all(
@@ -94,6 +98,7 @@ export function start(
       ).length
     )
       throw Error('Another run uses this session and turn.')
+    const steps = approvedSteps(i)
     currentDesign(s, i)
     s.edit(i, { status: 'running' })
     s.run('DELETE FROM proofs WHERE task=?', i.id)
@@ -108,6 +113,7 @@ export function start(
     )
     const run = active(s, i)!
     const scope = executionKey(s, s.get(i.project, i.id))
+    if (steps) set(s, i.id, 'quality:' + run.id, 'required')
     if (scope) set(s, i.id, 'plan:' + run.id, scope)
     forecast(s, i, run.id)
     if (setting(s, i.id, 'designBrief'))
@@ -167,7 +173,14 @@ export function note(s: Store, run: string, text: string, tool = 'Note') {
     run,
   )
 }
-export function finish(s: Store, i: Item, status: Status, evidence: string[] = [], reason = '') {
+export function finish(
+  s: Store,
+  i: Item,
+  status: Status,
+  evidence: string[] = [],
+  reason = '',
+  review?: { steps: { step: string; status: string }[]; report: string },
+) {
   return transaction(s.db, () => {
     if (i.kind !== 'task') throw Error('Select a task.')
     const run =
@@ -192,6 +205,31 @@ export function finish(s: Store, i: Item, status: Status, evidence: string[] = [
         if (status === 'done') throw Error(message)
         status = 'blocked'
         note(s, run.id, message)
+      }
+    }
+    if (run && setting(s, i.id, 'quality:' + run.id) === 'required') {
+      if (status === 'done') throw Error('Submit the validation results for review first.')
+      if (status === 'review') {
+        try {
+          const required = approvedSteps(i)
+          if (
+            !required ||
+            !review ||
+            review.steps.length !== required.length ||
+            required.some(
+              (step, n) => review.steps[n].step !== step || review.steps[n].status !== 'done',
+            )
+          )
+            throw Error('Complete the approved steps in order before review.')
+          const results = reviewResults(i, review.report)
+          for (const [label, result] of results)
+            note(s, run.id, label + ' · ' + result, 'Validation')
+          set(s, i.id, 'quality:' + run.id, 'reviewed')
+        } catch (error) {
+          if (run.source === 'MCP') throw error
+          status = 'blocked'
+          note(s, run.id, (error as Error).message, 'Validation')
+        }
       }
     }
     if (reason && run) note(s, run.id, reason)

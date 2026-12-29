@@ -1,4 +1,4 @@
-import { executionInstructions } from './planScope'
+import { appServerInstructions, approvedSteps, taskEvidenceInstructions } from './planScope'
 import { contextFor } from './memoryContext'
 import { impactContext } from './memoryContext'
 import { linkLifecycle } from './activity'
@@ -55,6 +55,7 @@ export function execute(
     live.connecting = true
     if (data.size >= 10) data.delete(data.keys().next().value!)
     data.set(i.id, live)
+    const required = approvedSteps(i)
     const server: Server = new Server(
       executable('codex'),
       cwd,
@@ -87,7 +88,10 @@ export function execute(
                   ? 'failed'
                   : 'review'
           if (active(s, i)?.id === run.id) {
-            const saved = finish(s, s.get(i.project, i.id), result)
+            const saved = finish(s, s.get(i.project, i.id), result, [], '', {
+              steps: live.plan,
+              report: live.lastMessage,
+            })
             if ((saved.status === 'failed' || saved.status === 'blocked') && playing) stop(playing)
           }
           sessions.delete(i.id)
@@ -190,6 +194,22 @@ export function execute(
         refresh()
       },
       seconds * 1000,
+      required
+        ? (steps) => {
+            const done = steps.filter((x) => x.status === 'done').length
+            const prior = live.plan.filter((x) => x.status === 'done').length
+            return (
+              steps.length === required.length &&
+              done >= prior &&
+              done <= prior + (live.plan.length ? 1 : 0) &&
+              steps.every(
+                (x, n) =>
+                  x.step === required[n] &&
+                  x.status === (n < done ? 'done' : n === done ? 'running' : 'pending'),
+              )
+            )
+          }
+        : undefined,
     )
     sessions.set(i.id, server)
     return server
@@ -220,12 +240,13 @@ export function execute(
       void server
         .request('thread/name/set', { threadId: run.session, name: title.slice(0, 160) })
         .catch(() => {})
+      const steps = approvedSteps(i)
       const turn = await server.turn(
         run.session,
         prompt(i) +
           taskDesign(s, i) +
           '\n' +
-          executionInstructions +
+          appServerInstructions +
           '\n' +
           impactContext(s, i, run.id, contextFor(s, i)) +
           (setting(s, i.project, 'memory')
@@ -234,7 +255,12 @@ export function execute(
           (mode(s, i.project) === 'Autopilot'
             ? '\nRun the applicable tests after the changes. Give the results and evidence for each criterion.'
             : '') +
-          '\nFor work with multiple steps, use update_plan. Update the plan after each step.',
+          (steps
+            ? '\nUse update_plan with these exact step names in order. Start with the first step in_progress and the others pending. Complete one step per update. Set the next step to in_progress. Mark all steps completed only after validation passes. ' +
+              JSON.stringify(steps) +
+              '\nIf all checks pass, return only JSON in the final message. ' +
+              taskEvidenceInstructions(i)
+            : '\nFor work with multiple steps, use update_plan. Update the plan after each step.'),
       )
       run.turn = turn
       s.run('UPDATE runs SET turn=? WHERE id=?', turn, run.id)
@@ -364,6 +390,9 @@ export function execute(
             : turn.status === 'interrupted'
               ? 'cancelled'
               : 'failed',
+          [],
+          '',
+          { steps: live.plan, report: live.lastMessage },
         )
         sessions.delete(i.id)
         server.close()

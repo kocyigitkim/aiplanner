@@ -214,6 +214,8 @@ test('panel command gates, double invocation and exact retry history', async (t)
   assert.equal(requests.length, 1)
   for (const expected of [a.id, a.title, a.description, a.criteria])
     assert.ok(requests[0].includes(expected))
+  assert.ok(requests[0].includes('Do not call the plan_manager MCP tools'))
+  assert.ok(!requests[0].includes('call block_task'))
   const meta = fs
     .readdirSync(path.join(process.env.CODEX_HOME, 'sessions'), { recursive: true })
     .find((f) => f.endsWith('jsonl'))
@@ -267,7 +269,36 @@ test('panel sprint scope, decline, pause, reopen, explicit resume and sequential
   assert.deepEqual([one.task, two.task], [a.id, b.id])
 })
 test('generate → develop → test → complete → report with dependent task', async (t) => {
-  const { api, a: seed, get, call, workspace, store, inspect } = await fixture(t)
+  const {
+    api,
+    a: seed,
+    get,
+    call,
+    workspace,
+    store,
+    inspect,
+    requests,
+  } = await fixture(t, [
+    ...[0, 1, 2, 3].map((n) => ({
+      type: 'function_call',
+      name: 'update_plan',
+      call_id: 'call_approved_' + n,
+      arguments: JSON.stringify({
+        plan: require('./reviewFixture.cjs').steps.map((step, k) => ({
+          step,
+          status: k < n ? 'completed' : k === n ? 'in_progress' : 'pending',
+        })),
+      }),
+    })),
+    {
+      type: 'message',
+      role: 'assistant',
+      id: 'msg_review',
+      content: [
+        { type: 'output_text', text: JSON.stringify(require('./reviewFixture.cjs').report) },
+      ],
+    },
+  ])
   api.workspace.isTrusted = true
   api.ProgressLocation = { Notification: 1 }
   api.window.withProgress = (_, f) => f(null, {})
@@ -279,7 +310,6 @@ test('generate → develop → test → complete → report with dependent task'
     title: 'Generated',
     minutes: 10,
     criteria: ['Node passes', 'Smoke test passes'],
-    tests: 'node',
     after: [],
   }
   api.window.showQuickPick = async (rows) =>
@@ -305,6 +335,8 @@ test('generate → develop → test → complete → report with dependent task'
   assert.ok(!ready(store, b.id))
   await call('develop', a)
   await until(() => get(a).status === 'review')
+  assert.match(requests[0], /Rollback strategy/)
+  assert.match(requests[0], /definitionOfDone/)
   api.window.showInputBox = async () => ''
   await call('complete', a)
   assert.equal(get(a).status, 'review')

@@ -27,9 +27,9 @@ test('Claude CLI binds MCP writes to one task and leaves acceptance to the user'
     b = s.create(sp, 'Task B')
   const args = claudeArgs(process.execPath, path.resolve('out/mcp.js'), s.path, a.id)
   const spec = JSON.parse(args[args.indexOf('--mcp-config') + 1]).mcpServers.plan_manager
-  const send = (requests) =>
+  const send = (requests, server = spec) =>
     require('node:child_process')
-      .execFileSync(spec.command, spec.args, {
+      .execFileSync(server.command, server.args, {
         cwd: dir,
         encoding: 'utf8',
         input:
@@ -99,4 +99,52 @@ test('Claude CLI binds MCP writes to one task and leaves acceptance to the user'
   assert.equal(result.at(-1).isError, true)
   assert.equal(s.get(p.id, a.id).status, 'review')
   assert.equal(s.get(p.id, b.id).status, 'pending')
+
+  // Exercise the same task-scoped stdio server with the new plan format.
+  const { steps, report: observations } = require('./reviewFixture.cjs')
+  const { scopeLines } = require('../out/planScope')
+  const item = s.create(
+    sp,
+    'Check index',
+    scopeLines(require('./planFixture.cjs')).join('\n'),
+    'Return one matching book|Keep the four records',
+  )
+  const id = item.id
+  const cmd = claudeArgs(process.execPath, path.resolve('out/mcp.js'), s.path, id)
+  assert.match(cmd.at(-1), /approvedSteps/)
+  const scoped = JSON.parse(cmd[cmd.indexOf('--mcp-config') + 1]).mcpServers.plan_manager
+  const [, task, , started] = send(
+    [['get_context'], ['get_task', { id }], ['analyze_impact', { id }], ['start_task', { id }]],
+    scoped,
+  )
+  assert.deepEqual(JSON.parse(task.content[0].text).approvedSteps, steps)
+  const active = { id, run: JSON.parse(started.content[0].text).id }
+  const progress = (n, plan = steps) => [
+    'report_progress',
+    {
+      ...active,
+      ...(n === steps.length ? { testResult: 'passed' } : {}),
+      steps: JSON.stringify(
+        plan.map((step, k) => ({
+          step,
+          status: k < n ? 'completed' : k === n ? 'in_progress' : 'pending',
+        })),
+      ),
+    },
+  ]
+  const review = { ...active, note: 'Check the reported evidence.', testResult: 'passed' }
+  const events = send(
+    [
+      progress(0, [...steps].reverse()),
+      ...[0, 1, 2, 3].map((n) => progress(n)),
+      ['submit_review', review],
+      ['submit_review', { ...review, evidence: JSON.stringify(observations) }],
+    ],
+    scoped,
+  )
+  assert.match(events[0].content[0].text, /approvedSteps/)
+  assert.ok(events.slice(1, 5).every((x) => !x.isError))
+  assert.equal(events[5].isError, true)
+  assert.equal(JSON.parse(events[6].content[0].text).status, 'review')
+  assert.equal(s.get(p.id, id).status, 'review')
 })

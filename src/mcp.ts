@@ -1,10 +1,13 @@
+import { checkEnglish } from './english'
 import { setting } from './studio'
 import {
   executionInstructions,
   planned,
   planningInstructions,
-  scopeLines,
-  validateRows,
+  approvedSteps,
+  evidenceInstructions,
+  taskEvidenceInstructions,
+  taskDescription,
 } from './planScope'
 import { executionKey } from './planInputs'
 import { memoryTools, memoryQuery } from './memoryContext'
@@ -16,7 +19,7 @@ import { randomUUID } from 'node:crypto'
 import { createInterface } from 'node:readline'
 import { realpathSync } from 'node:fs'
 import { Store, key, Item, transaction, permitted } from './store'
-import { active, finish, history, note, plan, ready, start } from './tasks'
+import { active, finish, history, note, plan, nextTask, start } from './tasks'
 import { execFileSync } from 'node:child_process'
 
 const specs: Record<string, string[]> = {
@@ -51,7 +54,8 @@ const tools = Object.entries(specs).map(([name, required]) => {
   if (name.startsWith('create_') || name === 'plan_manager.update_plan')
     fields.push('description', 'criteria')
   if (name === 'add_task_note') fields.push('run', 'kind', 'reason', 'alternative')
-  if (name === 'create_task') fields.push('scope')
+  if (name === 'create_task' || name === 'plan_manager.update_plan') fields.push('scope')
+  if (name === 'submit_review') fields.push('evidence')
   if (name === 'report_progress' || name === 'submit_review') fields.push('testResult')
   if (name === 'analyze_impact') fields.push('path')
   if (name === 'start_task') fields.push('session', 'turn')
@@ -67,9 +71,10 @@ const tools = Object.entries(specs).map(([name, required]) => {
         : name === 'start_task'
           ? 'First call get_context and then get_task for this id. Call analyze_impact before start_task. Immediately publish a plan via report_progress. Never complete tasks. Only submit_review for human approval.'
           : name === 'report_progress'
-            ? 'Use start_task result id as run. steps is a JSON string array of at least two fixed {step,status} entries. Begin with first in_progress, rest pending. Advance one completed step per call, next in_progress. For a structured task, include testResult set to passed on the final update only after all tests pass. Otherwise call block_task.'
+            ? 'Use start_task result id as run. steps is a JSON string array of at least two fixed {step,status} entries. If get_task returns approvedSteps, use these exact steps in this order. Begin with first in_progress, rest pending. Advance one completed step per call, next in_progress. For a structured task, include testResult set to passed on the final update only after all tests pass. Otherwise call block_task.'
             : name === 'submit_review'
-              ? 'Use start_task result id as run. For structured tasks, set testResult to passed only if all tests passed. Otherwise call block_task. Submit evidence for human review.'
+              ? 'Use start_task result id as run. For structured tasks, set testResult to passed only if all tests passed. Otherwise call block_task. For tasks with approvedSteps, supply evidence as a JSON string. ' +
+                evidenceInstructions
               : name === 'add_task_note' || name === 'submit_memory'
                 ? 'For a decision or lesson, supply run, kind (Decision or Lesson), note, reason, and alternative. Do not include secrets.'
                 : 'Plan Manager · ' + name),
@@ -96,6 +101,8 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
     if (!Object.hasOwn(schema.properties, k)) throw Error('Unknown field.')
     if (k !== 'version' && typeof value !== 'string') throw Error('Enter text.')
   }
+  for (const field of ['title', 'description', 'criteria', 'note', 'reason', 'alternative'])
+    checkEnglish(a[field], field)
   setup(s)
   if (!reads.has(s)) reads.set(s, new Map())
   const contexts = reads.get(s)!
@@ -109,11 +116,7 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
   if (name === 'start_task' && mode(s, project) === 'Planning')
     throw Error('You cannot start work in Planning mode.')
   const get = (id: string) => s.get(project, id)
-  if (name === 'get_next_task')
-    return (
-      plan(s, project).find((i) => i.kind === 'task' && i.status === 'pending' && ready(s, i.id)) ??
-      null
-    )
+  if (name === 'get_next_task') return nextTask(s, plan(s, project))
   if (name.startsWith('create_')) {
     const parent = get(name === 'create_phase' ? project : a.parent)
     const kinds: Record<string, Item['kind']> = {
@@ -125,26 +128,33 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
     if (name === 'create_task') {
       if (mode(s, project) === 'Planning') throw Error('Use preview_plan in Planning mode.')
       const fields = JSON.parse(a.scope || '{}')
-      validateRows([{ ...fields, criteria: (a.criteria ?? '').split('|') }])
       return s.create(
         parent,
         a.title,
-        [...scopeLines(fields), a.description].filter(Boolean).join('\n'),
+        taskDescription(fields, a.description, a.criteria),
         a.criteria,
       )
     }
     return s.create(parent, a.title, a.description, a.criteria)
   }
   const i = get(a.id)
-  if (name === 'plan_manager.update_plan')
+  if (name === 'plan_manager.update_plan') {
+    const criteria = a.criteria ?? i.criteria
+    const description =
+      i.kind === 'task' && a.scope !== undefined
+        ? taskDescription(JSON.parse(a.scope), a.description, criteria)
+        : (a.description ?? i.description)
+    if (i.kind === 'task' && active(s, i))
+      throw Error('Stop the active run before you edit the task.')
     return s.edit(
       { ...i, version: a.version },
       {
         title: a.title,
-        description: a.description ?? i.description,
-        criteria: a.criteria ?? i.criteria,
+        description,
+        criteria,
       },
     )
+  }
   if (i.kind !== 'task') throw Error('Select a task.')
   if (memoryTools.includes(name)) {
     const result = memoryQuery(s, i, name, a)
@@ -153,9 +163,17 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
     return result
   }
   switch (name) {
-    case 'get_task':
+    case 'get_task': {
+      const steps = approvedSteps(i)
       contexts.get(project)?.set(i.id, i.version)
-      return { ...i, design: taskDesign(s, i), executionInstructions }
+      return {
+        ...i,
+        design: taskDesign(s, i),
+        executionInstructions,
+        approvedSteps: steps,
+        reviewInstructions: steps ? taskEvidenceInstructions(i) : undefined,
+      }
+    }
     case 'report_progress':
     case 'submit_review':
       return transaction(s.db, () => {
@@ -189,11 +207,20 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
           )
             throw Error('Use report_progress to report progress and then completion of all steps.')
           checkTests()
-          return permitted(s, i.id, 'review', () => finish(s, i, 'review', [], a.note))
+          return permitted(s, i.id, 'review', () =>
+            finish(s, i, 'review', [], a.note, { steps: previous, report: a.evidence }),
+          )
         }
         const steps = readPlan({ plan: JSON.parse(a.steps) })
         if (!steps || steps.length < 2 || new Set(steps.map((x) => x.step)).size !== steps.length)
           throw Error('Supply at least two different steps.')
+        const required = approvedSteps(i)
+        if (!required) for (const entry of steps) checkEnglish(entry.step, 'progress')
+        if (
+          required &&
+          (steps.length !== required.length || required.some((step, n) => steps[n].step !== step))
+        )
+          throw Error('Use the exact approvedSteps from get_task in the same order.')
         const done = steps.filter((x) => x.status === 'done').length
         const last = previous.filter((x) => x.status === 'done').length
         if (
