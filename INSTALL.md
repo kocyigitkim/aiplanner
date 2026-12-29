@@ -1,18 +1,18 @@
-[AIPlanner](README.md) · [Codex CLI](#codex-cli) · [Claude Code](#claude-code) · [Command IDs](#command-ids)
+[AIPlanner](README.md) · [Upgrade](#upgrade-to-version-01010) · [New chats](#set-up-new-chats) · [Codex CLI](#codex-cli) · [Claude Code](#claude-code) · [Command IDs](#command-ids)
 
 # Install AIPlanner for VS Code
 
 Use VS Code 1.120.0 or later. You can make a local plan without an AI account.
 
-The screenshots show VS Code on macOS. Select an image to open a larger view. For an existing installation, see [Upgrade to version 0.10.9](#upgrade-to-version-0109).
+The screenshots show VS Code on macOS. Select an image to open a larger view. For an existing installation, see [Upgrade to version 0.10.10](#upgrade-to-version-01010).
 
 To open the Command Palette, press **Command + Shift + P** on macOS. On Windows or Linux, press **Ctrl + Shift + P**.
 
 ## 1. Get the VSIX file
 
-[Download codex-plan-manager-0.10.9.vsix](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.9/codex-plan-manager-0.10.9.vsix).
+[Download codex-plan-manager-0.10.10.vsix](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.10/codex-plan-manager-0.10.10.vsix).
 
-If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/tag/v0.10.9), select the VSIX file under **Assets**. Do not select a source code archive.
+If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/tag/v0.10.10), select the VSIX file under **Assets**. Do not select a source code archive.
 
 ## 2. Install the extension
 
@@ -34,7 +34,7 @@ If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/
 4. Open **Extensions**.
 5. Enter `@installed Codex Plan Manager` in the search box.
 6. Select **Codex Plan Manager**.
-7. Make sure that **Version** is **0.10.9** and **Source** is **VSIX**.
+7. Make sure that **Version** is **0.10.10** and **Source** is **VSIX**.
 
 ## 4. Open the project plan
 
@@ -46,10 +46,12 @@ You can also run **Plan Manager: Open plan** (`pm.open`).
 
 ![The Open plan command in VS Code](assets/open.jpg)
 
-4. Move the pointer to the project name.
-5. Select **+** to add a phase.
-6. Select **+** on the phase to add a sprint.
-7. Select **+** on the sprint to add a task.
+For a new or existing project, [set up new chats](#set-up-new-chats) before you send the first request. For a local plan, use the following steps.
+
+1. Move the pointer to the project name.
+2. Select **+** to add a phase.
+3. Select **+** on the phase to add a sprint.
+4. Select **+** on the sprint to add a task.
 
 ### Check the sprint view
 
@@ -124,8 +126,8 @@ If the command confirms the connection, you can use **Run with App Server** (`pm
 The App Server does not require a separate chat extension. For access to the plan from Codex chat, use the Model Context Protocol (MCP).
 
 1. Open the project folder in VS Code.
-2. In the Command Palette, enter `Plan Manager MCP`.
-3. Select the installation command (`pm.installMcp`).
+2. Open the Command Palette.
+3. Select **Plan Manager: Install MCP server** (`pm.installMcp`).
 4. Examine the proposed configuration.
 5. If the configuration is correct, approve the change.
 6. Check the server entry in the project terminal.
@@ -192,6 +194,59 @@ AIPlanner starts an MCP connection for this terminal session. Claude can read th
 
 If the task is complete, select a pending task to see **Run with Claude Code**.
 
+## Set up new chats
+
+Use this procedure once for each project folder. You can start with an empty folder or an existing project. Install and sign in to the tool that you want to use.
+
+### Add the project instructions
+
+1. Open the project folder in VS Code. Check that you trust the folder.
+2. Save open instruction files. Wait for any active task to stop.
+3. Select **Set up** in the project notification. If the notification is closed, run **Plan Manager: Set up new chats**.
+4. Check the folder and the file names. Select **Add instructions**.
+
+| Tool | File in the project folder |
+| --- | --- |
+| Codex | `AGENTS.md`. If `AGENTS.override.md` contains text, the extension uses that file instead. |
+| Claude Code | `CLAUDE.md` |
+
+The extension adds or updates the section between `<!-- aiplanner:begin -->` and `<!-- aiplanner:end -->`. It keeps the text outside that section. Check the changes before you share the files.
+
+If you select **Do not ask again**, you can still run the setup command. The command does not import a Markdown plan.
+
+### Connect your tool
+
+| Tool | Procedure | Check in the project terminal |
+| --- | --- | --- |
+| Codex | Select **Set up Codex**. Follow the [Codex MCP procedure](#optional-connection-to-codex-chat). | Run `codex mcp get plan_manager`. Check the path to `out/mcp.js`. |
+| Claude Code | Select **Set up Claude Code**. Check the folder and select **Connect**. | Run `claude mcp get plan_manager`. Check for **Connected** and local scope. |
+
+For Claude Code, you can also run **Plan Manager: Connect Claude Code to this project**. This connection applies to new chats in the current project. **Run with Claude Code** starts a separate session for one task.
+
+### Check the first request
+
+1. Start a new chat in the project folder.
+2. Send this request in your language.
+
+   > Check the project name and the current plan. Which task is ready? Do not start work or change files.
+
+3. Compare the answer with **Development Plan** in VS Code.
+
+| If you see this result | Do this |
+| --- | --- |
+| The project has no plan. | Specify the objective and limits. Review the proposed plan before you approve it. |
+| A task is ready. | Check the sprint, prerequisites, and task ID before you request implementation. |
+| A task is active. | Open the current run in VS Code. Do not start a second run. |
+| No task is ready. | Check tasks that need review and incomplete prerequisites. |
+| The assistant selects a task from a Markdown file. | Stop the run. Check the project folder, instruction files, and MCP connection. Start a new chat. |
+| The server is unavailable. | Check the server path and the project folder. Keep the current plan unchanged. |
+
+### Check the language of project records
+
+Use ASD-STE100 Simplified Technical English for task details, steps, decisions, test results, and evidence. You can discuss the work in your language. Put exact test data, commands, and existing labels in backticks.
+
+Use one instruction per sentence. Keep each implementation step and progress statement within 20 words per sentence. Use at most 25 words per sentence for descriptions. The checks cover some language errors. Review the words and the technical meaning.
+
 ## Make your first AI plan
 
 The provider can charge for model use.
@@ -210,9 +265,23 @@ The provider can charge for model use.
 9. Make sure that each task has at least two different acceptance criteria and a test procedure.
 10. Approve the plan only if the scope is correct.
 
-Open a task in the new plan. Expand **Requirements and decisions**. Check [the 11 planning fields](README.md#check-the-task-requirements). Make sure that the agent can identify the permitted files and the test procedure.
+Open a task in the new plan. Expand **Requirements and decisions**. Check [the 17 planning fields](README.md#check-the-task-requirements). Make sure that the agent can identify the permitted files and the test procedure.
 
 ![A completed task shows the objective, the control for requirements, and evidence beside the run history.](assets/task.png)
+
+### Check the plan before the first run
+
+1. Make sure that each task has at least two different numbered actions. Enter the actions on one line.
+2. For each edge case, enter the input and the expected result. Use `->` between them.
+3. For each validation check, specify a command or a manual action and the expected result.
+4. Separate pairs with a semicolon. For example, enter `Empty list -> Show zero results; One match -> Show one title.`
+5. Specify when to stop and how to restore the previous state. Do not start recovery without approval.
+6. To correct one field, select **Edit** on the task. Check the title. Select the field and change its value.
+7. Review the acceptance criteria. Use `|` between criteria.
+
+Plan Manager adds a final validation step. The assistant must report one result for each edge case and each validation check. It must supply separate evidence for each acceptance criterion.
+
+If the App Server blocks the task, open **Run history**. Check the validation message. For example, four edge cases require four results, even if two tests cover them. Correct the cause before you run the task again.
 
 ## Command IDs
 
@@ -223,6 +292,8 @@ For a command with a different label, open **Keyboard Shortcuts** in VS Code. En
 | Open the plan | `pm.open` |
 | Add a phase, sprint, or task | `pm.add` |
 | Generate a plan | `pm.generate` |
+| Set up new chats | `pm.chatSetup` |
+| Connect Claude Code to this project | `pm.connectClaude` |
 | Install the Codex MCP server | `pm.installMcp` |
 | Run a task with Codex App Server | `pm.develop` |
 | Run a task with Claude Code | `pm.claude` |
@@ -255,19 +326,28 @@ tools.analyze_impact.approval_mode = "approve"
 
 Start a new Codex session. Keep approval for other tools unchanged.
 
-## Upgrade to version 0.10.9
+## Upgrade to version 0.10.10
 
-1. Select **Extensions: Install from VSIX...**.
-2. Select **codex-plan-manager-0.10.9.vsix**.
-3. Run **Developer: Reload Window**.
-4. Open **Plan Manager**.
-5. Find **Project Memory** below **Development Plan**.
-6. If you use Codex, check the path with `codex mcp get plan_manager`.
-7. Make sure that the path points to the new extension folder.
-8. If the path still contains the previous version, repeat the [MCP installation procedure](#optional-connection-to-codex-chat).
-9. Open an existing sprint. Check the task count. Select a row and compare the criteria with the task record.
+1. Save your files. Wait for active tasks to stop.
+2. [Download the VSIX file](#1-get-the-vsix-file).
+3. Run **Extensions: Install from VSIX...**. Select **codex-plan-manager-0.10.10.vsix**.
+4. Run **Developer: Reload Window**. [Check the installed version](#3-check-the-installation).
+5. Open an existing sprint. Compare the task count and the acceptance criteria with the previous plan.
+6. For each chat tool, [check the MCP connection](#connect-your-tool). Check that the server path contains `local.codex-plan-manager-0.10.10`.
+7. Run **Plan Manager: Set up new chats** in the project folder. [Check the first request](#check-the-first-request).
+
+Existing tasks keep their original requirements. Generate a new plan to use all 17 fields. The screenshot shows the earlier Sprint 12 example.
 
 ![The project tree shows 24 completed tasks. The sprint view shows the two tasks in Sprint 12.](assets/sprint.png)
+
+### If the server path shows an earlier version
+
+Check the command, arguments, and database path before you remove an entry. Keep a copy of custom settings. If another tool owns the entry, stop and check the configuration.
+
+- **Codex** — If the entry points to the old AIPlanner extension, run `codex mcp remove plan_manager`. Then run **Plan Manager: Install MCP server**.
+- **Claude Code** — Check that the old entry has local scope in this project. Run `claude mcp remove plan_manager --scope local`. Then run **Plan Manager: Connect Claude Code to this project**.
+
+Check the path again. Start a new chat in the project folder.
 
 ## Project Memory
 
