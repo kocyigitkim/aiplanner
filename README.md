@@ -6,24 +6,70 @@ AIPlanner shows the project plan, task progress, and test results in VS Code. Yo
 
 [Download v0.10.5](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.5/codex-plan-manager-0.10.5.vsix) · [Installation guide](INSTALL.md) · [Codex CLI](INSTALL.md#codex-cli) · [Claude Code](INSTALL.md#claude-code)
 
-The task screens show sample data in VS Code.
+[Project Memory](#project-memory) · [Impact Analysis](#impact-analysis) · [Change requests](#change-requests) · [Upgrade to v0.10.5](INSTALL.md#upgrade-to-version-0105)
 
-## Project Memory and Impact Analysis
+## Project Memory
 
-[Version 0.10.5](INSTALL.md#upgrade-to-version-0105) adds **Project Memory** below the development plan.
-Open a record to review its task, files, tests, and decisions.
-Use **Impact Analysis** before a change to identify related tasks and tests.
-Check the evidence before you approve a finding for use by Codex or Claude Code.
+Why did the team add a separate test? Which files did the task affect? What evidence shows that the change works?
 
-Right-click a task. Select **Record a Decision, Rule, or Change Request**.
-Enter the reason for each decision or rule. For a change request, enter the request ID.
-Select the other tasks that need a change. Enter one proposed replacement for each task.
-Open **Impact Analysis** to compare the previous value with the proposal.
-Tasks with related files or dependencies can require review. The request does not change the plan.
+Open **Plan Manager → Project Memory → Task history**. Select a record to open **Memory details**. The screenshots below show Sprint 11 of the Okuma Rafı project in VS Code. The team accepted all 22 tasks.
 
-New runs store the task requirements, acceptance criteria, design limits, and task rules.
-Open **Memory details** to compare the saved values with the current values.
-For older runs, the report shows only the available information.
+![VS Code shows the completed Sprint 11 task, the Project Memory tree, and the recorded decision to add a separate test.](assets/project-memory.jpg)
+
+The team had a specific requirement. When a reader clears the title search, the reading status must stay active. An existing test checked both filters during a book edit. It did not check this operation separately.
+
+The team added `tests/filter-reset.test.cjs`. The task rules prohibited changes to the interface and to existing files. After the run, the team compared the file changes with the original plan.
+
+| In the report | What to check |
+| --- | --- |
+| Recorded rules and design criteria | Read the objective, decision, reason, alternative, and design limits at the start of the run. |
+| Current task rules and design criteria | Compare the current requirements with the saved requirements. This section appears if they differ or if the earlier record has no saved requirements. |
+| Files and symbols | Find the files and code symbols that the extension could identify. |
+| Evidence | Compare the test results with the numbered acceptance criteria. |
+| Source | Identify the task and the run that supplied the evidence. |
+
+### Check each acceptance criterion
+
+![The Sprint 11 report shows three acceptance criteria, the test file, and the results of the individual test and all 28 tests.](assets/memory-evidence.jpg)
+
+| Operation | Result in Sprint 11 |
+| --- | --- |
+| Clear the title search. | The reading filter stayed active. The shelf showed *Harbor Lights* and *Forest Walk*. |
+| Reset the reading status. | All four titles appeared in their original order. |
+| Compare the saved data with the initial data. | All four book records were unchanged. |
+
+The individual test passed. All 28 tests in the project also passed. **Complete** is the task status. **Observed** is the state of the memory record. Acceptance of a task does not verify each finding.
+
+[Find, verify, and back up records](INSTALL.md#project-memory)
+
+## Impact Analysis
+
+Before you change a task, right-click it in **Development Plan**. Select **Impact Analysis**. To examine a specific file, open that file in the editor first. The report does not start a run or change the plan.
+
+![Impact Analysis shows Medium risk, incomplete dependency data, the planned and observed test file, and two test results.](assets/impact-analysis.jpg)
+
+In Sprint 11, the test file appears under **Proposed and observed files**. The plan specified the file. The run record also includes it. The earlier **Forecast** was **High**. The current report shows **Medium** because dependency data is still incomplete. The project had no Git index. Check file references manually before you exclude a possible effect.
+
+| Report section | Action |
+| --- | --- |
+| Proposed files | Check which files the task can affect. Confirm the scope before you edit them. |
+| Observed files | Examine recorded file activity outside the proposed list. A read operation does not show that a file changed. |
+| Dependency paths | Follow the path from the selected file to each file that uses it. |
+| Related tasks | Check tasks that share files or use a dependent file. |
+| Regression tests | Check the results and source references. Run the applicable tests again after a change. |
+
+A report can omit sections if no data is available. An empty list does not prove that a change has no effect.
+
+### Change requests
+
+Use **Record a Decision, Rule, or Change Request** on the task menu. A request records the reason, the request ID, and a proposed replacement for each selected task.
+
+- For a direct change, compare **Before** with **Proposed value**.
+- For **Review only**, check the related file or prerequisite. The request does not specify a replacement for this task.
+- If the task changed after the request, compare the current value with both recorded values before you edit the plan.
+
+The request does not apply the change. [Record a request and check the affected tasks](INSTALL.md#record-a-change-request).
+
 
 ## Plan work with Codex or Claude Code
 

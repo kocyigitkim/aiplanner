@@ -38,7 +38,7 @@ If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/
 6. Select **Codex Plan Manager**.
 7. Make sure that **Version** is **0.10.5** and **Source** is **VSIX**.
 
-![The extension details show version 0.9.0 and the VSIX source](assets/version.jpg)
+![The extension details show version 0.10.5 and the VSIX source](assets/version.jpg)
 
 ## 4. Open the project plan
 
@@ -56,6 +56,8 @@ You can also use the command with the ID `pm.open`.
 7. Select **+** on the sprint to add a task.
 
 ![The project tree and the selected task in VS Code](assets/panel.jpg)
+
+[Set up Project Memory](#project-memory) · [Check the impact of a change](#impact-analysis)
 
 ## Prepare the terminal
 
@@ -197,8 +199,10 @@ The provider can charge for model use.
 
 5. Select the option for a development plan.
 6. Select **Codex CLI** or **Claude Code**.
-7. Check the tasks, dependencies, and acceptance criteria.
-8. If the plan is correct, approve it.
+7. Check the objective, technical requirements, and decision for each task.
+8. Check the design limits, affected files, dependencies, and change requests.
+9. Make sure that each task has at least two different acceptance criteria and a test procedure.
+10. Approve the plan only if the scope is correct.
 
 ## Command IDs
 
@@ -213,6 +217,12 @@ For a command with a different label, open **Keyboard Shortcuts** in VS Code. En
 | Run a task with Codex App Server | `pm.develop` |
 | Run a task with Claude Code | `pm.claude` |
 | Accept a task with evidence | `pm.complete` |
+| Manage project memory | `pm.manageMemory` |
+| Search project memory | `pm.searchMemory` |
+| Clear memory filters | `pm.clearMemory` |
+| Record a decision, rule, or change request | `pm.recordContext` |
+| Open Impact Analysis | `pm.impact` |
+| Show report actions | `pm.reportActions` |
 
 ## If VS Code cannot find the tool
 
@@ -222,8 +232,6 @@ For a command with a different label, open **Keyboard Shortcuts** in VS Code. En
 4. On macOS or Linux, check that `PATH` includes the `bin` directory under this path.
 5. On Windows, check that `PATH` includes the path that npm shows.
 6. Restart VS Code.
-
-[Return to AIPlanner](README.md)
 
 ### Noninteractive Codex runs
 
@@ -243,42 +251,142 @@ Start a new Codex session. Keep approval for other tools unchanged.
 2. Select **codex-plan-manager-0.10.5.vsix**.
 3. Run **Developer: Reload Window**.
 4. Open **Plan Manager**.
-5. Find **Project Memory** below **Development plan**.
+5. Find **Project Memory** below **Development Plan**.
 6. If you use Codex, check the path with `codex mcp get plan_manager`.
 7. Make sure that the path points to the new extension folder.
 
-### Project Memory
+## Project Memory
 
-Use a trusted folder. The extension saves records in `.aiplanner/memory`.
-Review the records before you share them. Filters cannot detect all secrets.
-Add `.aiplanner/` to the project ignore file if the records must stay local.
+Open a project folder that you trust. You can inspect records without an AI account. The extension stores the plan in a local SQLite database. It saves project memory as JSON files in `.aiplanner/memory` inside the project folder.
 
-1. Select **Manage project memory**.
-2. Select **Import task history** to review earlier runs.
-3. Select **Scan tracked files** to examine JavaScript, TypeScript, HTML, and CSS references.
-4. Select a record to inspect its files and evidence.
-   Select **Report actions** to edit or review the record.
-5. Check the evidence before you select **Verify**.
+**Before you share the project**, examine the records for sensitive information. Filters cannot detect all secrets. To keep new records out of Git, add `.aiplanner/` to `.gitignore`. This rule does not remove files that Git already tracks.
 
-Use **Search project memory** to filter the list. Use **Clear memory filters** to show all active records.
-Changes to linked files can invalidate approval. Review outdated records before you use them again.
+### Open the first record
 
-### Impact Analysis
+1. Open **Plan Manager**.
+2. In **Development Plan**, select a task in the correct project.
+3. Expand **Project Memory** below the plan.
+4. Expand **Task history**.
+5. Select a record. Make sure that the task title in **Memory details** is correct.
 
-1. Open a file that you plan to change.
-2. Open the task menu in **Development plan**.
-3. Select **Impact Analysis**.
-4. Select **Report actions** to open a file or a task.
-5. Check the dependency paths, test results, and missing evidence.
+![Project Memory below Development Plan in the Okuma Rafı window. The selected Sprint 11 record shows the objective, task rules, and acceptance criteria.](assets/project-memory.jpg)
 
-An impact report does not start a task. Dynamic imports and files outside Git can require a manual check.
+The number beside a category shows the number of records that match the current filters. A new project can have zero records. Start a planned task to record a new run. To use earlier runs, import the task history.
 
-### Recovery
+### Import history or scan files
 
-1. Select **Manage project memory**.
+1. Open the Command Palette.
+2. Select **Plan Manager: Manage project memory**.
+3. Select the operation that you need.
+
+![The Project Memory menu lists Import task history, Scan tracked files, Back up memory, and Restore memory.](assets/memory-tools.jpg)
+
+| Operation | Procedure |
+| --- | --- |
+| **Import task history** | Examine the task names and the number of checks and proofs. Select **Import** if the list is correct. |
+| **Scan tracked files** | Use this option in a Git project. Examine the component list. Select **Update** to save the map. |
+
+The scan examines references in JavaScript, TypeScript, HTML, and CSS files. A scan does not run tests. An import cannot recover information that the original run did not record.
+
+### Find a record and check its state
+
+1. Run **Plan Manager: Search project memory**.
+2. Enter part of a file path, a task description, or a request ID. For the example in this guide, enter `filter-reset.test.cjs`.
+3. Select **All states** or select one state.
+4. Open the matching record. Compare the source task, file, and test results.
+5. Select **Report actions** at the top of the report.
+
+![The record action menu shows the linked file, the source task, Impact Analysis, and the review commands.](assets/report-actions.jpg)
+
+| State | Meaning and action |
+| --- | --- |
+| **Observed** | The extension recorded an event or entry. Check the source. |
+| **Inferred** | A finding needs review. Check the reason and the evidence. |
+| **Verified** | A reviewer confirmed the finding. Check that it still applies to the task. |
+| **Outdated** | The source or a verification condition changed. Check the current files and rules. Edit the record before you verify it again. |
+| **Rejected** | The reviewer did not accept the finding. Read the reason before you use related information. |
+| **Archived** | The active list does not show this record. Clearing filters does not restore it. |
+
+Select **Verify** only if the evidence supports the finding. Confirm **Verify this record**. To reject a finding, select **Reject** and enter the reason. The available actions depend on the record type and state.
+
+To remove the search and state filters, run **Plan Manager: Clear memory filters**. If the list is still empty, check the selected project and workspace trust.
+
+### Record a decision or a rule
+
+1. Right-click a task in **Development Plan**.
+2. Select **Record a Decision, Rule, or Change Request**.
+3. Select **Decisions** or **Task rules**.
+4. Enter the decision or rule. Give the reason.
+5. For a decision, enter the alternative if one applies.
+6. Check the saved entry in **Project Memory**.
+
+## Impact Analysis
+
+### Check a task before a change
+
+1. Open the file that you plan to change, if applicable.
+2. Right-click the task in **Development Plan**.
+3. Select **Impact Analysis**. You can also select this command from **Report actions** in a task history record.
+4. Check the task title, risk level, and reasons.
+5. Check the proposed files, observed files, and dependency paths.
+6. Select **Report actions** to open a related file or task.
+7. Compare the current task rules with the proposed change. Select the regression tests that you must run.
+
+![The live Sprint 11 impact report identifies the same test file in the plan and the run. It also shows the two previous test results.](assets/impact-analysis.jpg)
+
+### Interpret the risk level
+
+| Level | Condition |
+| --- | --- |
+| **Low** | The analysis found no risk factors. |
+| **Medium** | The analysis found one or two factors. No protected file or failed test triggered a High rating. |
+| **High** | A protected file is in scope, a related test failed, or the analysis found at least three factors. |
+
+If the report shows **Incomplete dependency data**, check untracked files and dynamic imports manually. If the report shows **No related tests**, identify a test for each affected behavior. The analysis does not run the tests.
+
+### Record a change request
+
+1. Right-click the first task that needs a change.
+2. Select **Record a Decision, Rule, or Change Request**.
+3. Select **Change requests**.
+4. Enter the reason. Enter the request ID.
+5. Select the other tasks that need a direct change. Press **Enter**. If no other task needs a direct change, press **Enter** without a selection.
+6. For each selected task, select **Title**, **Requirements**, or **Acceptance criteria**.
+7. Enter the new value for the selected field. The value must differ from the original value.
+8. Open **Impact Analysis** for an affected task. Compare **Before** with **Proposed value**.
+
+| Report text | What to do |
+| --- | --- |
+| **Proposed** | The original value is still in the plan. Review the request before you change the task. |
+| **Matches proposal** | The current value matches the request. Check the implementation and tests separately. |
+| **Task changed since this request** | The current value differs from both recorded values. Resolve the difference first. |
+| **Review only** | Check the file relationship or prerequisite. No replacement is specified. |
+| **Task unavailable** | Check that the task still exists in the selected project. |
+
+The extension saves the request separately. It does not edit the selected tasks.
+
+### Check the result after a run
+
+1. Open the run in **Project Memory → Task history**.
+2. Compare each numbered criterion with the evidence. Check any files outside the planned scope.
+3. Run the applicable tests. Check that the results apply to the current files.
+4. If all criteria are satisfied, select **Accept with evidence** on the task. Enter the result for each criterion.
+5. Open the record again. Check the task status and the saved evidence.
+
+![The completed Sprint 11 record shows the three acceptance criteria and the results of the Chrome tests.](assets/memory-evidence.jpg)
+
+The **Forecast** in the record applies to the start of the run. **Impact Analysis** uses the information available when you open the report. The two risk levels can differ.
+
+## Back up and restore project memory
+
+1. Run **Plan Manager: Manage project memory**.
 2. Select **Back up memory**.
-3. Select a new JSON file outside the project.
-4. To recover records, select **Restore memory**.
-5. Review the conflicts before you select **Restore**.
+3. Save the backup as a new JSON file outside the project folder.
+4. To restore records, open the correct project. Run **Plan Manager: Manage project memory** again.
+5. Select **Restore memory**. Select the backup file.
+6. Check the list of records that will change. Select **Restore** only if the list is correct.
+7. Open **Task history** and check a restored record.
 
-The extension keeps the previous folder under `.aiplanner`. A restore does not delete unrelated records.
+The extension keeps the previous folder under `.aiplanner`. A restore keeps unrelated records. The memory backup does not contain the complete plan database or the project source files.
+
+[Return to AIPlanner](README.md)
