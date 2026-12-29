@@ -10,7 +10,11 @@ Plan a sprint with Codex or Claude Code. Follow each task in VS Code. Compare th
 
 ## Continue work in a new chat
 
-Version 0.10.10 adds project instructions for Codex and Claude Code. [Set up new chats](INSTALL.md#set-up-new-chats) in the project folder. Then ask a question in your language.
+Version 0.10.10 adds project instructions for Codex and Claude Code. Open the project folder in VS Code. In the Command Palette, select **Plan Manager: Set up new chats**.
+
+![The VS Code Command Palette shows Plan Manager: Set up new chats as the first result.](assets/set-up-new-chats.png)
+
+Follow the [setup procedure](INSTALL.md#set-up-new-chats). Then start a new chat in the project folder. Ask a question in your language.
 
 > Which task can I start next? Show the reason. Do not start the task.
 

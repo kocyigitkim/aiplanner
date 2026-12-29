@@ -206,7 +206,13 @@ Use this procedure once for each project folder. You can start with an empty fol
 
 1. Open the project folder in VS Code. Check that you trust the folder.
 2. Save open instruction files. Wait for any active task to stop.
-3. Select **Set up** in the project notification. If the notification is closed, run **Plan Manager: Set up new chats**.
+3. Select **Set up** in the project notification. If the notification is closed, use the Command Palette.
+
+   - Enter `Set up new chats`.
+   - Select **Plan Manager: Set up new chats**.
+
+   ![The Command Palette highlights Plan Manager: Set up new chats above Plan Manager: Project chats.](assets/set-up-new-chats.png)
+
 4. Check the folder and the file names. Select **Add instructions**.
 
 | Tool | File in the project folder |
