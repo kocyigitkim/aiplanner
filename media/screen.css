@@ -18,18 +18,18 @@
   min-inline-size: 0;
 }
 body {
-  --bg: var(--vscode-editor-background, #181a23);
+  --bg: var(--vscode-editor-background, #10242d);
   --ink: var(--vscode-foreground, #eef1fa);
   --dim: color-mix(in srgb, var(--ink) 78%, var(--bg));
   --edge: color-mix(in srgb, var(--ink) 15%, var(--bg));
   --track: color-mix(in srgb, var(--ink) 20%, var(--bg));
   --faint: color-mix(in srgb, var(--ink) 5%, var(--bg));
-  --iris: #b5a1ff;
+  --iris: #68dac7;
   --sky: #74caff;
   --mint: #5fe1bb;
   --coral: #ff998d;
   --gold: #ffcf82;
-  --action: #6444d7;
+  --action: #006c69;
   --on-action: #fff;
   --tone: var(--dim);
   color: var(--ink);
@@ -42,15 +42,15 @@ body {
   padding: 0;
 }
 body.compact {
-  --bg: var(--vscode-sideBar-background, #181a23);
+  --bg: var(--vscode-sideBar-background, #10242d);
 }
 body:is(.vscode-light, .vscode-high-contrast-light) {
-  --iris: #623ac6;
+  --iris: #00685f;
   --sky: #0966b2;
   --mint: #00755a;
   --coral: #b42c34;
   --gold: #875300;
-  --action: #6039cf;
+  --action: #006960;
 }
 h1,
 h2,
@@ -728,7 +728,7 @@ body:is(.vscode-high-contrast, .vscode-high-contrast-light) .dial circle:first-c
 }
 @media(max-width:849px){.workspace aside{max-height:230px;overflow:auto}}
 .duration svg{color:var(--sky)}
-#graph .canvas{overflow:auto;max-height:460px;border:1px solid var(--edge);border-radius:8px;background:radial-gradient(var(--edge) 1px,transparent 1px) 0 0/16px 16px}
+#graph .canvas{overflow:auto;max-height:460px;border:1px solid var(--edge);border-radius:8px;background:var(--bg)}
 .canvas svg{display:block;color:var(--sky);max-width:none}
 .canvas g{cursor:grab;touch-action:none;user-select:none}
 .canvas g:active{cursor:grabbing}
@@ -772,3 +772,91 @@ body:is(.vscode-high-contrast, .vscode-high-contrast-light) .dial circle:first-c
 .workspace:not(:has(.pmboard)){grid-template-columns:1fr}
 .workspace:not(:has(.pmboard)) aside{max-height:none;border:0;padding:0}
 #design pre{white-space:pre-wrap;overflow:auto;max-height:55vh;padding:12px;background:var(--faint)}
+
+/* Shared status colors for the board, activity stream and dependency graph. */
+body.vscode-dark,body.vscode-dark.compact{
+ --bg:#191b1c;--ink:#f3f4ff;--edge:#383b3d;--faint:#252728;--track:#353738;
+ --sky:#79ceff;--mint:#6fe4bd;--iris:#6edacb;--gold:#ffc978;--coral:#ff907e;--action:#006f6c
+}
+body{--shine:color-mix(in srgb,var(--sky) 24%,transparent);--mist:color-mix(in srgb,var(--iris) 23%,transparent)}
+.full .hero{align-items:flex-start}
+.compact .hero{flex-direction:row-reverse;justify-content:flex-end;gap:12px}
+.compact .title{flex:1}
+.compact header{padding:8px;border:1px solid var(--edge);border-radius:8px;background:var(--faint)}
+.dial .trace,.status.live .wave,.mark.running{filter:drop-shadow(0 0 4px var(--shine))}
+button.primary,button[data-action=queue]{background:var(--action);color:white;border:1px solid var(--iris);box-shadow:0 0 12px var(--mist)}
+button.primary:hover,button[data-action=queue]:hover{background:#005758}
+.status.live,.status.running{color:var(--sky);border:1px solid currentColor;box-shadow:0 0 12px var(--shine)}
+.studio [data-action=design],.crumb,.fraction,.reviewGrid h2 .icon{color:var(--iris)}
+.pmboard .lanes{gap:12px}
+.lanes>div{--accent:var(--iris);background:color-mix(in srgb,var(--accent) 4%,var(--bg));border:1px solid color-mix(in srgb,var(--accent) 38%,var(--edge));border-radius:8px;padding:8px}
+.lanes [data-tone=running],.canvas [data-state="In progress"]{--accent:var(--sky)}
+.lanes [data-tone=done],.canvas [data-state=Complete]{--accent:var(--mint)}
+.lanes [data-tone=review],.canvas [data-state="In review"]{--accent:var(--gold)}
+.lanes :is([data-tone=blocked],[data-tone=failed]),.canvas :is([data-state=Blocked],[data-state=Failed]){--accent:var(--coral)}
+.lanes>div>b{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);margin:-8px -8px 8px;padding:12px 8px;border-radius:8px 8px 0 0;font-size:14px}
+.laneCount{margin-left:auto;border:1px solid var(--accent);border-radius:4px;padding:0 4px}
+.pmboard .lanes .ticket{border:1px solid var(--edge);background:var(--faint);border-radius:8px;padding:12px;margin-top:8px;color:var(--ink);font-weight:600}
+.pmboard .lanes .ticket small{color:var(--accent);font-weight:500}
+.pmboard .lanes .ticket:is(.running,:hover){border-color:var(--accent);box-shadow:0 0 12px color-mix(in srgb,var(--accent) 25%,transparent),inset 0 0 12px color-mix(in srgb,var(--accent) 9%,transparent)}
+.pmboard details,.reviewGrid>div>section,.compare article,.objective,.onboarding{padding:12px;border:1px solid var(--edge);border-radius:8px;background:var(--faint)}
+.pmboard details:not([open]){padding:0}
+.pmboard details>summary{color:var(--iris)}
+.reviewGrid>div+div{background:none;padding:0}
+.reviewGrid section{margin-top:12px}
+.reviewGrid .run li{border-left:1px solid var(--edge);padding-left:8px}
+.reviewGrid .run time{color:var(--iris)}
+.reviewGrid ul li{padding:12px 0;border-bottom:1px solid var(--edge)}
+.reviewGrid .console{border-color:var(--sky);box-shadow:0 0 12px var(--shine)}
+.objective{margin-top:12px}
+.objective summary{color:var(--iris);cursor:pointer;margin-top:8px}
+.changes pre{font:13px/1.6 var(--mono);overflow:auto;max-height:320px;margin:12px 0}
+.changes span{display:inline-block;min-width:100%}
+.plus{background:color-mix(in srgb,var(--mint) 14%,transparent)}
+.minus{background:color-mix(in srgb,var(--coral) 14%,transparent)}
+.meter{display:flex;align-items:center;gap:12px;margin:12px 0}
+.meter progress{flex:1}
+.pmboard>progress,.meter progress{appearance:none;height:8px;border:0;border-radius:8px;overflow:hidden;box-shadow:0 0 8px var(--shine)}
+progress::-webkit-progress-bar{background:var(--track)}
+.pmboard>progress::-webkit-progress-value,.meter progress::-webkit-progress-value{background:var(--mint)}
+.canvas{--accent:var(--iris)}
+.canvas svg>path{stroke:var(--accent)}
+.canvas g rect{stroke:var(--accent);fill:var(--faint)}
+.canvas g .nodeState{fill:var(--accent)}
+.canvas g.picked rect{stroke:var(--iris);filter:drop-shadow(0 0 5px var(--iris))}
+.period:nth-child(3n) svg{color:var(--sky)}
+.period:nth-child(3n+1) svg{color:var(--iris)}
+.period svg rect:last-child{rx:3px}
+.compare{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(360px,100%),1fr));gap:16px;margin-top:16px}
+.compare article+article{border-color:var(--iris)}
+.compare .preview{grid-column:1/-1}
+.compare pre{font:inherit;margin-top:12px}
+.compare button:disabled{opacity:1;white-space:normal;height:auto}
+@media(prefers-reduced-motion:no-preference){
+ body:not(.vscode-reduce-motion) .canvas svg>path[data-state="In progress"]{stroke-dasharray:8 5;animation:route 180ms linear 3}
+ body:not(.vscode-reduce-motion) :is(.lanes .running,.compare article,.changes,.pmboard details[open]>.canvas){animation:enterPanel 180ms ease-out}
+ body:not(.vscode-reduce-motion) .meter progress{transition:opacity 160ms}
+}
+@keyframes route{to{stroke-dashoffset:-13}}
+@keyframes enterPanel{from{opacity:.4;transform:translateY(4px)}}
+body:is(.vscode-high-contrast,.vscode-high-contrast-light) :is(.lanes .ticket,button.primary,.compare article){border:1px solid currentColor;box-shadow:none}
+#timeline ol{list-style:none}
+.timeRow{display:block;padding:12px 0;border-top:1px solid var(--edge)}
+.timeRow svg{display:block;margin-bottom:8px;fill:var(--iris)}
+.timeRow[data-tone=running] svg{fill:var(--sky);filter:drop-shadow(0 0 4px var(--shine))}
+.timeRow[data-tone=failed] svg{fill:var(--coral)}
+.palette{display:flex;gap:16px;flex-wrap:wrap;margin:16px 0;color:var(--iris)}
+.palette span::before{content:'';display:inline-block;width:16px;height:16px;background:currentColor;border-radius:4px;margin-right:8px;vertical-align:middle}
+.palette span:nth-child(2){color:var(--sky)}
+.palette span:nth-child(3){color:var(--mint)}
+.palette span:nth-child(4){color:var(--gold)}
+.lanes>div:only-child{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(224px,100%),1fr));column-gap:8px;align-items:stretch}
+.lanes>div:only-child>b{grid-column:1/-1;margin-bottom:0}
+.lanes>div:only-child[hidden]{display:none}
+.lanes>div>b:before{content:'○';font-size:16px;line-height:1}
+.lanes>div[data-tone=done]>b:before{content:'✓'}
+.lanes>div[data-tone=review]>b:before{content:'◷'}
+.lanes>div[data-tone=running]>b:before{content:'◉'}
+.lanes>div:is([data-tone=failed],[data-tone=blocked])>b:before{content:'!'}
+.lanes .ticket.running small:before{content:'●';margin-right:8px;text-shadow:0 0 8px var(--sky)}
+@media(max-width:380px){.compact header{padding:4px}.compact .hero{gap:8px}}

@@ -17,7 +17,7 @@ export const esc = (s: unknown) =>
     .replaceAll("'", '&#39;')
 
 const asset = (name: string) => readFileSync(join(__dirname, '../media', name), 'utf8')
-const css = asset('screen.css'),
+const css = asset('screen.css') + '\n' + asset('compact.css'),
   script = asset('screen.js')
 export function documentHtml(compact: boolean) {
   const nonce = randomBytes(18).toString('base64')
@@ -92,11 +92,10 @@ function dial(done: number, total: number, task: boolean, steps = false, current
   ).join('')
   return `<div class="dial" role="progressbar" aria-label="${label}" title="${label}" aria-valuenow="${done}" aria-valuemin="0" aria-valuemax="${total}">
   <svg viewBox="0 0 80 80" aria-hidden="true" fill="none">
-    <defs><linearGradient id="sweep" x1="0" y1="0" x2="1" y2="1"><stop stop-color="var(--iris)"/><stop offset=".5" stop-color="var(--sky)"/><stop offset="1" stop-color="var(--mint)"/></linearGradient></defs>
     <g class="ticks" stroke="currentColor">${ticks}</g>
     <g stroke-width="6" transform="rotate(-90 40 40)">
       <circle cx="40" cy="40" r="30" stroke="var(--track)"/>
-      ${done ? `<circle class="trace" cx="40" cy="40" r="30" stroke="url(#sweep)" pathLength="100" stroke-dasharray="${(done * 100) / total} 100" stroke-linecap="round"/>` : ''}
+      ${done ? `<circle class="trace" cx="40" cy="40" r="30" stroke="var(--mint)" pathLength="100" stroke-dasharray="${(done * 100) / total} 100" stroke-linecap="round"/>` : ''}
     </g></svg><b>${value}</b></div>`
 }
 export function heading(
@@ -156,9 +155,10 @@ export function heading(
                     }[q.state]
                   : ''
   const activeRun = connected && !waiting && trusted && visible && !history
-  const signal = activeRun
-    ? '<i class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></i>'
-    : ''
+  const signal =
+    activeRun || (run?.source === 'MCP' && !!current && trusted && visible && !history)
+      ? '<i class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></i>'
+      : ''
   const tone = activeRun
     ? 'live'
     : history || !visible
@@ -181,7 +181,28 @@ export function heading(
     !compact && trail.length
       ? `<div class="crumb">${icon('folder')}${trail.map((x) => `<span>${esc(x)}</span>`).join(icon('next'))}</div>`
       : ''
-  const intro = compact || !i.description.trim() ? '' : `<p>${esc(i.description)}</p>`
+  const [objective, ...rest] = i.description.split('\n')
+  const intro =
+    compact || !i.description.trim()
+      ? ''
+      : task
+        ? `<div class="objective"><h2>Objective</h2><p>${esc(objective.replace(/^Objective · /, ''))}</p>${
+            rest.length
+              ? `<details id="requirements"><summary>Requirements and decisions</summary>${rest
+                  .map((line) => {
+                    const [label, ...body] = line.split(' · ')
+                    return (
+                      '<p>' +
+                      (body.length
+                        ? '<b>' + esc(label) + '</b> ' + esc(body.join(' · '))
+                        : esc(line)) +
+                      '</p>'
+                    )
+                  })
+                  .join('')}</details>`
+              : ''
+          }</div>`
+        : `<p>${esc(i.description)}</p>`
   const count = steps
     ? `<span class="count"><strong>${!steps.done && current ? 'Step ' + current + ' in progress' : steps.done + '/' + steps.total + ' steps complete'}</strong> · Sprint ${done}/${total}</span>`
     : !task && total
@@ -236,7 +257,7 @@ export function heading(
   else if (!history && trusted) actions += button('chat', 'Open Codex', 'chat-action')
   return `<header><div class="hero"><div class="title">
     ${crumb || badge ? `<div class="mast">${crumb}${badge}</div>` : ''}
-    <h1>${esc(i.title)}</h1>${count}${intro}
+    <h1 title="${esc(i.title)}">${esc(i.title)}</h1>${count}${intro}
   </div>${gauge}</div> <nav aria-label="Actions">${actions}</nav></header>`
 }
 
@@ -244,6 +265,7 @@ export function designPreview(
   previous: string,
   brief: string,
   components: { type: string; label: string }[],
+  mode = 'Strict',
 ) {
   const nonce = randomBytes(18).toString('base64')
   const render = components
@@ -263,5 +285,5 @@ export function designPreview(
       }
     })
     .join('')
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'"><style nonce="${nonce}">${css} pre{white-space:pre-wrap;overflow-wrap:anywhere}#narrow:checked~section{max-width:320px}</style></head><body><main><h1>Design comparison</h1><p>Close this view to return to the plan preview.</p><input type="checkbox" id="narrow"><label for="narrow">320 px</label><section><details open><summary>Current design</summary><pre>${esc(previous)}</pre></details><h2>Proposed design</h2>${render}<pre>${esc(brief)}</pre></section></main></body></html>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'"><style nonce="${nonce}">${css} pre{white-space:pre-wrap;overflow-wrap:anywhere}#narrow:checked~section{max-width:320px}</style></head><body class="full"><main><h1>Design comparison <span class="status review">${esc(mode)}</span></h1><p>Close this view to return to the plan preview.</p><input type="checkbox" id="narrow"><label for="narrow">320 px</label><section class="compare"><article><h2>Current design</h2><pre>${esc(previous)}</pre></article><article><h2>Proposed design</h2><pre>${esc(brief)}</pre></article><article class="preview"><h2>Preview colors</h2><div class="palette"><span>Primary</span><span>Activity</span><span>Complete</span><span>Review</span></div><h2>Proposed components</h2>${render}</article></section></main></body></html>`
 }

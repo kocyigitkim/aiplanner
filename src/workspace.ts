@@ -275,6 +275,7 @@ export function workspace(
           setting(s, i.project, 'designBrief') || baseline,
           brief,
           components,
+          designMode(s, i.project),
         )
         await new Promise<void>((resolve) => panel.onDidDispose(() => resolve()))
         continue

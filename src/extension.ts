@@ -261,7 +261,15 @@ export function activate(context: v.ExtensionContext) {
                 ? 'layers'
                 : 'milestone'
       row.iconPath = new v.ThemeIcon(
-        item.archived ? 'archive' : icon,
+        item.archived
+          ? 'archive'
+          : item.status === 'blocked'
+            ? 'circle-slash'
+            : item.status === 'failed'
+              ? 'error'
+              : item.status === 'review'
+                ? 'watch'
+                : icon,
         new v.ThemeColor(
           item.archived
             ? 'disabledForeground'
@@ -274,7 +282,7 @@ export function activate(context: v.ExtensionContext) {
                   : ['failed', 'blocked'].includes(item.status)
                     ? 'charts.red'
                     : item.kind === 'phase'
-                      ? 'charts.purple'
+                      ? 'charts.blue'
                       : item.kind === 'sprint'
                         ? 'charts.orange'
                         : item.kind === 'project'

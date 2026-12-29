@@ -1,0 +1,270 @@
+/* Shared density and focus treatment for Plan Manager webviews. */
+body:is(.full, .compact, .vscode-dark, .vscode-light) {
+  --body: 13px;
+  --shine: transparent;
+  --mist: transparent;
+  font-size: 13px;
+  line-height: 1.45;
+}
+body.vscode-dark,
+body.full:not([class*='vscode-']) {
+  --bg: var(--vscode-editor-background, #191b1c);
+  --ink: var(--vscode-foreground, #e5e6e7);
+  --mint: #75d9ae;
+  --iris: #e8b576;
+  --sky: #8ac6e9;
+  --action: #ffad68;
+  background: var(--bg);
+  color: var(--ink);
+}
+body main {
+  max-width: 1120px;
+  margin-inline: auto;
+  padding: 16px 24px;
+}
+body.compact main {
+  padding: 8px;
+}
+body
+  main
+  :is(
+    header,
+    section,
+    article,
+    .hero,
+    .objective,
+    .dial,
+    .status,
+    .pmboard,
+    .studio,
+    .pmtools,
+    .reviewGrid > div > section,
+    .stack > section,
+    .compare article,
+    .onboarding,
+    .workspace aside,
+    .inspector
+  ) {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+}
+body main :is(button, progress, .console, .trace, .wave, .mark, .status) {
+  box-shadow: none !important;
+  filter: none;
+}
+body main h1 {
+  font-size: 19px;
+  line-height: 1.3;
+  letter-spacing: normal;
+  margin: 4px 0;
+}
+body main h2 {
+  font-size: 14px;
+  line-height: 1.4;
+  margin: 4px 0 8px;
+  letter-spacing: normal;
+  text-transform: none;
+}
+body main :is(.mast, .crumb, .count, .meta, small, time) {
+  font-size: 12px;
+  color: var(--dim);
+}
+body main :is(p, ul, ol, nav, .studio, .pmtools, .objective) {
+  margin-block: 8px;
+}
+body main button {
+  min-height: 28px;
+  padding: 4px 8px;
+  font-size: 13px;
+  border-radius: 4px;
+}
+body.vscode-dark main :is(button.primary, button[data-action='queue']) {
+  background: #ffad68;
+  color: #231b12;
+  border-color: transparent;
+}
+body.vscode-dark main :is(button.primary, button[data-action='queue']):hover {
+  background: #ffc18b;
+}
+body main .dial {
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+}
+body main .dial b {
+  font-size: 11px;
+}
+.dial .ticks {
+  display: none;
+}
+body main:has(.pmboard > progress) header .dial {
+  display: none;
+}
+body main .pmboard > progress {
+  height: 3px;
+  margin: 4px 0;
+}
+body
+  main
+  :is(
+    .pmboard details,
+    #tools,
+    .reviewGrid section,
+    .stack > section,
+    .compare article,
+    .inspector
+  ) {
+  border: 0;
+  border-top: 1px solid var(--edge);
+  border-radius: 0;
+  background: none;
+  padding: 8px 0;
+  margin: 0;
+}
+body main .pmboard details:not([open]) {
+  padding: 8px 0;
+}
+body main summary {
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 500;
+  color: inherit;
+}
+body main .pmboard details > summary {
+  color: inherit;
+}
+body main .pmboard input[type='search'] {
+  max-width: 320px;
+  padding: 4px 8px;
+  margin: 4px 0 8px;
+}
+body main .pmboard .lanes,
+body main .pmboard .lanes > div {
+  display: block;
+  width: 100%;
+  max-width: none;
+  background: none;
+  padding: 0;
+  margin: 0;
+  border: 0;
+}
+body main .pmboard .lanes > div > b,
+body main [hidden] {
+  display: none !important;
+}
+body main .pmboard .lanes .ticket {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: 8px;
+  border: 0;
+  border-top: 1px solid var(--edge);
+  border-left: 2px solid transparent;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  text-align: left;
+  line-height: 1.4;
+}
+body main .pmboard .lanes .ticket svg {
+  display: none;
+}
+.pmboard .ticket:before {
+  content: '○';
+  color: var(--accent);
+}
+.pmboard .ticket.done:before {
+  content: '✓';
+}
+body main .pmboard .lanes .ticket small {
+  margin: 0;
+  grid-column: 3;
+  grid-row: 1;
+}
+body main .pmboard .lanes .ticket:is(:hover, [aria-pressed='true']) {
+  background: var(--faint);
+  border-left-color: var(--iris);
+}
+body main .inspector {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: 16px;
+  padding: 16px 0;
+}
+.inspector > div + div {
+  border-left: 1px solid var(--edge);
+  padding-left: 16px;
+}
+.inspector ul {
+  padding: 0;
+  list-style: none;
+}
+.inspector li {
+  display: flex;
+  gap: 8px;
+  margin: 8px 0;
+}
+.inspector .proof {
+  color: var(--mint);
+}
+body main .reviewGrid ul li {
+  padding: 8px 0;
+}
+@media (max-width: 680px) {
+  body main {
+    padding: 12px;
+  }
+  body main .inspector {
+    grid-template-columns: 1fr;
+  }
+  .inspector > div + div {
+    padding: 0;
+    border: 0;
+  }
+  body main h1 {
+    font-size: 16px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.vscode-reduce-motion) .inspector:not([hidden]) {
+    animation: revealPanel 140ms ease-out;
+  }
+}
+@keyframes revealPanel {
+  from {
+    opacity: 0.5;
+    transform: translateY(2px);
+  }
+}
+body main .results .dial {
+  width: 132px;
+  height: 132px;
+  font-size: 12px;
+  margin: 8px auto;
+}
+body main .results .dial b {
+  font-size: 22px;
+}
+body main .results svg {
+  filter: none;
+}
+body main .stack > section {
+  border-color: var(--border);
+}
+body.compact main h1 {
+  font-size: 14px;
+}
+body main .pmboard .lanes .ticket:hover {
+  box-shadow: none;
+}
+body main .pmboard .lanes .ticket span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
