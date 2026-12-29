@@ -4,9 +4,9 @@
 
 AIPlanner shows the project plan, task progress, and test results in VS Code. You can use Codex or Claude Code to do a task. You decide when to accept the result.
 
-[Download v0.10.5](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.5/codex-plan-manager-0.10.5.vsix) · [Installation guide](INSTALL.md) · [Codex CLI](INSTALL.md#codex-cli) · [Claude Code](INSTALL.md#claude-code)
+[Download v0.10.6](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.6/codex-plan-manager-0.10.6.vsix) · [Installation guide](INSTALL.md) · [Codex CLI](INSTALL.md#codex-cli) · [Claude Code](INSTALL.md#claude-code)
 
-[Project Memory](#project-memory) · [Impact Analysis](#impact-analysis) · [Change requests](#change-requests) · [Upgrade to v0.10.5](INSTALL.md#upgrade-to-version-0105)
+[Project Memory](#project-memory) · [Impact Analysis](#impact-analysis) · [Change requests](#change-requests) · [Upgrade to v0.10.6](INSTALL.md#upgrade-to-version-0106)
 
 ## Project Memory
 
@@ -14,25 +14,31 @@ Use a task record to check a decision, the files it affected, and the test resul
 
 Open **Plan Manager → Project Memory → Task history**. Select a record to open **Memory details**. The example below shows a completed task from Sprint 11 of Okuma Rafı.
 
-Select a report image to open a larger view.
+In version 0.10.6, select **Overview** to see the task sequence and the test results. Select **Replay** to see each step again. This action does not run the tests.
 
-![Memory details show the decision to add a separate test, the reason, and the alternative.](assets/project-memory.jpg)
+Select an image to open a larger view.
+
+![The Clear search step shows two books. The test results show 28 of 28 tests passed.](assets/project-memory.jpg)
 
 When a reader clears the title search, the reading status filter must stay active. An existing test checked both filters during a book edit. It did not check this operation separately.
 
 The team added `tests/filter-reset.test.cjs`. The task rules prohibited changes to the interface and to existing files. After the run, the team compared the file changes with the original plan.
+
+Select **Files** to find a file. Select **History** to compare the saved requirements with the current requirements. Select **Text report** to read the full report as text.
 
 | In the report | What to check |
 | --- | --- |
 | Recorded rules and design criteria | Read the objective, decision, reason, alternative, and design limits at the start of the run. |
 | Current task rules and design criteria | Compare the current requirements with the saved requirements. This section appears if they differ or if the earlier record has no saved requirements. |
 | Files and symbols | Find the files and code symbols that the extension could identify. |
-| Evidence | Compare the test results with the numbered acceptance criteria. |
+| Evidence | Compare the test results with the acceptance criteria. |
 | Source | Identify the task and the run that supplied the evidence. |
 
 ### Check each acceptance criterion
 
-![The Sprint 11 report shows three acceptance criteria, the test file, and the results of the individual test and all 28 tests.](assets/memory-evidence.jpg)
+Select a criterion to read its evidence. The count shows how many criteria have evidence. Check the evidence before you accept the task.
+
+![Two open criteria show the test file and the results for Clear search and Reset status.](assets/memory-evidence.jpg)
 
 | Operation | Result in Sprint 11 |
 | --- | --- |
@@ -49,6 +55,8 @@ The individual test passed. All 28 tests in the project also passed. **Complete*
 Before you change a task, right-click it in **Development Plan**. Select **Impact Analysis**. To examine a specific file, open that file in the editor first. The report does not start a run or change the plan.
 
 ![Impact Analysis shows Medium risk, incomplete dependency data, the planned and observed test file, and two test results.](assets/impact-analysis.jpg)
+
+Select a task under **Related tasks** to open its details. Select **Project Memory** to return to the task record when a record is available.
 
 In Sprint 11, the test file appears under **Proposed and observed files**. The plan specified the file. The run record also includes it. The earlier **Forecast** was **High**. The current report shows **Medium** because dependency data is still incomplete. The project had no Git index. Check file references manually before you exclude a possible effect.
 
