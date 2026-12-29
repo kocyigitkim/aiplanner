@@ -245,7 +245,8 @@ export function observe(
       if (!watcher && existsSync(join(home, 'plan-manager'))) {
         try {
           watcher = watch(join(home, 'plan-manager'), (_event, name) => {
-            if ((!name || name.startsWith('events.jsonl')) && !burst)
+            // macOS can report the directory name when the log first appears.
+            if ((!name || name === 'plan-manager' || name.startsWith('events.jsonl')) && !burst)
               burst = setTimeout(() => {
                 burst = undefined
                 readEvents()

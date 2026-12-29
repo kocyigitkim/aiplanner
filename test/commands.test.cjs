@@ -554,14 +554,18 @@ test('file notification updates a linked workspace without waiting for the polli
   let changed = 0
   api.workspace.isTrusted = true
   const run = assign(store, a, 'session', 'turn')
+  // Pause polling so only the file watcher can deliver this event.
+  const polling = t.mock.method(globalThis, 'setInterval', () => undefined)
   observe(
     ctx,
     store,
     () => {},
     () => changed++,
   )
+  polling.mock.restore()
   try {
-    const start = Date.now()
+    // Let the native watcher register before the first write.
+    await wait(100)
     fs.writeFileSync(
       path.join(dir, 'events.jsonl'),
       JSON.stringify({
@@ -576,7 +580,6 @@ test('file notification updates a linked workspace without waiting for the polli
       }) + '\n',
     )
     await until(() => changed > 0)
-    assert.ok(Date.now() - start < 1100)
     const row = store.all('SELECT * FROM activity WHERE run=?', run)[0]
     assert.equal(row.files, '["edited.js"]')
     assert.equal(fs.readdirSync(workspace).length, 0)
