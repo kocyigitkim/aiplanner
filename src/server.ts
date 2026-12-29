@@ -133,7 +133,11 @@ export class Server {
   async init() {
     const hello = await this.request('initialize', {
       capabilities: { experimentalApi: true },
-      clientInfo: { name: 'local_plan_manager', title: 'Plan Manager', version: '0.8.4' },
+      clientInfo: {
+        name: 'local_plan_manager',
+        title: 'Plan Manager',
+        version: require('../package.json').version,
+      },
     })
     if (!hello?.userAgent) throw Error('Desteklenmeyen Codex App Server sürümü.')
     this.send({ method: 'initialized', params: {} })

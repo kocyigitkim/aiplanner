@@ -102,6 +102,7 @@ async function fixture(t, replies = []) {
       'base_url = "http://127.0.0.1:' + service.address().port + '/v1"',
     ].join('\n'),
   )
+  fs.copyFileSync(path.resolve('package.json'), path.join(dir, 'package.json'))
   fs.cpSync(path.resolve('out'), path.join(dir, 'out'), { recursive: true })
   fs.cpSync(path.resolve('media'), path.join(dir, 'media'), { recursive: true })
   const vs = path.join(dir, 'node_modules/vscode')
