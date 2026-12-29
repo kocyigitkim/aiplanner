@@ -4,7 +4,7 @@ import { promisify } from 'node:util'
 import { release, homedir } from 'node:os'
 import { join, delimiter, isAbsolute } from 'node:path'
 import { existsSync, watch, FSWatcher } from 'node:fs'
-import { Store, Item, statuses } from './store'
+import { activityLabel, Store, Item, statuses } from './store'
 import { preview, events, readLog } from './hooks'
 import { ingest, assign, importSteps, Step } from './activity'
 import { Server } from './server'
@@ -31,10 +31,10 @@ export function executable(name: string) {
     )
     if (existsSync(file)) return file
   }
-  throw Error(name + ' PATH içinde bulunamadı.')
+  throw Error(name + ' not found in PATH.')
 }
 export function trusted() {
-  if (!v.workspace.isTrusted) throw Error('Çalışma alanı güveni gerekli.')
+  if (!v.workspace.isTrusted) throw Error('Open a trusted workspace.')
 }
 export type Register = (id: string, fn: (i: Item) => unknown) => void
 export function observe(
@@ -49,17 +49,17 @@ export function observe(
     register(install ? 'installHooks' : 'removeHooks', async () => {
       trusted()
       const p = preview(home, script, executable('node'), install)
-      const action = install ? 'Kur' : 'Kaldır'
+      const action = install ? 'Install' : 'Remove'
       const detail = [
         p.path,
         p.command,
         events.join(', '),
-        'Mevcut kayıt sayısı ' + p.count,
-        'Aynı CODEX_HOME kullanan tüm oturumlar etkilenir. Plan metni, dosya adları ve oturum bilgileri yerelde tutulur. Kaldırma günlüğü silmez.',
+        'Existing entries ' + p.count,
+        'This change affects all sessions that use the same CODEX_HOME. The local log contains plan text, file names, and session data. Removal keeps the log.',
       ].join('\n\n')
       if (
         (await v.window.showWarningMessage(
-          'Codex hook kayıtları değişecek.',
+          'Change the Codex hooks?',
           { modal: true, detail },
           action,
         )) !== action
@@ -68,8 +68,8 @@ export function observe(
       p.apply()
       v.window.showInformationMessage(
         install
-          ? 'Kayıtlar yazıldı. /hooks üzerinden inceleyin ve yeni sohbet açın.'
-          : 'Plan Manager kayıtları kaldırıldı.',
+          ? 'Hooks installed. Check /hooks and open a new chat.'
+          : 'Plan Manager entries removed.',
       )
     })
   register('diagnose', async (i) => {
@@ -102,9 +102,9 @@ export function observe(
       version('node'),
       version('codex'),
     ])
-    let summary = 'Çalışma alanı güveni olmadan CLI sorgulanmadı.'
+    let summary = 'The CLI check requires a trusted workspace.'
     const lines = [
-      'Betik ' + (p.script ? 'eşleşiyor' : 'eksik veya farklı'),
+      'Script ' + (p.script ? 'matches' : 'missing or different'),
       'hooks.json · ' + p.count + '/' + events.length,
     ]
     if (v.workspace.isTrusted) {
@@ -125,35 +125,35 @@ export function observe(
           (e) => !state.events.some((name: string) => name.toLowerCase() === e.toLowerCase()),
         )
         lines.push(
-          `CLI · Kurulu ${state.installed} · Ayarlarda etkin ${state.enabled} · Devre dışı ${state.installed - state.enabled}`,
-          `Güvenilen ve çalışabilir (Active) ${state.trusted} · Onaysız ${state.untrusted} · Değişmiş ${state.modified} · Bilinmeyen ${state.unknown}`,
+          `CLI · Installed ${state.installed} · Enabled in settings ${state.enabled} · Disabled ${state.installed - state.enabled}`,
+          `Trusted and ready (Active) ${state.trusted} · Not approved ${state.untrusted} · Changed ${state.modified} · Unknown ${state.unknown}`,
         )
-        if (missing.length) lines.push('Eksik olaylar · ' + missing.join(', '))
+        if (missing.length) lines.push('Missing events · ' + missing.join(', '))
         summary = !p.script
-          ? 'Hook betiği eksik veya farklı.'
+          ? 'The hook script is missing or different.'
           : missing.length || p.count !== events.length || state.installed !== events.length
-            ? 'Hook kayıtları eksik veya farklı.'
+            ? 'Hook entries are missing or different.'
             : state.enabled !== state.installed
-              ? 'Devre dışı hook var.'
+              ? 'A hook is disabled.'
               : state.modified
-                ? 'Değişen hookları inceleyin.'
+                ? 'Check the changed hooks.'
                 : state.untrusted
-                  ? 'Hook güven onayı bekleniyor.'
+                  ? 'Hook approval pending.'
                   : state.unknown
-                    ? 'Hook güven durumu belirsiz.'
-                    : 'Tüm Plan Manager hookları etkin ve güvenilir.'
+                    ? 'Hook trust status unknown.'
+                    : 'All Plan Manager hooks are active and trusted.'
         if (state.untrusted || state.modified)
           lines.push(
-            'Codex /hooks ekranında plan-manager/capture.cjs komutunu inceleyin. Onaydan sonra yeni oturum açıp tanıyı tekrarlayın.',
+            'Check plan-manager/capture.cjs in Codex /hooks. After approval, start a new session and repeat the check.',
           )
       } catch {
-        summary = 'Codex CLI güven durumu okunamadı.'
+        summary = 'Cannot read the Codex CLI trust status.'
       } finally {
         server?.close()
       }
     }
     lines.push(
-      'Projedeki son olay · ' + (last ? new Date(last).toLocaleString('tr-TR') : 'yok'),
+      'Last project event · ' + (last ? new Date(last).toLocaleString('en-US') : 'none'),
       [os, 'VS Code ' + v.version, 'Node ' + node, 'CLI ' + cli].join(' · '),
     )
     await v.window.showInformationMessage(summary, { modal: true, detail: lines.join('\n') })
@@ -176,11 +176,13 @@ export function observe(
   register('unassigned', (i) =>
     v.window.showQuickPick(
       recent(i, 'run IS NULL').map((r) => ({
-        label: r.project ? r.tool : 'Proje belirsiz · ' + r.tool,
-        description: new Date(r.t).toLocaleString('tr-TR'),
-        detail: r.project ? [r.session, r.turn, r.result].filter(Boolean).join(' · ') : 'Atanmamış',
+        label: r.project ? activityLabel(r.tool) : 'Unknown project · ' + activityLabel(r.tool),
+        description: new Date(r.t).toLocaleString('en-US'),
+        detail: r.project
+          ? [r.session, r.turn, r.result].filter(Boolean).join(' · ')
+          : 'Unassigned',
       })),
-      { title: 'Atanmamış olaylar' },
+      { title: 'Unassigned events' },
     ),
   )
   register('assign', async (i) => {
@@ -189,11 +191,11 @@ export function observe(
     )
     const choice = await v.window.showQuickPick(
       rows.map((r) => ({
-        label: r.tool + ' · ' + new Date(r.t).toLocaleString('tr-TR'),
+        label: activityLabel(r.tool) + ' · ' + new Date(r.t).toLocaleString('en-US'),
         description: r.session + ' / ' + r.turn,
         r,
       })),
-      { title: 'Bu turun tüm olaylarını göreve bağla' },
+      { title: 'Link all events in this turn to the task' },
     )
     if (choice) {
       assign(s, i, choice.r.session, choice.r.turn)
@@ -203,8 +205,8 @@ export function observe(
   register('steps', async (i) => {
     const rows = recent(i, "tool='update_plan' AND summary!=''").filter((r) => r.project)
     const pick = await v.window.showQuickPick(
-      rows.map((r) => ({ label: new Date(r.t).toLocaleString('tr-TR'), description: r.turn, r })),
-      { title: 'Plan güncellemesini seçin' },
+      rows.map((r) => ({ label: new Date(r.t).toLocaleString('en-US'), description: r.turn, r })),
+      { title: 'Select a plan update' },
     )
     if (!pick) return
     const steps: Step[] = JSON.parse(pick.r.summary)
@@ -216,20 +218,20 @@ export function observe(
       if (matches.length < 2) continue
       const selected = await v.window.showQuickPick(
         matches.map((t) => ({ label: t.title, detail: t.description, description: t.id })),
-        { title: 'Eşleşecek görevi seçin' },
+        { title: 'Select the matching task' },
       )
       if (!selected) return
       choices.set(p.step.trim(), selected.description)
     }
     const detail =
-      'Tamamlanan adımlar kanıt eklenene kadar incelemede kalır.\n' +
+      'Completed steps stay in review until you add evidence.\n' +
       steps.map((p) => statuses[p.status] + ' · ' + p.step).join('\n')
     if (
       (await v.window.showInformationMessage(
-        i.title + ' içindeki eşleşen adımları güncelle?',
+        i.title + ' Update the matching steps?',
         { modal: true, detail },
-        'Uygula',
-      )) === 'Uygula'
+        'Apply',
+      )) === 'Apply'
     ) {
       importSteps(s, i, steps, choices)
       refresh()

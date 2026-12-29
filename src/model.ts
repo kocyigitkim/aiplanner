@@ -33,8 +33,8 @@ export function rejectedModel(message: unknown) {
 }
 export async function alternative() {
   const answer = await v.window.showInputBox({
-    prompt: 'Sağlayıcı modeli reddetti. Bu deneme için model kimliği girin. Esc iptal eder.',
-    validateInput: (x) => (/^[\w.-]+$/.test(x) ? undefined : 'Geçerli bir model girin'),
+    prompt: 'The provider rejected the model. Enter a model ID for this run. Press Esc to cancel.',
+    validateInput: (x) => (/^[\w.-]+$/.test(x) ? undefined : 'Enter a valid model ID.'),
   })
   return answer || undefined
 }

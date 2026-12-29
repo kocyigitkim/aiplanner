@@ -11,7 +11,7 @@ export function providers(root: string, override?: string): PlanProvider[] {
   const model = override ?? plannerModel()
   return [
     {
-      label: 'Codex CLI · salt okunur proje analizi' + (model ? ' · ' + model : ''),
+      label: 'Codex CLI · read-only project analysis' + (model ? ' · ' + model : ''),
       generate: (prompt, token) =>
         new Promise((resolve, reject) => {
           const proc = execFile(
@@ -40,7 +40,7 @@ export function providers(root: string, override?: string): PlanProvider[] {
               sub.dispose()
               if (err)
                 reject(
-                  Error('Codex plan üretemedi. CLI oturumunu ve proje erişimini kontrol edin.'),
+                  Error('Codex could not make a plan. Check the CLI session and project access.'),
                 )
               else resolve(out)
             },
@@ -50,14 +50,14 @@ export function providers(root: string, override?: string): PlanProvider[] {
         }),
     },
     {
-      label: 'Claude Code · talep, proje notu ve seçilen tasarım rehberleri',
+      label: 'Claude Code · request, project note, and selected design guides',
       generate: (prompt, token) => claudePlan(executable('claude'), root, prompt, token),
     },
     {
-      label: 'VS Code dil modeli · talep, proje notu ve seçilen tasarım rehberleri',
+      label: 'VS Code language model · request, project note, and selected design guides',
       async generate(prompt, token) {
         const models = await v.lm.selectChatModels()
-        if (!models.length) throw Error('VS Code dil modeli bulunamadı.')
+        if (!models.length) throw Error('No VS Code language model available.')
         const pick = await v.window.showQuickPick(
           models.map((model) => ({ label: model.name, description: model.vendor, model })),
         )

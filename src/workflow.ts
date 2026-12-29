@@ -3,16 +3,19 @@ import { plan, dependencies, active } from './tasks'
 import { pause } from './queue'
 import { report } from './board'
 import { randomUUID } from 'node:crypto'
-export const modes = ['Planlama', 'Geliştirme', 'Otomatik pilot']
+export const modes = ['Planning', 'Development', 'Autopilot']
+const legacyModes = new Map(
+  ['Planlama', 'Geliştirme', 'Otomatik pilot'].map((name, i) => [name, modes[i]]),
+)
 export function setup(s: Store) {
   s.db.exec(`CREATE TABLE IF NOT EXISTS pm_modes(project TEXT PRIMARY KEY,mode TEXT);
  CREATE TABLE IF NOT EXISTS pm_versions(id TEXT PRIMARY KEY,project TEXT,created INTEGER,base TEXT,ops TEXT,changes TEXT,state TEXT,prior TEXT,afterHash TEXT);
  CREATE TABLE IF NOT EXISTS pm_requests(project TEXT PRIMARY KEY,sprint TEXT,created INTEGER);`)
 }
 export function mode(s: Store, p: string) {
-  return (
+  const value =
     s.all<{ mode: string }>('SELECT mode FROM pm_modes WHERE project=?', p)[0]?.mode ?? modes[1]
-  )
+  return legacyModes.get(value) ?? value
 }
 function scope(s: Store, p: string) {
   const items = s
@@ -35,37 +38,39 @@ function scope(s: Store, p: string) {
 }
 type Scope = ReturnType<typeof scope>
 function apply(s: Store, p: string, ops: any[]) {
-  if (!Array.isArray(ops) || !ops.length || ops.length > 500) throw Error('1–500 işlem gerekli.')
+  if (!Array.isArray(ops) || !ops.length || ops.length > 500)
+    throw Error('Supply 1 to 500 operations.')
   const aliases = new Map<string, string>(),
     out: string[] = []
   const get = (id: string) => s.get(p, aliases.get(id) ?? id)
   for (const o of ops) {
-    if (!o || typeof o !== 'object') throw Error('Geçersiz işlem')
+    if (!o || typeof o !== 'object') throw Error('Invalid operation')
     for (const field of ['title', 'description', 'criteria', 'ref', 'id', 'parent', 'target'])
       if (o[field] !== undefined && (typeof o[field] !== 'string' || o[field].length > 10000))
-        throw Error('Geçersiz alan ' + field)
-    if (o.title !== undefined && !o.title.trim()) throw Error('Başlık gerekli')
+        throw Error('Invalid field ' + field)
+    if (o.title !== undefined && !o.title.trim()) throw Error('Enter a title.')
     if (o.op === 'add') {
       const parent = get(o.parent ?? p)
       const title = o.title?.trim()
       if (!title || parent.archived || parent.kind === 'task')
-        throw Error('Başlık veya üst kayıt geçersiz')
+        throw Error('Invalid title or parent')
       const matches = s
         .list(p)
         .filter(
           (i) =>
             !i.archived &&
             i.parent === parent.id &&
-            i.title.toLocaleLowerCase('tr') === title.toLocaleLowerCase('tr'),
+            i.title.toLocaleLowerCase('en-US').replace(/\u0307/g, '') ===
+              title.toLocaleLowerCase('en-US').replace(/\u0307/g, ''),
         )
-      if (matches.length > 1) throw Error('Belirsiz başlık ' + title)
+      if (matches.length > 1) throw Error('Ambiguous title ' + title)
       const item = matches[0] ?? s.create(parent, title, o.description, o.criteria)
       if (o.ref) {
-        if (aliases.has(o.ref) || !/^@[\w-]+$/.test(o.ref)) throw Error('Tekil @ref gerekli')
+        if (aliases.has(o.ref) || !/^@[\w-]+$/.test(o.ref)) throw Error('Supply a unique @ref')
         aliases.set(o.ref, item.id)
       }
       out.push(
-        (matches.length ? '= Korunacak · ' : '+ Eklenecek · ') +
+        (matches.length ? '= Keep · ' : '+ Add · ') +
           parent.title +
           ' → ' +
           item.title +
@@ -76,7 +81,7 @@ function apply(s: Store, p: string, ops: any[]) {
     }
     const i = get(o.id)
     if (i.kind === 'project' || active(s, i) || i.archived)
-      throw Error('Düzenlenebilir kayıt seçin.')
+      throw Error('Select an item that you can edit.')
     if (o.op === 'edit') {
       const next = s.edit(i, {
         title: o.title ?? i.title,
@@ -92,9 +97,9 @@ function apply(s: Store, p: string, ops: any[]) {
     } else if (o.op === 'move') {
       const dest = get(o.target)
       s.move(i, dest)
-      out.push('↗ ' + i.title + ' → ' + dest.title + (dest.kind === i.kind ? ' öncesi' : ' sonu'))
+      out.push('↗ ' + i.title + ' → ' + dest.title + (dest.kind === i.kind ? ' before' : ' sonu'))
     } else if (o.op === 'depends') {
-      if (!Array.isArray(o.ids)) throw Error('Bağımlılık listesi gerekli')
+      if (!Array.isArray(o.ids)) throw Error('Supply a dependency list')
       const list: Item[] = o.ids.map(get)
       dependencies(
         s,
@@ -102,9 +107,9 @@ function apply(s: Store, p: string, ops: any[]) {
         list.map((t) => t.id),
       )
       out.push(
-        '↳ ' + i.title + ' · Yeni ön koşullar ' + (list.map((t) => t.title).join(', ') || 'yok'),
+        '↳ ' + i.title + ' · New prerequisites ' + (list.map((t) => t.title).join(', ') || 'none'),
       )
-    } else throw Error('İşlem tanınmadı')
+    } else throw Error('Unknown operation')
   }
   return out
 }
@@ -131,11 +136,12 @@ export function workflow(s: Store, p: string, name: string, a: any): unknown {
   if (name === 'plan_history') return versions(s, p)
   if (name === 'sprint_report') {
     const i = get(a.id)
-    if (i.kind !== 'sprint') throw Error('Sprint gerekli')
+    if (i.kind !== 'sprint') throw Error('Select a sprint')
     return report(s, i)
   }
   return transaction(s.db, () => {
     if (name === 'set_mode') {
+      a = { ...a, mode: legacyModes.get(a.mode) ?? a.mode }
       if (!modes.includes(a.mode)) throw Error(modes.join(', '))
       s.run('INSERT OR REPLACE INTO pm_modes VALUES(?,?)', p, a.mode)
       if (a.mode !== modes[2]) {
@@ -147,16 +153,16 @@ export function workflow(s: Store, p: string, name: string, a: any): unknown {
     if (name === 'sprint_control') {
       const i = get(a.id)
       if (i.kind !== 'sprint' || !plan(s, p).some((t) => t.id === i.id))
-        throw Error('Sprint gerekli')
+        throw Error('Select a sprint')
       if (a.action === 'pause') {
         pause(s, i)
         s.run('DELETE FROM pm_requests WHERE project=? AND sprint=?', p, i.id)
-        return 'Sonraki görev duraklatıldı'
+        return 'Next task paused'
       }
       if (a.action !== 'start' || mode(s, p) !== modes[2])
-        throw Error('Otomatik pilot modunda start veya pause kullanın')
+        throw Error('Use start or pause in Autopilot mode')
       s.run('INSERT OR REPLACE INTO pm_requests VALUES(?,?,?)', p, i.id, Date.now())
-      return 'VS Code onayı bekleniyor'
+      return 'Waiting for VS Code approval'
     }
     const prior = scope(s, p),
       base = key(prior)
@@ -184,10 +190,10 @@ export function workflow(s: Store, p: string, name: string, a: any): unknown {
       base: string
       afterHash: string
     }>('SELECT * FROM pm_versions WHERE project=? AND id=?', p, a.id)[0]
-    if (!row) throw Error('Sürüm bulunamadı')
+    if (!row) throw Error('Version not found')
     if (name === 'apply_plan') {
       if (row.state !== 'draft' || base !== row.base)
-        throw Error('Plan değişti. Yeni önizleme oluşturun.')
+        throw Error('The plan changed. Make a new preview.')
       const changes = apply(s, p, JSON.parse(row.ops))
       s.run(
         "UPDATE pm_versions SET state='applied',prior=?,afterHash=? WHERE id=?",
@@ -203,7 +209,7 @@ export function workflow(s: Store, p: string, name: string, a: any): unknown {
       row.afterHash !== base ||
       plan(s, p).some((i) => i.status === 'running')
     )
-      throw Error('Geri alma için kapsam değişmemiş ve çalışmalar durmuş olmalı.')
+      throw Error('Stop all runs before you undo a change. The scope must be the same.')
     const old: Scope & { digest?: string } = JSON.parse(row.prior)
     if (old.digest) s.run('DELETE FROM imports WHERE project=? AND hash=?', p, old.digest)
     for (const item of prior.items) {
@@ -211,7 +217,7 @@ export function workflow(s: Store, p: string, name: string, a: any): unknown {
       const cur = get(item.id)
       if (!was) {
         if (cur.status !== 'pending' || s.all('SELECT 1 FROM runs WHERE task=?', item.id).length)
-          throw Error('Çalışılmış kayıt geri alınamaz.')
+          throw Error('You cannot undo changes to an item with a run.')
         s.edit(cur, { archived: 1 })
       } else if (key(was) !== key(item)) {
         s.edit(cur, {
@@ -226,7 +232,7 @@ export function workflow(s: Store, p: string, name: string, a: any): unknown {
     s.run('DELETE FROM dependencies WHERE task IN (SELECT id FROM items WHERE project=?)', p)
     for (const d of old.links) s.run('INSERT INTO dependencies VALUES(?,?)', d.task, d.prerequisite)
     s.run("UPDATE pm_versions SET state='undone' WHERE id=?", a.id)
-    return 'Kapsam geri alındı'
+    return 'Scope restored'
   })
 }
 export const workflowSpecs: Record<string, [string[], string]> = {
@@ -234,7 +240,10 @@ export const workflowSpecs: Record<string, [string[], string]> = {
     [],
     'Read project mode, plan, conversation bindings and dependencies before starting work.',
   ],
-  set_mode: [['mode'], 'Planlama, Geliştirme or Otomatik pilot. Only change on user request.'],
+  set_mode: [
+    ['mode'],
+    'Planning, Development, or Autopilot. Change the mode only at the request of the user.',
+  ],
   preview_plan: [
     ['operations'],
     'Preview JSON string array. Example [{"op":"add","ref":"@p","title":"Phase"},{"op":"add","parent":"@p","ref":"@s","title":"Sprint"},{"op":"add","parent":"@s","title":"Task","criteria":"A|B"}]. Existing parent IDs accepted. edit uses id,title,description,criteria. move uses id,target (before sibling or into parent). depends uses id,ids array. Use @refs or IDs. Show changes before applying.',
@@ -244,7 +253,7 @@ export const workflowSpecs: Record<string, [string[], string]> = {
   plan_history: [[], 'List plan versions and scope changes'],
   sprint_control: [
     ['id', 'action'],
-    'start requests VS Code approval in Otomatik pilot. pause stops the queue after current work.',
+    'Use start to request approval in VS Code in Autopilot mode. Use pause to stop the queue after the current task.',
   ],
   sprint_report: [['id'], 'Read sprint summary, files, tests and evidence'],
 }
@@ -269,7 +278,7 @@ export function recordImport<T>(
         Date.now(),
         key(prior),
         '[]',
-        JSON.stringify([label + ' · ' + (after.items.length - prior.items.length) + ' kayıt']),
+        JSON.stringify([label + ' · ' + (after.items.length - prior.items.length) + ' items']),
         JSON.stringify({ ...prior, digest }),
         key(after),
       )

@@ -64,24 +64,25 @@ export function ingest(s: Store, e: Event) {
     e.tool,
     post ? null : e.time,
     post || (!pair && !e.event.endsWith('ToolUse')) ? e.time : null,
-    e.event === 'Interrupt' ? 'Kesildi' : e.result,
+    e.event === 'Interrupt' ? 'Interrupted' : e.result,
     post ? e.code : null,
     JSON.stringify(e.files),
     e.plan.length ? JSON.stringify(e.plan) : '',
   )
 }
 export function assign(s: Store, item: Item, session: string, turn: string) {
-  if (item.kind !== 'task' || !session || !turn) throw Error('Görev, oturum ve tur gerekli.')
+  if (item.kind !== 'task' || !session || !turn)
+    throw Error('Select a task, a session, and a turn.')
   return transaction(s.db, () => {
     if (!ready(s, item.id) || !plan(s, item.project).some((i) => i.id === item.id))
-      throw Error('Görev kapsam dışında veya ön koşul eksik.')
+      throw Error('Check the task scope and prerequisites.')
     const prior = s.all<{ id: string; task: string }>(
       `SELECT r.id,r.task FROM runs r JOIN items i ON r.task=i.id WHERE i.project=? AND session=? AND turn=?`,
       item.project,
       session,
       turn,
     )
-    if (prior.some((r) => r.task !== item.id)) throw Error('Tur başka göreve bağlı.')
+    if (prior.some((r) => r.task !== item.id)) throw Error('Another task uses this turn.')
     const id = prior[0]?.id ?? randomUUID()
     if (!prior.length) {
       s.run(
@@ -112,7 +113,7 @@ export function importSteps(
   steps: Step[],
   choices = new Map<string, string>(),
 ) {
-  if (parent.kind !== 'sprint') throw Error('Sprint seçin.')
+  if (parent.kind !== 'sprint') throw Error('Select a sprint.')
   transaction(s.db, () => {
     const existing = s.list(parent.project).filter((i) => i.parent === parent.id)
     const titles = new Set<string>()
@@ -122,7 +123,7 @@ export function importSteps(
         (i) => i.title === title && (!choices.has(title) || choices.get(title) === i.id),
       )
       if (!title || titles.has(title) || matches.length > 1)
-        throw Error('Belirsiz eşleşme. Başlıkları ayırın veya farklı sprint seçin.')
+        throw Error('Several tasks match. Use different titles or select another sprint.')
       titles.add(title)
       const item = matches[0] ?? s.create(parent, title)
       if (active(s, item) || item.status === 'done') continue

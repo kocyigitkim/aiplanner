@@ -34,7 +34,7 @@ export function workspace(
       [
         ...['generate', 'memory', 'checkpoint']
           .map((action, n) => ({
-            label: ['AI planı üret', 'Proje hafızası', 'Git kontrol noktası'][n],
+            label: ['Generate plan', 'Project memory', 'Git checkpoint'][n],
             action,
           }))
           .filter((x) => v.workspace.isTrusted || x.action === 'memory'),
@@ -44,7 +44,7 @@ export function workspace(
           item,
         })),
       ],
-      { placeHolder: 'Görev, sprint veya komut ara', matchOnDescription: true },
+      { placeHolder: 'Find a task, sprint, or command', matchOnDescription: true },
     )
     if (pick)
       if ('item' in pick) show(pick.item)
@@ -54,7 +54,7 @@ export function workspace(
     const value = await v.window.showInputBox({
       value: setting(s, i.project, 'memory'),
       prompt:
-        'Proje notu yeni App Server görevlerine ve plan üretimine gönderilir. Gizli bilgi girmeyin.',
+        'The AI receives this project note for new App Server tasks and plans. Do not include secrets.',
     })
     if (value !== undefined) {
       set(s, i.project, 'memory', value.trim())
@@ -62,11 +62,11 @@ export function workspace(
     }
   })
   register('budget', async (i) => {
-    if (!['sprint', 'task'].includes(i.kind)) throw Error('Görev veya sprint seçin.')
+    if (!['sprint', 'task'].includes(i.kind)) throw Error('Select a task or sprint.')
     const value = await v.window.showInputBox({
       value: setting(s, i.id, 'tokens') || '0',
-      prompt: 'Bildirilen token sınırı · 0 sınırsız. Yeni App Server başlangıçlarını sınırlar.',
-      validateInput: (x) => (/^\d{1,12}$/.test(x) ? null : 'Pozitif tam sayı veya 0 girin.'),
+      prompt: 'Reported token limit for new App Server runs. Use 0 for no limit.',
+      validateInput: (x) => (/^\d{1,12}$/.test(x) ? null : 'Enter a positive integer or 0.'),
     })
     if (value !== undefined) {
       set(s, i.id, 'tokens', Number(value) ? value : '')
@@ -78,7 +78,7 @@ export function workspace(
     if (i.kind === 'task' && setting(s, i.id, 'designBrief')) {
       if (
         (await v.window.showWarningMessage(
-          'Güncel tasarımı onayla?',
+          'Approve the current design?',
           {
             modal: true,
             detail: [
@@ -87,10 +87,10 @@ export function workspace(
               JSON.stringify(sources(s, i.project)),
             ].join('\n'),
           },
-          'Onayla',
-        )) === 'Onayla'
+          'Approve',
+        )) === 'Approve'
       ) {
-        if (s.get(i.project, i.id).version !== i.version) throw Error('Görev değişti.')
+        if (s.get(i.project, i.id).version !== i.version) throw Error('The task changed.')
         approve(s, i)
         refresh(i.project)
       }
@@ -100,34 +100,34 @@ export function workspace(
       Object.entries(rules).map(([label, detail]) => ({
         label,
         detail,
-        description: label === designMode(s, i.project) ? 'Etkin' : '',
+        description: label === designMode(s, i.project) ? 'Active' : '',
       })),
-      { title: 'Proje tasarım modu' },
+      { title: 'Project design mode' },
     )
     if (!mode) return
     const skills = await v.window.showQuickPick(
       skillNames.map((name) => ({ label: name, picked: selected(s, i.project).includes(name) })),
-      { canPickMany: true, title: 'Planlama rehberleri · seçilen bölümler modele gönderilir' },
+      { canPickMany: true, title: 'Planning guides · The model receives the selected sections.' },
     )
     if (!skills) return
     if (skills.length) guidance(skills.map((x) => x.label))
     const limits = await v.window.showInputBox({
-      prompt: 'Korunacak bileşenler, renkler ve ölçüler · gizli bilgi girmeyin',
+      prompt: 'Components, colors, and dimensions to keep. Do not enter secrets.',
       value: setting(s, i.project, 'designRules'),
     })
     if (limits === undefined) return
     const old = setting(s, i.project, 'system')
     const edit = await v.window.showQuickPick(
       [
-        'Mevcut sistemi koru',
-        'Sistemi düzenle',
-        ...(setting(s, i.project, 'previousSystem') ? ['Önceki sistemi yükle'] : []),
+        'Keep current system',
+        'Edit system',
+        ...(setting(s, i.project, 'previousSystem') ? ['Load previous system'] : []),
       ],
-      { title: 'Tasarım sistemi' },
+      { title: 'Design system' },
     )
     if (!edit) return
     let schema = old
-    if (edit === 'Sistemi düzenle') {
+    if (edit === 'Edit system') {
       const doc = await v.workspace.openTextDocument({
         language: 'json',
         content: JSON.stringify(old ? JSON.parse(old) : defaults, null, 2),
@@ -135,14 +135,14 @@ export function workspace(
       await v.window.showTextDocument(doc, { preview: false })
       if (
         (await v.window.showInformationMessage(
-          'Bileşen ve referans yolları proje köküne göre olmalı.',
-          'Kaydet',
-        )) !== 'Kaydet' ||
+          'Use paths relative to the project root for components and references.',
+          'Save',
+        )) !== 'Save' ||
         doc.isClosed
       )
         return
       schema = system(root(i), doc.getText())
-    } else if (edit === 'Önceki sistemi yükle')
+    } else if (edit === 'Load previous system')
       schema = system(root(i), setting(s, i.project, 'previousSystem'))
     transaction(s.db, () => {
       if (old !== schema) {
@@ -158,7 +158,7 @@ export function workspace(
   register('generate', async (i) => {
     trusted()
     const request = await v.window.showInputBox({
-      prompt: 'Plan hedefi · Seçilen modelin kullanım ücreti olabilir.',
+      prompt: 'Plan objective · Model fees can apply.',
     })
     if (!request?.trim()) return
     const names = selected(s, i.project)
@@ -167,18 +167,18 @@ export function workspace(
         ...(names.length
           ? [
               {
-                label: 'Plan ve ekran tasarımı',
+                label: 'Plan and screen design',
                 description: designMode(s, i.project),
                 detail:
                   names.join(' + ') +
-                  ' rehberlerinden seçilen bölümler ve tasarım kuralları modele gönderilir.',
+                  ' · The model receives the selected sections and design rules.',
                 design: true,
               },
             ]
           : []),
-        { label: 'Yalnız geliştirme planı', design: false },
+        { label: 'Development plan only', design: false },
       ],
-      { title: 'Plan kapsamı' },
+      { title: 'Plan scope' },
     )
     if (!choice) return
     if (choice.design && setting(s, i.project, 'system'))
@@ -189,14 +189,14 @@ export function workspace(
     if (!provider) return
     const prompt = choice.design
       ? designPrompt(s, i.project, request, guidance(names))
-      : 'Dosyalara dokunma. Türkçe proje planı üret. Yalnız JSON dizisi döndür. En çok 100 görev. after önceki görevlerin sıfır tabanlı indisleri. Şema [{"phase":"Faz 1","sprint":"Sprint 1","title":"Görev","criteria":["ölçülebilir kriter"],"tests":"test planı","minutes":30,"after":[]}]. Proje notu: ' +
+      : 'Do not change files. Make a project plan in English. Return only a JSON array. Use at most 100 tasks. Use zero-based indexes of earlier tasks in after. Schema [{"phase":"Phase 1","sprint":"Sprint 1","title":"Task","criteria":["measurable criterion"],"tests":"test plan","minutes":30,"after":[]}]. Project note ' +
         setting(s, i.project, 'memory') +
-        '\nHedef: ' +
+        '\nObjective · ' +
         request
     const raw = await v.window.withProgress(
       {
         location: v.ProgressLocation.Notification,
-        title: 'Plan hazırlanıyor',
+        title: 'Preparing plan',
         cancellable: true,
       },
       async (_, token) => {
@@ -212,12 +212,12 @@ export function workspace(
       const matches = duplicates(s, i.project, rows)
       const detail =
         (brief
-          ? 'TASARIM ÖNERİSİ · ' + names.join(' + ') + '\n' + baseline + '\n\n' + brief + '\n\n'
+          ? 'DESIGN PROPOSAL · ' + names.join(' + ') + '\n' + baseline + '\n\n' + brief + '\n\n'
           : '') +
         rows
           .map((r, n) =>
             [
-              (matches[n] ? '[Eşleşme] ' : '') +
+              (matches[n] ? '[Match] ' : '') +
                 (n + 1) +
                 '. ' +
                 r.phase +
@@ -227,34 +227,35 @@ export function workspace(
                 r.title +
                 ' · ' +
                 r.minutes +
-                ' dk',
+                ' min',
               ...(choice.design
                 ? [
-                    r.ui ? 'Arayüz görevi' : 'Teknik görev',
-                    'Hedef · ' + r.objective,
-                    'Teknik · ' + r.technical,
+                    r.ui ? 'Interface task' : 'Technical task',
+                    'Objective · ' + r.objective,
+                    'Technical · ' + r.technical,
                   ]
                 : []),
               ...r.criteria.map((c) => '  □ ' + c),
               'Test · ' + r.tests,
-              'Ön koşul · ' + (r.after.map((x) => x + 1).join(', ') || 'yok'),
+              'Prerequisite · ' + (r.after.map((x) => x + 1).join(', ') || 'none'),
             ].join('\n'),
           )
           .join('\n\n')
       const preview = await v.workspace.openTextDocument({ content: detail, language: 'plaintext' })
       await v.window.showTextDocument(preview, { preview: true })
       const action = await v.window.showInformationMessage(
-        rows.length + (brief ? ' görevi ve tasarımı onaylıyor musunuz?' : ' görevi projeye ekle?'),
-        'Planı ekle',
-        'Düzenle',
-        ...(brief ? ['Görsel karşılaştır'] : []),
-        ...(matches.some(Boolean) ? ['Eşleşenleri atla'] : []),
+        rows.length +
+          (brief ? ' tasks. Approve the tasks and design?' : ' tasks. Add them to the project?'),
+        'Add plan',
+        'Edit',
+        ...(brief ? ['Compare designs'] : []),
+        ...(matches.some(Boolean) ? ['Skip matches'] : []),
       )
       if (!action) return
-      if (action === 'Görsel karşılaştır') {
+      if (action === 'Compare designs') {
         const panel = v.window.createWebviewPanel(
           'pm.designPreview',
-          'Tasarım karşılaştırması',
+          'Design comparison',
           v.ViewColumn.Beside,
           { enableScripts: false, localResourceRoots: [] },
         )
@@ -266,7 +267,7 @@ export function workspace(
         await new Promise<void>((resolve) => panel.onDidDispose(() => resolve()))
         continue
       }
-      if (action === 'Düzenle') {
+      if (action === 'Edit') {
         const doc = await v.workspace.openTextDocument({
           language: 'json',
           content: JSON.stringify(
@@ -279,9 +280,9 @@ export function workspace(
         while (!doc.isClosed) {
           if (
             (await v.window.showInformationMessage(
-              'Satırları düzenleyin. Ön koşullarda ref kullanın.',
-              'Önizle',
-            )) !== 'Önizle'
+              'Edit the rows. Use ref for prerequisites.',
+              'Preview',
+            )) !== 'Preview'
           )
             return
           try {
@@ -305,23 +306,23 @@ export function workspace(
         baseline !== policy(s, i.project) ||
         names.join() !== selected(s, i.project).join()
       )
-        throw Error('Önizleme veya tasarım ayarları değişti. Planı tekrar üretin.')
+        throw Error('The preview or design settings changed. Generate the plan again.')
       transaction(s.db, () => {
         if (JSON.stringify(matches) !== JSON.stringify(duplicates(s, i.project, rows)))
-          throw Error('Plan değişti.')
+          throw Error('The plan changed.')
         const digest = key('AI', rows, brief)
         if (!s.run('INSERT OR IGNORE INTO imports VALUES(?,?)', p.id, digest).changes)
-          throw Error('Bu taslak zaten eklendi.')
+          throw Error('This draft is already in the plan.')
         const tasks = recordImport(
           s,
           p.id,
           'AI',
-          () => applyDraft(s, p, rows, brief, action === 'Eşleşenleri atla' ? matches : []),
+          () => applyDraft(s, p, rows, brief, action === 'Skip matches' ? matches : []),
           digest,
         )
         if (brief)
           tasks.forEach((t, j) => {
-            if (rows[j].ui && !(action === 'Eşleşenleri atla' && matches[j])) approve(s, t)
+            if (rows[j].ui && !(action === 'Skip matches' && matches[j])) approve(s, t)
           })
         if (brief) set(s, p.id, 'designBrief', brief)
       })
@@ -335,17 +336,17 @@ export function workspace(
     const cp = await checkpoint(root(i))
     set(s, i.project, 'checkpoint', cp.ref)
     refresh(i.project)
-    void v.window.showInformationMessage('Git kontrol noktası oluşturuldu · ' + cp.ref)
+    void v.window.showInformationMessage('Git checkpoint created · ' + cp.ref)
   })
   register('worktree', async (i) => {
     trusted()
     const path = setting(s, i.id, 'path')
     if (!path) return
     const branch = setting(s, i.id, 'branch')
-    const action = await v.window.showQuickPick(['Klasörü aç', 'Birleşmiş ağacı kaldır'], {
+    const action = await v.window.showQuickPick(['Open folder', 'Remove merged worktree'], {
       title: branch + ' · ' + path,
     })
-    if (action === 'Klasörü aç')
+    if (action === 'Open folder')
       return void (await v.commands.executeCommand('vscode.openFolder', v.Uri.file(path), true))
     if (!action) return
     const verify = async () => {
@@ -356,13 +357,13 @@ export function workspace(
         s.get(i.project, i.id).status !== 'done' ||
         (await git(path, 'status', '--porcelain', '--ignored'))
       )
-        throw Error('Ağaç aktif, kirli veya birleşmemiş.')
+        throw Error('The worktree is active, has changes, or is not merged.')
       await git(root(i), 'merge-base', '--is-ancestor', head, 'HEAD')
     }
     await verify()
     if (
-      (await v.window.showWarningMessage(branch, { modal: true, detail: path }, 'Kaldır')) !==
-      'Kaldır'
+      (await v.window.showWarningMessage(branch, { modal: true, detail: path }, 'Remove')) !==
+      'Remove'
     )
       return
     trusted()
@@ -373,23 +374,25 @@ export function workspace(
   })
   register('merge', async (i) => {
     trusted()
-    if (i.status !== 'done' || active(s, i)) throw Error('Önce görevi kabul edin.')
+    if (i.status !== 'done' || active(s, i)) throw Error('Accept the task first.')
     const path = setting(s, i.id, 'path'),
       branch = setting(s, i.id, 'branch')
-    if (!path || !branch) throw Error('Görev dalı yok.')
+    if (!path || !branch) throw Error('No task branch.')
     const info = await mergeInfo(root(i), path, branch)
     if (
       info.target !== setting(s, i.id, 'reviewTarget') ||
       info.base !== setting(s, i.id, 'reviewBase') ||
       info.head !== setting(s, i.id, 'reviewed')
     )
-      throw Error('Hedef veya kaynak değişti. Yeni deneme ve kabul gerekli.\n' + info.diff + '')
+      throw Error(
+        'The target or source changed. Repeat the run and acceptance procedure.\n' + info.diff,
+      )
     if (
       (await v.window.showWarningMessage(
-        branch + ' → ' + info.target + ' birleştirilsin mi?',
+        branch + ' → ' + info.target + ' Merge this branch?',
         { modal: true, detail: info.diff },
-        'Birleştir',
-      )) !== 'Birleştir'
+        'Merge',
+      )) !== 'Merge'
     )
       return
     trusted()
@@ -398,7 +401,7 @@ export function workspace(
       JSON.stringify(check) !== JSON.stringify(info) ||
       s.get(i.project, i.id).version !== i.version
     )
-      throw Error('Dal veya görev değişti.')
+      throw Error('The branch or task changed.')
     await git(root(i), 'merge', '--no-edit', info.head)
     set(s, i.id, 'merged', info.head)
     refresh(i.project)

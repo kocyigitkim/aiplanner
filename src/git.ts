@@ -10,9 +10,9 @@ export const git = async (cwd: string, ...args: string[]) =>
   ).stdout.trim()
 export async function cleanHead(root: string) {
   if ((await realpath(await git(root, 'rev-parse', '--show-toplevel'))) !== (await realpath(root)))
-    throw Error('Git deposunun kök klasörünü açın.')
+    throw Error('Open the root folder of the Git repository.')
   if (await git(root, 'status', '--porcelain', '--untracked-files=normal'))
-    throw Error('Önce değişiklikleri kaydedip commit edin.')
+    throw Error('Save and commit the changes first.')
   return git(root, 'rev-parse', '--verify', 'HEAD')
 }
 export async function checkpoint(root: string) {
@@ -34,16 +34,16 @@ export async function mergeInfo(root: string, path: string, branch: string) {
     (await git(path, 'branch', '--show-current')) !== branch ||
     (await git(root, 'rev-parse', branch)) !== head
   )
-    throw Error('Görev dalı değişmiş.')
-  if (!(await git(root, 'branch', '--show-current'))) throw Error('Önce hedef dalı seçin.')
+    throw Error('The task branch changed.')
+  if (!(await git(root, 'branch', '--show-current'))) throw Error('Select the target branch first.')
   const diff = await git(root, 'diff', '--stat', base + '...' + head)
-  if (!diff) throw Error('Birleştirilecek değişiklik yok.')
+  if (!diff) throw Error('No changes to merge.')
   await git(root, 'merge-tree', '--write-tree', base, head)
   return { base, head, diff, target: await git(root, 'branch', '--show-current') }
 }
 
 export async function managedHead(root: string, path: string, branch: string) {
-  if (!/^planner\/task-[\w-]+$/.test(branch)) throw Error('Yönetilen dal gerekli.')
+  if (!/^planner\/task-[\w-]+$/.test(branch)) throw Error('Select a managed branch.')
   const head = await cleanHead(path)
   const entries = (await git(root, 'worktree', 'list', '--porcelain', '-z')).split('\0\0')
   const canonical = await realpath(path)
@@ -58,6 +58,6 @@ export async function managedHead(root: string, path: string, branch: string) {
       )
     })
   )
-    throw Error('Görev ağacı doğrulanamadı.')
+    throw Error('Cannot verify the task worktree.')
   return head
 }

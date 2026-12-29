@@ -21,7 +21,7 @@ const css = asset('screen.css'),
   script = asset('screen.js')
 export function documentHtml(compact: boolean) {
   const nonce = randomBytes(18).toString('base64')
-  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><title>Codex Plan Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'"><style nonce="${nonce}">${css}</style></head><body class="${compact ? 'compact' : 'full'}"><main></main><script nonce="${nonce}">${script}</script></body></html>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Codex Plan Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'"><style nonce="${nonce}">${css}</style></head><body class="${compact ? 'compact' : 'full'}"><main></main><script nonce="${nonce}">${script}</script></body></html>`
 }
 const paths: Record<string, string> = {
   navigator: 'M14 14l4 4M15 9A6 6 0 1 1 3 9a6 6 0 0 1 12 0',
@@ -83,9 +83,9 @@ function dial(done: number, total: number, task: boolean, steps = false, current
   if (!total) return ''
   const percent = Math.round((100 * done) / total)
   const label = steps
-    ? `Görev planı · ${done}/${total} adım tamamlandı`
-    : `${task ? 'Sprintte ' : ''}${total} görevden ${done} tanesi tamamlandı`
-  const value = !done && current ? `${current}/${total}` : '%' + percent
+    ? `Task plan · ${done}/${total} steps complete`
+    : `${task ? 'Sprint ' : ''}${total} tasks · ${done} complete`
+  const value = !done && current ? `${current}/${total}` : percent + '%'
   const ticks = Array.from(
     { length: 40 },
     (_, n) => `<path d="M40 1v${n % 5 === 0 ? 4 : 2}" transform="rotate(${n * 9} 40 40)"/>`,
@@ -132,27 +132,27 @@ export function heading(
   const visible = model.items.some((x) => x.id === i.id)
   const q = i.kind === 'sprint' ? queue(s, i) : undefined
   const status = history
-    ? 'Geçmiş'
+    ? 'History'
     : !visible
-      ? 'Arşiv'
+      ? 'Archive'
       : !trusted
-        ? 'Kısıtlı mod'
+        ? 'Restricted mode'
         : waiting
-          ? 'İzin bekleniyor'
+          ? 'Waiting for permission'
           : connected
-            ? 'Codex canlı'
+            ? 'Codex live'
             : app
               ? live?.connecting
-                ? 'Bağlanıyor'
-                : 'Bağlantı kesildi'
+                ? 'Connecting'
+                : 'Disconnected'
               : task
                 ? statuses[i.status]
                 : q
                   ? {
-                      running: 'Kuyruk etkin',
-                      paused: 'Duraklatıldı',
-                      done: 'Kuyruk bitti',
-                      cancelled: 'İptal edildi',
+                      running: 'Queue active',
+                      paused: 'Paused',
+                      done: 'Queue complete',
+                      cancelled: 'Canceled',
                     }[q.state]
                   : ''
   const activeRun = connected && !waiting && trusted && visible && !history
@@ -183,9 +183,9 @@ export function heading(
       : ''
   const intro = compact || !i.description.trim() ? '' : `<p>${esc(i.description)}</p>`
   const count = steps
-    ? `<span class="count"><strong>${!steps.done && current ? current + '. adım çalışıyor' : steps.done + '/' + steps.total + ' adım tamamlandı'}</strong> · Sprint ${done}/${total}</span>`
+    ? `<span class="count"><strong>${!steps.done && current ? 'Step ' + current + ' in progress' : steps.done + '/' + steps.total + ' steps complete'}</strong> · Sprint ${done}/${total}</span>`
     : !task && total
-      ? `<span class="count">${done}/${total} görev tamamlandı</span>`
+      ? `<span class="count">${done}/${total} tasks complete</span>`
       : ''
   const gauge = steps
     ? dial(steps.done, steps.total, false, true, current)
@@ -193,53 +193,51 @@ export function heading(
       ? ''
       : dial(done, total, task)
   let actions = ''
-  if (history) actions = button('details', 'Güncel göreve dön', 'primary')
-  else if (!visible) actions = button('archives', 'Arşivi göster')
-  else if (!trusted && i.kind === 'task')
-    actions = compact ? '' : button('edit', 'Düzenle', 'primary')
+  if (history) actions = button('details', 'Return to current task', 'primary')
+  else if (!visible) actions = button('archives', 'Show archive')
+  else if (!trusted && i.kind === 'task') actions = compact ? '' : button('edit', 'Edit', 'primary')
   else if (i.kind === 'task') {
     if (app)
       actions = connected
-        ? button('steer', 'Yönlendir', 'primary') + button('interrupt', 'Durdur', 'danger')
+        ? button('steer', 'Send instructions', 'primary') + button('interrupt', 'Stop', 'danger')
         : live?.connecting
           ? ''
-          : button('reconnect', 'Yeniden bağlan', 'primary')
+          : button('reconnect', 'Reconnect', 'primary')
     else if (!run && i.status !== 'review')
       actions =
         i.status === 'done'
-          ? button('develop', 'App Server ile yeniden çalıştır')
-          : button('native', 'Resmi Codex sohbetinde çalış', 'primary')
-    else if (run?.source !== 'MCP') actions = button('complete', 'Kanıtla tamamla', 'primary')
+          ? button('develop', 'Run again with App Server')
+          : button('native', 'Open Codex chat', 'primary')
+    else if (run?.source !== 'MCP') actions = button('complete', 'Accept with evidence', 'primary')
     if (!compact) {
-      if (!app && i.status !== 'done') actions += button('edit', 'Düzenle')
-      if (run || i.status === 'review') actions += button('test', 'Test çalıştır')
-      if (live?.diff) actions += button('diff', 'Farkı gör')
+      if (!app && i.status !== 'done') actions += button('edit', 'Edit')
+      if (run || i.status === 'review') actions += button('test', 'Run tests')
+      if (live?.diff) actions += button('diff', 'Show changes')
       if (!run && i.status !== 'done' && i.status !== 'review')
-        actions += button('claude', 'Claude Code ile çalıştır')
-      if (!run && i.status !== 'done') actions += button('develop', 'App Server ile çalıştır')
+        actions += button('claude', 'Run with Claude Code')
+      if (!run && i.status !== 'done') actions += button('develop', 'Run with App Server')
     }
   } else {
     actions = button(
       'add',
-      { project: 'Faz ekle', phase: 'Sprint ekle', sprint: 'Görev ekle' }[i.kind],
+      { project: 'Add phase', phase: 'Add sprint', sprint: 'Add task' }[i.kind],
       'primary',
     )
-    if (i.kind === 'project') actions += button('import', 'İçe aktar')
+    if (i.kind === 'project') actions += button('import', 'Import')
     if (trusted && i.kind === 'sprint' && total > done)
       actions +=
         q?.state === 'running'
-          ? button('pause', 'Duraklat')
+          ? button('pause', 'Pause')
           : q?.state === 'paused'
-            ? button('resume', 'Sürdür')
-            : button('queue', 'Sprinti otomatik çalıştır')
+            ? button('resume', 'Resume')
+            : button('queue', 'Run sprint automatically')
   }
-  if (compact) actions += button('details', 'Ayrıntıları aç', 'icon-only')
-  else if (!history && trusted) actions += button('chat', 'Codex’i aç', 'chat-action')
+  if (compact) actions += button('details', 'Open details', 'icon-only')
+  else if (!history && trusted) actions += button('chat', 'Open Codex', 'chat-action')
   return `<header><div class="hero"><div class="title">
     ${crumb || badge ? `<div class="mast">${crumb}${badge}</div>` : ''}
     <h1>${esc(i.title)}</h1>${count}${intro}
-  </div>${gauge}</div>
-  <nav aria-label="İşlemler">${actions}</nav></header>`
+  </div>${gauge}</div> <nav aria-label="Actions">${actions}</nav></header>`
 }
 
 export function designPreview(
@@ -261,9 +259,9 @@ export function designPreview(
         case 'label':
           return '<p>' + text + '</p>'
         default:
-          throw Error('Bilinmeyen bileşen.')
+          throw Error('Unknown component.')
       }
     })
     .join('')
-  return `<!doctype html><html lang="tr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'"><style nonce="${nonce}">${css} pre{white-space:pre-wrap;overflow-wrap:anywhere}#narrow:checked~section{max-width:320px}</style></head><body><main><h1>Tasarım karşılaştırması</h1><p>Kapatınca plan önizlemesine dönersiniz.</p><input type="checkbox" id="narrow"><label for="narrow">320 px</label><section><details open><summary>Mevcut</summary><pre>${esc(previous)}</pre></details><h2>Öneri</h2>${render}<pre>${esc(brief)}</pre></section></main></body></html>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'"><style nonce="${nonce}">${css} pre{white-space:pre-wrap;overflow-wrap:anywhere}#narrow:checked~section{max-width:320px}</style></head><body><main><h1>Design comparison</h1><p>Close this view to return to the plan preview.</p><input type="checkbox" id="narrow"><label for="narrow">320 px</label><section><details open><summary>Current design</summary><pre>${esc(previous)}</pre></details><h2>Proposed design</h2>${render}<pre>${esc(brief)}</pre></section></main></body></html>`
 }

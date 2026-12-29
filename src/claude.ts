@@ -25,7 +25,7 @@ export function claudePlan(cli: string, root: string, prompt: string, token: Can
         if (error || !text.trim())
           return reject(
             Error(
-              'Claude Code plan üretemedi. Terminalde claude auth status ile oturumu ve CLI sürümünü kontrol edin.',
+              'Claude Code could not make a plan. Check the CLI version. Run claude auth status.',
             ),
           )
         resolve(text)
@@ -47,8 +47,8 @@ export function claudeArgs(node: string, script: string, db: string, id: string)
     JSON.stringify(config),
     '--permission-mode',
     'default',
-    'Plan Manager görevi ' +
+    'Plan Manager task ' +
       id +
-      '. Önce plan_manager get_context ve get_task çağır. Görev, tasarım ve kabul kurallarına uy. start_task çağır, reddedilirse dur. Dönen run id ile report_progress kullan. En az iki sabit adım, ilk in_progress diğerleri pending. Her bildirimde tek adımı completed yap ve sıradakini in_progress yap. Son adımda testleri çalıştır. Hepsi başarılıysa tümünü completed bildirip submit_review ile kanıtları sun. Engelde block_task kullan. İnsan onayını bekle.',
+      '. Call plan_manager get_context and get_task first. Follow the task, design rules, and acceptance criteria. Call start_task. Stop if the server rejects the request. Use the run ID for report_progress. Keep at least two fixed steps. Set the first to in_progress and the others to pending. At each update, set one step to completed and the next to in_progress. Run tests last. If all tests pass, mark all steps completed. Use submit_review to send evidence. Use block_task for a blocker. Wait for human approval.',
   ]
 }

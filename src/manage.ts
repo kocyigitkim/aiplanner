@@ -23,7 +23,7 @@ import { recordImport, mode } from './workflow'
 import { parsePlan, importPlan } from './import'
 import { active, ready, note, criteria, dependencies, finish, plan, start } from './tasks'
 export function prompt(i: Item) {
-  return [i.title, 'Görev ' + i.id, i.description, 'Kabul kriterleri', i.criteria].join('\n')
+  return [i.title, 'Task ' + i.id, i.description, 'Acceptance criteria', i.criteria].join('\n')
 }
 export function manage(ctx: v.ExtensionContext, s: Store, register: Register, refresh: () => void) {
   register('claude', async (item) => {
@@ -32,28 +32,28 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
     const folder = v.workspace.workspaceFolders?.find(
       (f) => f.uri.scheme === 'file' && key(realpathSync.native(f.uri.fsPath)) === i.project,
     )
-    if (!folder || i.kind !== 'task') throw Error('Açık projeden bir görev seçin.')
+    if (!folder || i.kind !== 'task') throw Error('Select a task in an open project.')
     if (
-      mode(s, i.project) === 'Planlama' ||
+      mode(s, i.project) === 'Planning' ||
       !['pending', 'failed', 'blocked', 'cancelled'].includes(i.status) ||
       active(s, i) ||
       !ready(s, i.id)
     )
-      throw Error('Görev çalıştırmaya hazır değil.')
-    if (setting(s, i.id, 'path')) throw Error('Ayrı çalışma ağacında Claude çalıştırılamıyor.')
+      throw Error('The task is not ready.')
+    if (setting(s, i.id, 'path')) throw Error('Claude Code cannot run in a separate worktree.')
     const cli = executable('claude')
     const args = claudeArgs(executable('node'), ctx.asAbsolutePath('out/mcp.js'), s.path, i.id)
     const answer = await v.window.showWarningMessage(
-      'Claude Code ile çalıştır?',
+      'Run with Claude Code?',
       {
         modal: true,
         detail:
           i.title +
-          '\nClaude proje planını okuyabilir, dosyaları düzenleyebilir ve testleri çalıştırabilir. CLI izinleri ve kullanım ücretleri geçerlidir.',
+          '\nClaude can read the plan, change files, and run tests. CLI permissions and fees apply.',
       },
-      'Çalıştır',
+      'Run',
     )
-    if (answer !== 'Çalıştır') return
+    if (answer !== 'Run') return
     trusted()
     v.window
       .createTerminal({
@@ -68,11 +68,11 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
     register(install ? 'installMcp' : 'removeMcp', async () => {
       trusted()
       const file = ctx.asAbsolutePath('out/mcp.js'),
-        action = install ? 'Kur' : 'Kaldır'
-      const detail = `Kullanıcı düzeyinde plan_manager · ${file}\n${s.path}\nAraçlar yalnız açılmış proje kökü ile çalışır.`
+        action = install ? 'Install' : 'Remove'
+      const detail = `User configuration for plan_manager · ${file}\n${s.path}\nThe tools require an open project root.`
       if (
         (await v.window.showWarningMessage(
-          'Codex MCP ayarını değiştir?',
+          'Change the Codex MCP configuration?',
           { modal: true, detail },
           action,
         )) === action
@@ -85,7 +85,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
           install,
           ctx.globalStorageUri.fsPath,
         )
-        v.window.showInformationMessage('Plan Manager MCP ayarı güncellendi.')
+        v.window.showInformationMessage('Plan Manager MCP configuration updated.')
       }
     })
   register('chat', async (i) => {
@@ -101,11 +101,11 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
     void v.window
       .showInformationMessage(
         opened
-          ? 'Görev mesajını sohbete kendiniz yapıştırabilirsiniz.'
-          : 'Codex kenar çubuğu kullanılamıyor. Görev talimatını kopyalayabilirsiniz.',
-        'Kopyala',
+          ? 'Paste the task message into the chat.'
+          : 'The Codex sidebar is unavailable. You can copy the task instructions.',
+        'Copy',
       )
-      .then((choice) => (choice === 'Kopyala' ? v.env.clipboard.writeText(prompt(i)) : undefined))
+      .then((choice) => (choice === 'Copy' ? v.env.clipboard.writeText(prompt(i)) : undefined))
     return opened
   })
   const bindings = join(home, 'plan-manager', 'bindings')
@@ -131,7 +131,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
           rmSync(file, { force: true })
       } catch {
         void v.window.showWarningMessage(
-          'Sohbet bağı doğrulanamadı. Bağı kaldırıp tekrar oluşturun.',
+          'Cannot verify the chat link. Remove it and make a new link.',
         )
       }
     }
@@ -140,28 +140,28 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
     register(add ? 'bind' : 'unbind', async (i) => {
       trusted()
       if (i.kind !== 'task') return
-      const session = await v.window.showInputBox({ prompt: 'Yerel Codex oturum kimliği' })
+      const session = await v.window.showInputBox({ prompt: 'Local Codex session ID' })
       if (!session?.trim()) return
       const dir = bindings,
         binding = key(i.project, session.trim()),
         path = join(dir, binding + '.json')
-      if (existsSync(dir) && !lstatSync(dir).isDirectory()) throw Error('Geçersiz bağ dizini.')
+      if (existsSync(dir) && !lstatSync(dir).isDirectory()) throw Error('Invalid link directory.')
       if (!add) {
         rmSync(path, { force: true })
         return
       }
       if (
         (await v.window.showWarningMessage(
-          'Bu oturumdaki yeni mesajlara görev kapsamını ekle?',
+          'Add the task scope to new messages in this session?',
           { modal: true, detail: prompt(i) },
-          'Bağla',
-        )) !== 'Bağla'
+          'Link',
+        )) !== 'Link'
       )
         return
       trusted()
       const current = s.get(i.project, i.id)
       if (!validBinding(current) || current.version !== i.version)
-        throw Error('Görev kapalı veya değişmiş.')
+        throw Error('The task is closed or changed.')
       mkdirSync(dir, { recursive: true, mode: 0o700 })
       writeFileSync(
         path,
@@ -190,13 +190,13 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
     })
     if (
       (await v.window.showInformationMessage(
-        'Önizlemedeki görevler bekliyor olarak eklensin mi?',
+        'Add the tasks in the preview as pending tasks?',
         { modal: true, detail: s.get(i.project, i.project).title },
-        'İçe aktar',
-      )) === 'İçe aktar'
+        'Import',
+      )) === 'Import'
     ) {
       if (!recordImport(s, i.project, 'Markdown', () => importPlan(s, i, phases), key(phases)))
-        v.window.showInformationMessage('Bu plan zaten aktarıldı.')
+        v.window.showInformationMessage('This plan is already in the project.')
       refresh()
     }
   })
@@ -215,7 +215,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
       }))
     const selected = await v.window.showQuickPick(choices, {
       canPickMany: true,
-      title: 'Ön koşullar',
+      title: 'Prerequisites',
     })
     if (selected) {
       dependencies(
@@ -234,14 +234,14 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
     const base = path ? await cleanHead(root) : ''
     const target = path ? await git(root, 'branch', '--show-current') : ''
     const reviewed = path ? await managedHead(root, path, setting(s, i.id, 'branch')) : ''
-    if (!criteria(i).length) throw Error('Önce kabul kriteri ekleyin.')
+    if (!criteria(i).length) throw Error('Add acceptance criteria first.')
     if (setting(s, i.id, 'designBrief')) {
       currentDesign(s, i)
       const run = s.all<{ id: string }>(
         'SELECT id FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1',
         i.id,
       )[0]
-      if (!run) throw Error('Deneme yok.')
+      if (!run) throw Error('No runs.')
       trusted()
       const system = setting(s, i.project, 'system')
       const mode = designMode(s, i.project)
@@ -269,7 +269,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
                 .join('\n')
         } catch {
           if (!prior)
-            throw Error('Görsel kapsam doğrulanamadı. Git farkı veya App Server kaydı gerekli.')
+            throw Error('Cannot verify the design scope. Supply a Git diff or App Server record.')
           return prior
         }
         const current = designFindings(diff, system ? JSON.parse(system) : defaults, mode)
@@ -281,34 +281,34 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
       }
       const report = await collect()
       if (report.issues.length) {
-        note(s, run.id, report.issues.join(' · '), 'Tasarım denetimi')
+        note(s, run.id, report.issues.join(' · '), 'Design check')
         throw Error(report.issues.join(' · '))
       }
       const file = await v.window.showInputBox({
-        prompt: 'Görsel denetim JSON raporu · projeye göre yol',
+        prompt: 'Path to the JSON design report relative to the project',
       })
       if (!file) return
       const hash = audit(path || root, file, designMode(s, i.project))
       const choice = await v.window.showWarningMessage(
-        'Dokuz görüntüyü ve değişiklikleri kabul et?',
+        'Accept all nine images and the changes?',
         { modal: true, detail: [file, hash, ...(report?.files || [])].join(' · ') },
-        'Kabul et',
-        'Reddet',
+        'Accept',
+        'Reject',
       )
-      if (choice === 'Reddet') {
-        const reason = await v.window.showInputBox({ prompt: 'Görsel ret gerekçesi' })
+      if (choice === 'Reject') {
+        const reason = await v.window.showInputBox({ prompt: 'Reason for rejection' })
         if (reason?.trim()) {
           set(s, i.id, 'visual:' + run.id, '')
-          note(s, run.id, reason, 'Görsel ret')
+          note(s, run.id, reason, 'Design rejected')
           refresh()
         }
         return
       }
-      if (choice !== 'Kabul et') return
+      if (choice !== 'Accept') return
       currentDesign(s, i)
-      if (report.hash !== (await collect()).hash) throw Error('Görsel kapsam değişti.')
+      if (report.hash !== (await collect()).hash) throw Error('The design scope changed.')
       if (hash !== audit(path || root, file, designMode(s, i.project)))
-        throw Error('Rapor değişti.')
+        throw Error('The report changed.')
       set(s, i.id, 'visual:' + run.id, signature(s, i))
       set(s, i.id, 'audit:' + run.id, JSON.stringify({ file, hash }))
     }
@@ -316,19 +316,19 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
       'SELECT name,duration FROM checks WHERE passed=1 AND run=(SELECT id FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1)',
       i.id,
     )
-    const draft = checks.map((c) => c.name + ' geçti · ' + c.duration + ' ms').join(' · ')
+    const draft = checks.map((c) => c.name + ' passed · ' + c.duration + ' ms').join(' · ')
     const evidence: string[] = []
     for (const prompt of criteria(i)) {
       const text = await v.window.showInputBox({
         prompt,
         value: draft,
-        placeHolder: 'Doğrulama kanıtı',
+        placeHolder: 'Verification evidence',
       })
       if (text === undefined) return
       evidence.push(text)
     }
     if (path && ((await cleanHead(path)) !== reviewed || (await cleanHead(root)) !== base))
-      throw Error('İnceleme sırasında görev dalı değişti.')
+      throw Error('The task branch changed during the review.')
     if (
       s.all(
         "SELECT 1 FROM runs WHERE task=? AND source='MCP' AND id=(SELECT id FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1)",
@@ -336,13 +336,13 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
         i.id,
       ).length
     ) {
-      if (i.status !== 'review') throw Error('Önce MCP inceleme göndermeli.')
+      if (i.status !== 'review') throw Error('Wait for MCP to submit the review.')
       if (
         (await v.window.showWarningMessage(
-          'Görevi kanıtlarıyla kabul ediyor musunuz?',
+          'Accept the task and its evidence?',
           { modal: true, detail: [i.title, ...evidence].join('\n') },
-          'Kabul et',
-        )) !== 'Kabul et'
+          'Accept',
+        )) !== 'Accept'
       )
         return
       permitted(s, i.id, 'accept', () => finish(s, i, 'done', evidence))
@@ -353,14 +353,14 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
         'SELECT id FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1',
         i.id,
       )[0]
-      note(s, latest.id, reviewed + ' → ' + target + ' ' + base, 'Git kabulü')
+      note(s, latest.id, reviewed + ' → ' + target + ' ' + base, 'Git acceptance')
       set(s, i.id, 'reviewBase', base)
       set(s, i.id, 'reviewed', reviewed)
     }
     refresh()
   })
   register('start', (i) => {
-    start(s, i, 'Yerel')
+    start(s, i, 'Local')
     refresh()
   })
 }

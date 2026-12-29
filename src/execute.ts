@@ -44,7 +44,7 @@ export function execute(
         (f) => f.uri.scheme === 'file' && s.project(f.uri.fsPath, f.name).id === i.project,
       )
     )
-      throw Error('Proje kapalı.')
+      throw Error('The project is closed.')
     const seconds =
       v.workspace.getConfiguration?.('planManager').get<number>('approvalTimeoutSeconds', 0) ?? 0
     const live = new Live()
@@ -60,7 +60,7 @@ export function execute(
         if (method === 'turn/started' && !run.turn) {
           run.turn = p.turn.id
           s.run('UPDATE runs SET turn=? WHERE id=?', run.turn, run.id)
-          note(s, run.id, 'Tur başladı', 'Codex')
+          note(s, run.id, 'Turn started', 'Codex')
         }
         if (!record(s, run, live, method, p)) return
         if (method === 'turn/completed') {
@@ -73,7 +73,7 @@ export function execute(
             )
             set(s, i.id, 'findings:' + run.id, JSON.stringify(report))
             if (report.issues.length || report.review)
-              note(s, run.id, [...report.issues, ...report.files].join(' · '), 'Tasarım denetimi')
+              note(s, run.id, [...report.issues, ...report.files].join(' · '), 'Design check')
           }
           const result =
             p.turn.status === 'interrupted'
@@ -138,8 +138,8 @@ export function execute(
           ...(live.changes.get(p.itemId) ?? []),
           p.itemId,
           seconds > 0
-            ? `${seconds} saniye içinde yanıt verilmezse istek reddedilir.`
-            : 'Kararınız bekleniyor. Pencereyi kapatırsanız istek reddedilir.',
+            ? `${seconds} seconds to respond. The system rejects late requests.`
+            : 'A decision is necessary. Close the window to reject the request.',
         ]
           .filter(Boolean)
           .join('\n')
@@ -152,11 +152,11 @@ export function execute(
         signal.addEventListener('abort', clear, { once: true })
         try {
           const answer = await v.window.showWarningMessage(
-            method.includes('fileChange') ? 'Dosya değişikliğine izin ver?' : 'Komuta izin ver?',
+            method.includes('fileChange') ? 'Allow the file change?' : 'Allow the command?',
             { modal: true, detail },
-            'Bir kez izin ver',
+            'Allow once',
           )
-          return answer === 'Bir kez izin ver' && current()
+          return answer === 'Allow once' && current()
         } finally {
           signal.removeEventListener('abort', clear)
           if (!signal.aborted) clear()
@@ -169,7 +169,7 @@ export function execute(
         sessions.delete(i.id)
         if (playing) stop(playing)
         if (active(s, i)?.id === run.id)
-          note(s, run.id, 'Bağlantı kesildi. Durumu tekrar okuyun.', 'Bağlantı')
+          note(s, run.id, 'Connection lost. Check the status again.', 'Connection')
         refresh()
       },
       (reason) => {
@@ -178,8 +178,10 @@ export function execute(
         note(
           s,
           run.id,
-          reason === 'timeout' ? 'İzin süresi doldu. İstek reddedildi.' : 'İstek reddedildi.',
-          'İzin',
+          reason === 'timeout'
+            ? 'Time expired. The system rejected the request.'
+            : 'Request denied.',
+          'Permission',
         )
         if (playing) stop(playing)
         refresh()
@@ -192,9 +194,8 @@ export function execute(
   async function launch(i: Item, isolated = false, override?: string) {
     trusted()
     if (i.kind !== 'task' || pending || (!isolated && (sessions.size || preparing)) || active(s, i))
-      throw Error('Başka bir çalışma var veya görev seçilmedi.')
-    if (mode(s, i.project) === 'Planlama')
-      throw Error('Önce geliştirme veya otomatik pilot modunu seçin.')
+      throw Error('A run is active or no task is selected.')
+    if (mode(s, i.project) === 'Planning') throw Error('Select Development or Autopilot first.')
     guard(s, i)
     const run = reserve(s, i, () => start(s, i, 'App Server'))
     pending = true
@@ -221,12 +222,12 @@ export function execute(
         prompt(i) +
           taskDesign(s, i) +
           (setting(s, i.project, 'memory')
-            ? '\nProje notu · ' + setting(s, i.project, 'memory')
+            ? '\nProject note · ' + setting(s, i.project, 'memory')
             : '') +
-          (mode(s, i.project) === 'Otomatik pilot'
-            ? '\nDeğişikliklerden sonra ilgili testleri çalıştır, sonuçları ve kabul kanıtlarını özetle.'
+          (mode(s, i.project) === 'Autopilot'
+            ? '\nRun the applicable tests after the changes. Give the results and evidence for each criterion.'
             : '') +
-          '\nÇok adımlı işlerde update_plan ile planı paylaş ve her adımdan sonra güncelle.',
+          '\nFor work with multiple steps, use update_plan. Update the plan after each step.',
       )
       run.turn = turn
       s.run('UPDATE runs SET turn=? WHERE id=?', turn, run.id)
@@ -250,9 +251,9 @@ export function execute(
       pending ||
       sessions.size ||
       preparing ||
-      mode(s, sprint.project) === 'Planlama'
+      mode(s, sprint.project) === 'Planning'
     )
-      throw Error('Boş bir geliştirme oturumunda sprint seçin.')
+      throw Error('Select a sprint when no development session is active.')
     const candidates = plan(s, sprint.project).filter(
       (i) =>
         i.parent === sprint.id &&
@@ -264,15 +265,15 @@ export function execute(
       candidates.map((i) => ({ label: i.title, i })),
       {
         canPickMany: true,
-        placeHolder: '2–4 bağımsız görev seçin · ayrı Codex oturumları model kullanır',
+        placeHolder: 'Select 2 to 4 independent tasks. Each task uses a separate Codex session.',
       },
     )
     if (!picks) return
-    if (picks.length < 2 || picks.length > 4) throw Error('2–4 görev seçin.')
+    if (picks.length < 2 || picks.length > 4) throw Error('Select 2 to 4 tasks.')
     const root = s.all<{ root: string }>('SELECT root FROM projects WHERE id=?', sprint.project)[0]
       .root
     if (!ctx.globalStorageUri || preparing || playing || pending || sessions.size)
-      throw Error('Oturum değişti.')
+      throw Error('The session changed.')
     preparing = true
     try {
       trusted()
@@ -281,7 +282,7 @@ export function execute(
       set(s, sprint.project, 'checkpoint', cp.ref)
       for (const { i } of picks) {
         if (closed || playing || pending || s.get(i.project, i.id).version !== i.version)
-          throw Error('Görev veya kuyruk değişti.')
+          throw Error('The task or queue changed.')
         const branch = await isolate(root, ctx.globalStorageUri.fsPath, i.id, cp.head)
         set(s, i.id, 'path', branch.path)
         set(s, i.id, 'branch', branch.branch)
@@ -294,7 +295,7 @@ export function execute(
   })
   register('develop', launch)
   register('repair', async (i) => {
-    if (i.status !== 'failed') throw Error('Başarısız görev gerekli.')
+    if (i.status !== 'failed') throw Error('Select a failed task.')
     const failed = s.all<{ name: string }>(
       'SELECT name FROM checks WHERE passed=0 AND run=(SELECT id FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1)',
       i.id,
@@ -307,16 +308,16 @@ export function execute(
       ...i,
       description:
         i.description +
-        '\nÖnceki denemenin hatasını incele, düzelt ve ilgili testleri yeniden çalıştır. Başarısız test adları ' +
+        '\nExamine the last error. Correct it and repeat the applicable tests. Failed tests ' +
         JSON.stringify(failed.map((c) => c.name)) +
-        '\nÖnceki araç çıkışları ' +
+        '\nPrevious tool results ' +
         JSON.stringify(errors),
     })
   })
   register('reconnect', async (i) => {
     const run = active(s, i)
     if (preparing || run?.source !== 'App Server' || !run.session || sessions.size)
-      throw Error('Bağlantısı kesilmiş bir çalışma seçin.')
+      throw Error('Select a disconnected run.')
     const server = connect(i, run)
     try {
       refresh()
@@ -327,7 +328,7 @@ export function execute(
         : thread.turns.length === 1
           ? thread.turns[0]
           : undefined
-      if (!turn) throw Error('Tur doğrulanamadı. Yeniden çalıştırılmadı.')
+      if (!turn) throw Error('Cannot verify the turn. The system did not restart it.')
       if (!run.turn) {
         run.turn = turn.id
         s.run('UPDATE runs SET turn=? WHERE id=?', run.turn, run.id)
@@ -371,27 +372,28 @@ export function execute(
       trusted()
       const run = active(s, i),
         server = sessions.get(i.id)
-      if (!run?.turn || !run.session || !server) throw Error('Aktif tur yok.')
+      if (!run?.turn || !run.session || !server) throw Error('No active turn.')
       if (!steer) return server.interrupt(run.session, run.turn)
-      const text = await v.window.showInputBox({ prompt: 'Aktif tura yönlendirme gönder' })
+      const text = await v.window.showInputBox({ prompt: 'Send instructions to the active turn' })
       if (text) await server.steer(run.session, run.turn, text)
     })
   register('queue', async (i) => {
     trusted()
     if (preparing || i.kind !== 'sprint' || playing || pending || sessions.size)
-      throw Error('Bir sprint seçin ve mevcut kuyruğu duraklatın.')
+      throw Error('Select a sprint and pause the current queue.')
     const scope = plan(s, i.project).filter((t) => t.parent === i.id && t.status !== 'done')
     if (!scope.length) return
     if (
       (await v.window.showWarningMessage(
-        'Sprinti sırayla çalıştır?',
+        'Run the sprint in sequence?',
         { modal: true, detail: scope.map((t) => t.title).join('\n') },
-        'Başlat',
-      )) !== 'Başlat'
+        'Start',
+      )) !== 'Start'
     )
       return
-    if (playing || pending || sessions.size) throw Error('Başka bir çalışma başladı.')
-    if (mode(s, i.project) === 'Planlama') throw Error('Planlama modunda sprint başlatılamaz.')
+    if (playing || pending || sessions.size) throw Error('Another run started.')
+    if (mode(s, i.project) === 'Planning')
+      throw Error('You cannot start a sprint in Planning mode.')
     save(s, { sprint: i.id, state: 'running', tasks: scope.map((t) => t.id) })
     playing = i
     refresh()
@@ -401,19 +403,18 @@ export function execute(
     trusted()
     let q = queue(s, i)
     if (!q || ['cancelled', 'done'].includes(q.state) || playing || sessions.size || pending)
-      throw Error('Bekleyen kuyruğu seçin.')
+      throw Error('Select a paused queue.')
     if (q.state === 'running') {
       pause(s, i)
       q.state = 'paused'
     }
     const tasks = q.tasks.map((id) => s.get(i.project, id))
     const uncertain = tasks.find((t) => active(s, t))
-    if (uncertain)
-      throw Error('Açık denemeyi önce yeniden bağlayın veya durdurun · ' + uncertain.title)
-    if (tasks.some((t) => t.parent !== i.id || t.archived)) throw Error('Kuyruk kapsamı değişti.')
+    if (uncertain) throw Error('Reconnect or stop the open run first · ' + uncertain.title)
+    if (tasks.some((t) => t.parent !== i.id || t.archived)) throw Error('The queue scope changed.')
     const failed = tasks.find((t) => ['failed', 'blocked', 'cancelled'].includes(t.status))
     if (failed) {
-      const choice = await v.window.showQuickPick(['Yeniden dene', 'Atla', 'Kuyruğu iptal et'], {
+      const choice = await v.window.showQuickPick(['Try again', 'Skip', 'Cancel queue'], {
         title: failed.title,
       })
       if (!choice) return
@@ -421,7 +422,7 @@ export function execute(
       refresh()
       if (q.state === 'cancelled') return
     }
-    if (playing || sessions.size || pending) throw Error('Başka bir çalışma başladı.')
+    if (playing || sessions.size || pending) throw Error('Another run started.')
     q.state = 'running'
     save(s, q)
     playing = i
@@ -444,8 +445,8 @@ export function execute(
         refresh()
         v.window.showInformationMessage(
           queue(s, i)?.state === 'done'
-            ? 'Kuyruk tamamlandı.'
-            : 'Kuyruk bekliyor. Kabul kanıtını ve ön koşulları kontrol edip sürdürün.',
+            ? 'Queue complete.'
+            : 'Queue paused. Check the evidence and prerequisites before you resume.',
         )
       }
     } catch (e) {

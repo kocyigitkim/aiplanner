@@ -77,7 +77,7 @@ export function activate(context: v.ExtensionContext) {
         try {
           const a = store.get(state.item.project, source),
             b = store.get(state.item.project, target)
-          const action = remove ? 'Bağlantıyı kaldır' : 'Ön koşul ekle'
+          const action = remove ? 'Remove link' : 'Add prerequisite'
           if (
             (await v.window.showWarningMessage(
               action + '?',
@@ -112,7 +112,7 @@ export function activate(context: v.ExtensionContext) {
             if (![message.start, message.end, message.previous].every((x) => typeof x === 'string'))
               return
             if (id === 'schedule' && (!message.start || !message.end))
-              throw Error('İki tarihi de seçin.')
+              throw Error('Select both dates.')
             transaction(store.db, () =>
               saveDates(
                 store,
@@ -201,7 +201,7 @@ export function activate(context: v.ExtensionContext) {
         void side.webview.postMessage({
           type: 'frame',
           key: 'empty',
-          html: '<p>Plan için yerel bir klasör açın.</p>',
+          html: '<p>Open a local folder to make a plan.</p>',
           text: '',
         })
       }
@@ -218,8 +218,8 @@ export function activate(context: v.ExtensionContext) {
     view.description = [
       filter.text,
       filter.status && statuses[filter.status],
-      filter.sprint ? 'Sprint filtresi' : '',
-      filter.archives ? 'Arşiv dahil' : '',
+      filter.sprint ? 'Sprint filter' : '',
+      filter.archives ? 'Include archive' : '',
     ]
       .filter(Boolean)
       .join(' · ')
@@ -282,26 +282,26 @@ export function activate(context: v.ExtensionContext) {
         ),
       )
       row.description =
-        (item.archived ? 'Arşiv · ' : '') +
+        (item.archived ? 'Archive · ' : '') +
         (item.kind === 'task' ? statuses[item.status] : stat.label)
       const task = currentTask(item)
       const session = task?.status === 'running' ? live.get(task.id) : undefined
       if (session?.connected) {
         const steps = stepProgress(session.plan)
         const prefix = item.kind === 'sprint' ? stat.done + '/' + stat.total + ' · ' : ''
-        if (session.pendingApprovals) row.description = prefix + 'İzin bekleniyor'
+        if (session.pendingApprovals) row.description = prefix + 'Waiting for permission'
         else if (steps)
           row.description =
             prefix +
             (!steps.done && steps.current
-              ? steps.current + '. adım çalışıyor'
-              : steps.done + '/' + steps.total + ' adım · %' + steps.percent)
+              ? 'Step ' + steps.current + ' in progress'
+              : steps.done + '/' + steps.total + ' steps · ' + steps.percent + '%')
       }
       const root = item.kind === 'project' ? folders.get(item.id) : undefined
       if (root && folders.size > 1) row.description += '  ' + root
       row.tooltip = [item.title, root, item.description, item.id].filter(Boolean).join('\n')
       if (item.kind === 'task')
-        row.command = { command: 'pm.details', title: 'Ayrıntılar', arguments: [item] }
+        row.command = { command: 'pm.details', title: 'Details', arguments: [item] }
       return row
     },
   }
@@ -338,7 +338,8 @@ export function activate(context: v.ExtensionContext) {
       v.commands.registerCommand('pm.' + id, async (item?: Item) => {
         try {
           const arg = item ?? view.selection[0]
-          if (arg && !roots().some((r) => r.id === arg.project)) throw Error('Önce projeyi açın.')
+          if (arg && !roots().some((r) => r.id === arg.project))
+            throw Error('Open the project first.')
           return await fn(arg && store.get(arg.project, arg.id))
         } catch (error) {
           v.window.showErrorMessage(String(error))
@@ -371,12 +372,12 @@ export function activate(context: v.ExtensionContext) {
     refresh()
   })
   command('filter', async () => {
-    const choice = await v.window.showQuickPick(['Başlık veya ID', 'Durum', 'Sprint', 'Temizle'])
-    if (choice === 'Temizle') return v.commands.executeCommand('pm.clear')
-    if (choice === 'Başlık veya ID')
+    const choice = await v.window.showQuickPick(['Title or ID', 'Status', 'Sprint', 'Clear'])
+    if (choice === 'Clear') return v.commands.executeCommand('pm.clear')
+    if (choice === 'Title or ID')
       filter.text =
         (await v.window.showInputBox({ prompt: choice, value: filter.text })) ?? filter.text
-    if (choice === 'Durum') filter.status = (await pickStatus()) ?? filter.status
+    if (choice === 'Status') filter.status = (await pickStatus()) ?? filter.status
     if (choice === 'Sprint')
       filter.sprint =
         (
@@ -397,7 +398,7 @@ export function activate(context: v.ExtensionContext) {
   })
   command('openInCodex', async (i) => {
     if (!v.extensions.getExtension('openai.chatgpt'))
-      throw Error('Codex eklentisi kurulu değil. Plan Manager görünümünü kullanabilirsiniz.')
+      throw Error('The Codex extension is not installed. Use the Plan Manager view.')
     await v.commands.executeCommand('chatgpt.openSidebar')
     selected = i ?? selected ?? roots()[0]
     focusedRun = undefined
@@ -413,8 +414,7 @@ export function activate(context: v.ExtensionContext) {
       }
       for (let n = 0; n < 40 && !dock?.visible; n++)
         await new Promise((resolve) => setTimeout(resolve, 50))
-      if (!dock?.visible)
-        throw Error('Codex paneli açılmadı. Plan Manager görünümünü kullanabilirsiniz.')
+      if (!dock?.visible) throw Error('Cannot open Codex. Use the Plan Manager view.')
       panel?.dispose()
       render()
     } catch (error) {
@@ -454,8 +454,8 @@ export function activate(context: v.ExtensionContext) {
   onItem('add', async (i) => {
     if (i.kind === 'task') i = store.get(i.project, i.parent!)
     const title = await v.window.showInputBox({
-      prompt: { project: 'Yeni faz', phase: 'Yeni sprint', sprint: 'Yeni görev', task: '' }[i.kind],
-      validateInput: (s) => (s.trim() ? '' : 'Başlık gerekli'),
+      prompt: { project: 'New phase', phase: 'New sprint', sprint: 'New task', task: '' }[i.kind],
+      validateInput: (s) => (s.trim() ? '' : 'Enter a title.'),
     })
     if (title) {
       const created = store.create(i, title)
@@ -468,14 +468,14 @@ export function activate(context: v.ExtensionContext) {
   })
   onItem('edit', async (i) => {
     if (i.kind === 'project') return
-    const title = await v.window.showInputBox({ prompt: 'Başlık', value: i.title })
+    const title = await v.window.showInputBox({ prompt: 'Title', value: i.title })
     if (!title) return
-    const description = await v.window.showInputBox({ prompt: 'Açıklama', value: i.description })
+    const description = await v.window.showInputBox({ prompt: 'Description', value: i.description })
     if (description === undefined) return
     const criteria =
       i.kind === 'task'
         ? await v.window.showInputBox({
-            prompt: 'Kabul kriterleri ( | ile ayırın)',
+            prompt: 'Acceptance criteria (separate with |)',
             value: i.criteria,
           })
         : ''
@@ -570,7 +570,7 @@ export function activate(context: v.ExtensionContext) {
   )
   if (waiting.length && v.workspace.isTrusted) {
     selected = waiting[0]
-    void v.window.showInformationMessage('Açık çalışma · ' + selected.title, 'Göster').then((a) => {
+    void v.window.showInformationMessage('Active run · ' + selected.title, 'Show').then((a) => {
       if (a) showDetails(store.get(waiting[0].project, waiting[0].id))
     })
   }

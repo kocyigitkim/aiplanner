@@ -18,7 +18,7 @@ type Hook = { type: string; command?: string; timeout?: number }
 type Group = { matcher?: string; hooks: Hook[] }
 function read(path: string) {
   if (!fs.existsSync(path)) return null
-  if (!fs.lstatSync(path).isFile()) throw Error('Normal dosya bekleniyor.')
+  if (!fs.lstatSync(path).isFile()) throw Error('Select a regular file.')
   return fs.readFileSync(path, 'utf8')
 }
 function write(path: string, data: string) {
@@ -30,20 +30,20 @@ export function preview(home: string, script: string, node: string, install: boo
   const path = join(home, 'hooks.json'),
     dir = join(home, 'plan-manager'),
     dest = join(dir, 'capture.cjs')
-  if (!isAbsolute(node) || !isAbsolute(home)) throw Error('Mutlak yol gerekli.')
+  if (!isAbsolute(node) || !isAbsolute(home)) throw Error('Use an absolute path.')
   const old = read(path),
     config = JSON.parse(old ?? '{}')
   const object = (v: unknown) => v && typeof v === 'object' && !Array.isArray(v)
   if (!object(config) || ('hooks' in config && !object(config.hooks)))
-    throw Error('Geçersiz hooks.json')
+    throw Error('Invalid hooks.json')
   const hooks: Record<string, Group[]> = (config.hooks ??= {})
   const command = quote(node) + ' ' + quote(dest) + ' capture'
   let count = 0
   for (const event of events) {
-    if (event in hooks && !Array.isArray(hooks[event])) throw Error('Geçersiz hook listesi.')
+    if (event in hooks && !Array.isArray(hooks[event])) throw Error('Invalid hook list.')
     const list: Group[] = []
     for (const g of hooks[event] ?? []) {
-      if (!Array.isArray(g.hooks)) throw Error('Geçersiz hook grubu.')
+      if (!Array.isArray(g.hooks)) throw Error('Invalid hook group.')
       const rest = g.hooks.filter((h) => {
         if (
           h.type !== 'command' ||
@@ -51,7 +51,7 @@ export function preview(home: string, script: string, node: string, install: boo
         )
           return true
         if (!h.command?.endsWith(' ' + quote(dest) + ' capture'))
-          throw Error('Aynı betiği kullanan farklı kayıt var.')
+          throw Error('A different entry uses this script.')
         count++
         return false
       })
@@ -72,7 +72,7 @@ export function preview(home: string, script: string, node: string, install: boo
   }
   const source = read(script),
     previous = read(dest)
-  if (!source) throw Error('Paket betiği bulunamadı.')
+  if (!source) throw Error('Cannot find the packaged script.')
   const backup = join(dir, 'hooks.before.json')
   if (!install && count === 0)
     return { path, command, count, script: previous === source, apply() {} }
@@ -83,15 +83,15 @@ export function preview(home: string, script: string, node: string, install: boo
     script: previous === source,
     apply() {
       if (read(path) !== old || read(dest) !== previous)
-        throw Error('Önizleme sonrasında dosya değişti.')
-      if (fs.existsSync(dir) && !fs.lstatSync(dir).isDirectory()) throw Error('Geçersiz dizin.')
+        throw Error('The file changed after the preview.')
+      if (fs.existsSync(dir) && !fs.lstatSync(dir).isDirectory()) throw Error('Invalid directory.')
       fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
       if (install && !count && old !== null && !fs.existsSync(backup)) write(backup, old)
       if (install && previous !== source) {
-        if (previous && !count) throw Error('Hedefte farklı bir betik var.')
+        if (previous && !count) throw Error('The destination contains a different script.')
         write(dest, source)
       }
-      if (read(path) !== old) throw Error('Ayar çakışması.')
+      if (read(path) !== old) throw Error('Configuration conflict.')
       const original = read(backup)
       if (!install && original !== null) {
         const before = JSON.parse(original)
@@ -174,10 +174,10 @@ export function normalize(x: any) {
     x.event !== 'PostToolUse'
       ? null
       : x.success === false || (code !== null && code !== 0)
-        ? 'Başarısız'
+        ? 'Failed'
         : x.success === true || code === 0
-          ? 'Başarılı'
-          : 'Bilinmiyor'
+          ? 'Successful'
+          : 'Unknown'
   return {
     event: x.event as string,
     time: Date.parse(x.time),

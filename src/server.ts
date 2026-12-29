@@ -56,7 +56,7 @@ export class Server {
       const p = this.pending.get(m.id)
       if (!p) return
       this.pending.delete(m.id)
-      if (m.error) p.reject(Error(m.error.message ?? 'App Server hatası'))
+      if (m.error) p.reject(Error(m.error.message ?? 'App Server error'))
       else p.resolve(m.result)
       return
     }
@@ -79,7 +79,7 @@ export class Server {
         m.method,
       )
     ) {
-      this.send({ id: m.id, error: { code: -32601, message: 'İstek desteklenmiyor' } })
+      this.send({ id: m.id, error: { code: -32601, message: 'Unsupported request' } })
       return
     }
     void this.decide(m)
@@ -111,11 +111,11 @@ export class Server {
   }
   request(method: string, params: Params): Promise<any> {
     return new Promise((resolve, reject) => {
-      if (this.closed) return reject(Error('App Server kapalı.'))
+      if (this.closed) return reject(Error('App Server is offline.'))
       const id = ++this.seq
       const timer = setTimeout(() => {
         this.pending.delete(id)
-        reject(Error(method + ' zaman aşımı.'))
+        reject(Error(method + ' timed out.'))
       }, 30000)
       this.pending.set(id, {
         resolve: (x) => {
@@ -139,13 +139,13 @@ export class Server {
         version: require('../package.json').version,
       },
     })
-    if (!hello?.userAgent) throw Error('Desteklenmeyen Codex App Server sürümü.')
+    if (!hello?.userAgent) throw Error('Unsupported Codex App Server version.')
     this.send({ method: 'initialized', params: {} })
     return hello.userAgent
   }
   async hookStatus(command: string) {
     const { data } = await this.request('hooks/list', { cwds: [this.cwd] })
-    if (data.length !== 1 || data[0].errors.length) throw Error('Hook listesi okunamadı.')
+    if (data.length !== 1 || data[0].errors.length) throw Error('Cannot read the hook list.')
     const hooks = data[0].hooks.filter((h: Params) => h.command === command)
     const enabled = hooks.filter((h: Params) => h.enabled === true)
     const count = (status: string) => enabled.filter((h: Params) => h.trustStatus === status).length
@@ -209,7 +209,7 @@ export class Server {
     this.proc.stdin.end()
     const kill = setTimeout(() => this.proc.kill(), 2500)
     void this.stopped.then(() => clearTimeout(kill))
-    for (const p of this.pending.values()) p.reject(Error('Codex App Server bağlantısı kesildi.'))
+    for (const p of this.pending.values()) p.reject(Error('Connection to Codex App Server lost.'))
     this.pending.clear()
     this.disconnected()
   }
@@ -276,12 +276,12 @@ export function record(s: Store, run: Run, live: Live, method: string, p: Params
   if (method === 'turn/completed' && p.turn?.status === 'failed') {
     const message = String(p.turn.error?.message ?? '')
     const reason = /model.*(not supported|unavailable|not found)/i.test(message)
-      ? 'Model kullanılamıyor. planManager.codexModel ayarını kontrol edin.'
+      ? 'Model unavailable. Check planManager.codexModel.'
       : /quota|usage limit|rate limit/i.test(message)
-        ? 'Kullanım sınırı doldu.'
+        ? 'Usage limit reached.'
         : /authenticat|unauthorized/i.test(message)
-          ? 'Codex oturumunu kontrol edin.'
-          : 'Codex turu başarısız oldu. Bağlantı ve model ayarlarını kontrol edin.'
+          ? 'Check your Codex session.'
+          : 'The Codex turn failed. Check the connection and model settings.'
     s.run(
       "INSERT OR IGNORE INTO activity(id,project,run,source,tool,started,ended,result,summary) SELECT ?,i.project,r.id,r.source,'Codex',?,?,'failed',? FROM runs r JOIN items i ON i.id=r.task WHERE r.id=?",
       key(run.id, 'turn-failed'),
@@ -334,7 +334,7 @@ export function record(s: Store, run: Run, live: Live, method: string, p: Params
       plan ? planTool.name : item.type,
       now - (item.durationMs ?? 0),
       done ? now : null,
-      done ? (item.status ?? 'Alındı') : null,
+      done ? (item.status ?? 'Received') : null,
       item.exitCode ?? null,
       JSON.stringify(files),
       steps ? JSON.stringify(steps) : '',

@@ -24,10 +24,16 @@
   }
   window.addEventListener('resize', fitToolbar)
   function filterBoard(input) {
-    const term = input.value.trim().toLocaleLowerCase('tr')
+    const term = input.value
+      .trim()
+      .toLocaleLowerCase('en-US')
+      .replace(/\u0307/g, '')
     for (const lane of main.querySelectorAll('.lanes>div')) {
       for (const ticket of lane.querySelectorAll('.ticket'))
-        ticket.hidden = !ticket.textContent.toLocaleLowerCase('tr').includes(term)
+        ticket.hidden = !ticket.textContent
+          .toLocaleLowerCase('en-US')
+          .replace(/\u0307/g, '')
+          .includes(term)
       const count = lane.querySelectorAll('.ticket:not([hidden])').length
       lane.hidden = !count
       lane.querySelector('.laneCount').textContent = String(count)
@@ -276,7 +282,7 @@
       if (!selected) {
         selected = n
         n.el.classList.add('picked')
-        status.textContent = 'Ön koşul · ' + n.label
+        status.textContent = 'Prerequisite · ' + n.label
         return
       }
       if (selected !== n)

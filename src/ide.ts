@@ -37,33 +37,34 @@ export function ide(
         detail: s.all<{ root: string }>('SELECT root FROM projects WHERE id=?', p.id)[0].root,
         p,
       })),
-      { title: 'Açık projeler' },
+      { title: 'Open projects' },
     )
     if (choice) show(choice.p)
   })
   register('native', async (i) => {
     trusted()
     if (i.kind !== 'task' || active(s, i) || i.status === 'done' || i.status === 'review')
-      throw Error('Başlatılabilir görev seçin.')
-    if (mode(s, i.project) !== 'Planlama') currentDesign(s, i)
+      throw Error('Select a task that is ready to start.')
+    if (mode(s, i.project) !== 'Planning') currentDesign(s, i)
     const message =
-      mode(s, i.project) === 'Planlama'
-        ? 'plan_manager get_context ile kapsamı oku. ' +
+      mode(s, i.project) === 'Planning'
+        ? 'Read the scope with plan_manager get_context. ' +
           i.title +
-          ' için preview_plan ile faz, sprint, görev ve ölçütleri öner. Onaydan önce uygulama.'
-        : 'Dosyalara bakmadan önce plan_manager MCP get_context ve ardından get_task ile görevi oku. MCP yoksa dur.\n' +
+          ' Use preview_plan to propose phases, sprints, tasks, and criteria for this scope. Wait for approval.'
+        : 'Before you read files, call plan_manager MCP get_context and then get_task. Stop if MCP is unavailable.\n' +
           prompt(i) +
           taskDesign(s, i) +
-          '\nstart_task çağır, reddedilirse dur. Hemen report_progress ile en az iki sabit adım bildir (ilk in_progress, kalanı pending). Her adımda yalnız bir adımı completed yapıp sıradakini in_progress olarak bildir. Testler geçince tümü completed olsun. get_task_history ile doğrula ve submit_review ile insan onayına bırak. Görevi kapatma.'
+          '\nCall start_task. Stop if the request fails. Use report_progress with at least two fixed steps. Set the first to in_progress and the others to pending. Complete one step per update. Set the next step to in_progress. After the tests pass, mark all steps completed. Check get_task_history. Use submit_review for human approval. Do not close the task.'
     if (
       (await v.window.showInformationMessage(
-        'Görev metnini kopyalayıp yeni Codex sohbeti aç?',
+        'Copy the task and open a new Codex chat?',
         {
           modal: true,
-          detail: 'Metni sohbete yapıştırıp gönderin. Bağlantı için Plan Manager MCP gerekir.',
+          detail:
+            'Paste the text into the chat. Send the message. The connection requires Plan Manager MCP.',
         },
-        'Sohbet aç',
-      )) !== 'Sohbet aç'
+        'Open chat',
+      )) !== 'Open chat'
     )
       return
     await v.env.clipboard.writeText(message)
@@ -79,15 +80,14 @@ export function ide(
       'SELECT * FROM runs WHERE task=? AND session IS NOT NULL ORDER BY started DESC',
       i.id,
     )
-    if (!runs.length)
-      throw Error('Bağlı sohbet yok. Bağlantılar bölümünden oturum ve tur bağlayın.')
+    if (!runs.length) throw Error('No linked chat. Use Links to connect a session and a turn.')
     const r =
       direct || runs.length === 1
         ? runs[0]
         : (
             await v.window.showQuickPick(
               runs.map((r) => ({
-                label: new Date(r.started).toLocaleString('tr-TR'),
+                label: new Date(r.started).toLocaleString('en-US'),
                 description: r.session!,
                 r,
               })),
@@ -96,9 +96,9 @@ export function ide(
     if (!r?.session) return
     const id = r.session
     const action = direct
-      ? 'Codex editöründe aç (deneysel)'
+      ? 'Open in the Codex editor (experimental)'
       : await v.window.showQuickPick(
-          ['Sohbet geçmişi', 'Codex editöründe aç (deneysel)', 'Sohbet kimliğini kopyala'],
+          ['Chat history', 'Open in the Codex editor (experimental)', 'Copy chat ID'],
           { title: i.title },
         )
     if (!action) return
@@ -119,7 +119,7 @@ export function ide(
         realpathSync.native(thread.cwd) !== cwd ||
         (r.turn && !thread.turns.some((t: any) => t.id === r.turn))
       )
-        throw Error('Proje veya tur doğrulanamadı.')
+        throw Error('Cannot verify the project or turn.')
       if (action.includes('deneysel') && /^[a-f0-9-]{36}$/i.test(id)) {
         try {
           const ext = v.extensions.getExtension('openai.chatgpt')
@@ -133,9 +133,7 @@ export function ide(
             return
           }
         } catch {}
-        v.window.showInformationMessage(
-          'Yerleşik editör açılamadı. Salt okunur geçmiş gösteriliyor.',
-        )
+        v.window.showInformationMessage('Cannot open the editor. The history is read-only.')
       }
       const lines = [i.title, id]
       for (const t of thread.turns) {
@@ -143,12 +141,12 @@ export function ide(
         for (const x of t.items ?? []) {
           if (x.type === 'agentMessage') lines.push('Codex · ' + x.text)
           if (x.type === 'userMessage')
-            lines.push('Siz · ' + x.content.map((c: any) => c.text ?? '').join(' '))
+            lines.push('You · ' + x.content.map((c: any) => c.text ?? '').join(' '))
           if (x.type === 'commandExecution')
-            lines.push('Komut · ' + x.command + ' · ' + (x.exitCode ?? x.status))
+            lines.push('Command · ' + x.command + ' · ' + (x.exitCode ?? x.status))
           if (x.type === 'fileChange')
-            lines.push('Dosyalar · ' + x.changes.map((c: any) => c.path).join(', '))
-          if (x.type === 'dynamicToolCall') lines.push('Araç · ' + x.tool + ' · ' + x.status)
+            lines.push('Files · ' + x.changes.map((c: any) => c.path).join(', '))
+          if (x.type === 'dynamicToolCall') lines.push('Tool · ' + x.tool + ' · ' + x.status)
         }
       }
       await text(lines.join('\n\n'))

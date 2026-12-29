@@ -51,10 +51,10 @@ export function report(s: Store, root: Item) {
     done +
       '/' +
       rows.length +
-      ' görev tamamlandı · ' +
+      ' tasks complete · ' +
       Math.round(total / 60000) +
-      ' dk · ' +
-      (tokens ? tokens + ' bildirilen token' : 'Token verisi yok'),
+      ' min · ' +
+      (tokens ? tokens + ' reported tokens' : 'No token data'),
   ]
   const groups = new Map<string, Run[]>()
   for (const r of runs) {
@@ -64,16 +64,16 @@ export function report(s: Store, root: Item) {
   for (const t of rows) {
     const attempts = groups.get(t.id) || []
     lines.push('', t.title + ' — ' + statuses[t.status])
-    if (attempts.length > 1) lines.push('Tekrar · ' + (attempts.length - 1))
+    if (attempts.length > 1) lines.push('Retries · ' + (attempts.length - 1))
     for (const r of attempts.reverse()) {
-      lines.push(r.id + ' · ' + (r.result || 'Çalışıyor'))
+      lines.push(r.id + ' · ' + (r.result || 'In progress'))
       const proofs = s.all<{ criterion: string; proof: string }>(
         'SELECT criterion,proof FROM proofs WHERE run=?',
         r.id,
       )
       const recorded = new Set(proofs.map((p) => p.criterion + ' — ' + p.proof))
       for (const row of s.all<{ summary: string }>(
-        "SELECT summary FROM activity WHERE run=? AND tool='Kabul'",
+        "SELECT summary FROM activity WHERE run=? AND tool IN ('Acceptance','Kabul')",
         r.id,
       ))
         if (!recorded.has(row.summary)) lines.push(acceptanceText(row.summary))
@@ -90,11 +90,11 @@ export function report(s: Store, root: Item) {
         groupsByProof.set(text, list)
       }
       for (const [text, criteria] of groupsByProof)
-        lines.push(...criteria.map((c) => '✓ ' + c), 'Kanıt · ' + text)
+        lines.push(...criteria.map((c) => '✓ ' + c), 'Evidence · ' + text)
       const files = s
         .all<{ files: string }>("SELECT files FROM activity WHERE run=? AND files!='[]'", r.id)
         .flatMap((a) => JSON.parse(a.files))
-      if (files.length) lines.push('Dosyalar · ' + [...new Set(files)].join(', '))
+      if (files.length) lines.push('Files · ' + [...new Set(files)].join(', '))
     }
   }
   return lines.join('\n')
@@ -104,7 +104,7 @@ export function board(s: Store, root: Item) {
   const schedule = roadmap(s, root, Array.from(byId.values()))
   if (!rows.length) return schedule ? '<section class="pmboard">' + schedule + '</section>' : ''
   const title = (id: string) =>
-    byId.has(id) ? button('locate', byId.get(id)!.title, 'quiet', id) : 'Arşiv'
+    byId.has(id) ? button('locate', byId.get(id)!.title, 'quiet', id) : 'Archive'
   const counts = new Map<string, number>()
   for (const r of runs) counts.set(r.task, (counts.get(r.task) ?? 0) + 1)
   const retries = runs.length - counts.size
@@ -112,7 +112,7 @@ export function board(s: Store, root: Item) {
   const reviews = rows.filter((t) => t.status === 'review')
   const focus = !reviews.length
     ? ''
-    : '<div class="focus"><b>İnceleme merkezi · ' +
+    : '<div class="focus"><b>Review queue · ' +
       reviews.length +
       '</b>' +
       reviews
@@ -125,10 +125,10 @@ export function board(s: Store, root: Item) {
   const from = Math.min(now, ...recent.map((r) => r.started))
   const until = Math.max(from + 1, ...recent.map((r) => r.ended ?? now))
   const chart = recent.length
-    ? '<details id="schedule"><summary>Çalışma zamanları · son 20 deneme</summary><p class="meta">' +
-      new Date(from).toLocaleString('tr-TR') +
+    ? '<details id="schedule"><summary>Run times · last 20 runs</summary><p class="meta">' +
+      new Date(from).toLocaleString('en-US') +
       ' — ' +
-      new Date(until).toLocaleString('tr-TR') +
+      new Date(until).toLocaleString('en-US') +
       '</p>' +
       recent
         .map((r) => {
@@ -143,20 +143,20 @@ export function board(s: Store, root: Item) {
             Math.max(1, (100 * duration) / (until - from)) +
             '" height="12" fill="currentColor"/></svg>' +
             Math.ceil(duration / 1000) +
-            ' sn</div>'
+            ' s</div>'
           )
         })
         .join('') +
       '</details>'
     : ''
   const lanes = [
-    ['Sırada', 'pending'],
-    ['Çalışıyor', 'running'],
-    ['İnceleme', 'review'],
-    ['Engellendi', 'blocked'],
-    ['Başarısız', 'failed'],
-    ['İptal', 'cancelled'],
-    ['Bitti', 'done'],
+    ['Queue', 'pending'],
+    ['In progress', 'running'],
+    ['Review', 'review'],
+    ['Blocked', 'blocked'],
+    ['Failed', 'failed'],
+    ['Cancel', 'cancelled'],
+    ['Done', 'done'],
   ]
   const columns = lanes
     .map(([label, ...keys]) => {
@@ -174,9 +174,9 @@ export function board(s: Store, root: Item) {
               '</button>',
               '<small>' +
                 statuses[t.status] +
-                ' · ' +
+                ' · Runs ' +
                 (counts.get(t.id) ?? 0) +
-                ' deneme</small></button>',
+                '</small></button>',
             ),
           )
           .join('') +
@@ -189,11 +189,11 @@ export function board(s: Store, root: Item) {
     .map(
       (r) =>
         '<li><time>' +
-        esc(new Date(r.started).toLocaleString('tr-TR')) +
+        esc(new Date(r.started).toLocaleString('en-US')) +
         '</time> · ' +
         title(r.task) +
         ' · ' +
-        (r.ended ? Math.ceil((r.ended - r.started) / 1000) + ' sn' : 'Açık') +
+        (r.ended ? Math.ceil((r.ended - r.started) / 1000) + ' s' : 'Open') +
         '</li>',
     )
     .join('')
@@ -201,9 +201,9 @@ export function board(s: Store, root: Item) {
     .map(
       (d) =>
         '<li aria-label="' +
-        esc(byId.get(d.prerequisite)?.title ?? 'Arşiv') +
+        esc(byId.get(d.prerequisite)?.title ?? 'Archive') +
         ' → ' +
-        esc(byId.get(d.task)?.title ?? 'Arşiv') +
+        esc(byId.get(d.task)?.title ?? 'Archive') +
         '">' +
         title(d.prerequisite) +
         ' → ' +
@@ -212,7 +212,7 @@ export function board(s: Store, root: Item) {
     )
     .join('')
   return (
-    '<section class="pmboard"><h2>Görev panosu · ' +
+    '<section class="pmboard"><h2>Task board · ' +
     done +
     '/' +
     rows.length +
@@ -222,10 +222,10 @@ export function board(s: Store, root: Item) {
     done +
     '"></progress><p class="meta">' +
     [
-      eta !== null && done < rows.length ? 'Tahmini kalan ' + eta + ' dk' : '',
-      tokens ? tokens.toLocaleString('tr-TR') + ' bildirilen token' : '',
+      eta !== null && done < rows.length ? 'Estimated time left ' + eta + ' min' : '',
+      tokens ? tokens.toLocaleString('en-US') + ' reported tokens' : '',
       retries ? retries + ' tekrar' : '',
-      failed ? failed + ' başarısız deneme' : '',
+      failed ? failed + ' failed runs' : '',
     ]
       .filter(Boolean)
       .join(' · ') +
@@ -234,17 +234,17 @@ export function board(s: Store, root: Item) {
     schedule +
     graph(rows, byId, links) +
     chart +
-    '<input type="search" aria-label="Pano filtresi" placeholder="Görevleri filtrele…"><p class="noResults" role="status" hidden>Aramanızla eşleşen görev yok.</p><div class="lanes">' +
+    '<input type="search" aria-label="Board filter" placeholder="Filter tasks…"><p class="noResults" role="status" hidden>No tasks match the filter.</p><div class="lanes">' +
     columns +
-    '</div><details id="timeline"><summary>Zaman çizelgesi</summary><ol>' +
+    '</div><details id="timeline"><summary>Timeline</summary><ol>' +
     timeline +
     '</ol></details>' +
     (edges
-      ? '<details id="edges"><summary>Bağımlılıklar</summary><ul>' + edges + '</ul></details>'
+      ? '<details id="edges"><summary>Dependencies</summary><ul>' + edges + '</ul></details>'
       : '') +
     '<nav>' +
-    button('projects', 'Proje değiştir') +
-    button('report', 'Raporu aç') +
+    button('projects', 'Switch project') +
+    button('report', 'Open report') +
     '</nav></section>'
   )
 }

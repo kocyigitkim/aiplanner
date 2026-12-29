@@ -6,7 +6,10 @@ export function parsePlan(text: string) {
   let phase: Phase | undefined, sprint: Sprint | undefined
   for (const raw of text.split(/\r?\n/)) {
     const line = raw.replace(/^#+\s*/, '').trim()
-    if (/^Faz\s+.+/i.test(line) && (!raw.startsWith('#') || /^#+\s+Faz\s/i.test(raw))) {
+    if (
+      /^(?:Phase|Faz)\s+.+/i.test(line) &&
+      (!raw.startsWith('#') || /^#+\s+(?:Phase|Faz)\s/i.test(raw))
+    ) {
       phase = { name: line, sprints: [] }
       phases.push(phase)
       sprint = undefined
@@ -15,13 +18,17 @@ export function parsePlan(text: string) {
       phase.sprints.push(sprint)
     } else if (/^[-*] \[[ xX]\] .+/.test(line) && sprint) sprint.tasks.push(line.slice(6).trim())
   }
-  if (!phases.length || phases.some((p) => !p.sprints.length || p.sprints.some((s) => !s.tasks.length)))
-    throw Error('Faz, sprint ve görev satırlarını kontrol edin.')
+  if (
+    !phases.length ||
+    phases.some((p) => !p.sprints.length || p.sprints.some((s) => !s.tasks.length))
+  )
+    throw Error('Check the phase, sprint, and task lines.')
   return phases
 }
 export function importPlan(s: Store, i: Item, phases: Phase[]) {
   return transaction(s.db, () => {
-    if (!s.run('INSERT OR IGNORE INTO imports VALUES(?,?)', i.project, key(phases)).changes) return false
+    if (!s.run('INSERT OR IGNORE INTO imports VALUES(?,?)', i.project, key(phases)).changes)
+      return false
     for (const phase of phases) {
       const p = s.create(s.get(i.project, i.project), phase.name)
       for (const sprint of phase.sprints) {

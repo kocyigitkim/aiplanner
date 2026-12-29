@@ -6,7 +6,7 @@ export type Queue = {
   state: 'running' | 'paused' | 'done' | 'cancelled'
   tasks: string[]
 }
-export type Decision = 'Yeniden dene' | 'Atla' | 'Kuyruğu iptal et'
+export type Decision = 'Try again' | 'Skip' | 'Cancel queue'
 export function queue(s: Store, sprint: Item): Queue | undefined {
   const row = s.all<{ state: Queue['state']; tasks: string }>(
     'SELECT * FROM queue WHERE sprint=?',
@@ -40,29 +40,31 @@ export function decide(s: Store, sprint: Item, item: Item, choice: Decision) {
       current.version !== item.version ||
       !['failed', 'blocked', 'cancelled'].includes(current.status)
     )
-      throw Error('Kuyruk değişti. Yeniden kontrol edin.')
+      throw Error('The queue changed. Check it again.')
     const last = s.all<Run>(
       'SELECT * FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1',
       item.id,
     )[0]
-    if (last) note(s, last.id, choice, 'Kuyruk')
+    if (last) note(s, last.id, choice, 'Queue')
     else
       s.run(
-        "INSERT INTO activity(id,project,source,tool,started,summary) VALUES(lower(hex(randomblob(16))),?,'Yerel','Kuyruk',?,?)",
+        "INSERT INTO activity(id,project,source,tool,started,summary) VALUES(lower(hex(randomblob(16))),?,'Local','Queue',?,?)",
         item.project,
         Date.now(),
         item.id + ' · ' + choice,
       )
-    if (choice === 'Yeniden dene') s.edit(current, { status: 'pending' })
-    if (choice === 'Atla') q.tasks = q.tasks.filter((id) => id !== item.id)
-    if (choice === 'Kuyruğu iptal et') q.state = 'cancelled'
+    if (choice === 'Try again') s.edit(current, { status: 'pending' })
+    if (choice === 'Skip') q.tasks = q.tasks.filter((id) => id !== item.id)
+    if (choice === 'Cancel queue') q.state = 'cancelled'
     save(s, q)
     return q
   })
 }
 export function next(s: Store, sprint: Item, q: Queue) {
   if (q.state !== 'running') return
-  const tasks = plan(s, sprint.project).filter((i) => i.parent === sprint.id && q.tasks.includes(i.id))
+  const tasks = plan(s, sprint.project).filter(
+    (i) => i.parent === sprint.id && q.tasks.includes(i.id),
+  )
   if (tasks.length !== q.tasks.length) {
     q.state = 'paused'
     save(s, q)

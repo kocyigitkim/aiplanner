@@ -41,10 +41,10 @@ export function ready(s: Store, id: string) {
 }
 export function dependencies(s: Store, i: Item, ids: string[]) {
   transaction(s.db, () => {
-    if (i.kind !== 'task' || active(s, i)) throw Error('Pasif görev seçin.')
+    if (i.kind !== 'task' || active(s, i)) throw Error('Select an inactive task.')
     s.run('DELETE FROM dependencies WHERE task=?', i.id)
     for (const id of new Set(ids)) {
-      if (s.get(i.project, id).kind !== 'task') throw Error('Görev bekleniyor.')
+      if (s.get(i.project, id).kind !== 'task') throw Error('Select a task.')
       s.run('INSERT INTO dependencies VALUES(?,?)', i.id, id)
     }
     if (
@@ -56,7 +56,7 @@ export function dependencies(s: Store, i: Item, ids: string[]) {
         i.id,
       ).length
     )
-      throw Error('Döngüsel bağımlılık.')
+      throw Error('Circular dependency.')
     s.edit(i, {})
   })
 }
@@ -77,10 +77,10 @@ export function start(
         prior.turn === turn
       )
         return prior
-      throw Error('Görev zaten çalışıyor.')
+      throw Error('The task is already active.')
     }
     if (i.kind !== 'task' || !plan(s, i.project).some((x) => x.id === i.id) || !ready(s, i.id))
-      throw Error('Görev kapsam dışında veya ön koşul eksik.')
+      throw Error('Check the task scope and prerequisites.')
     if (
       session &&
       turn &&
@@ -91,7 +91,7 @@ export function start(
         turn,
       ).length
     )
-      throw Error('Oturum ve tur başka bir çalışmada kayıtlı.')
+      throw Error('Another run uses this session and turn.')
     currentDesign(s, i)
     s.edit(i, { status: 'running' })
     s.run('DELETE FROM proofs WHERE task=?', i.id)
@@ -150,8 +150,8 @@ export function proof(s: Store, i: Item, run?: string) {
       .map((p) => [p.criterion, p.proof]),
   ) as Record<string, string>
 }
-export function note(s: Store, run: string, text: string, tool = 'Not') {
-  if (!text.trim()) throw Error('Açıklama gerekli.')
+export function note(s: Store, run: string, text: string, tool = 'Note') {
+  if (!text.trim()) throw Error('Enter a description.')
   s.run(
     `INSERT INTO activity(id,project,run,source,tool,started,summary)
    SELECT ?,i.project,r.id,r.source,?,?,? FROM runs r JOIN items i ON i.id=r.task WHERE r.id=?`,
@@ -164,16 +164,16 @@ export function note(s: Store, run: string, text: string, tool = 'Not') {
 }
 export function finish(s: Store, i: Item, status: Status, evidence: string[] = [], reason = '') {
   return transaction(s.db, () => {
-    if (i.kind !== 'task') throw Error('Görev seçin.')
+    if (i.kind !== 'task') throw Error('Select a task.')
     const run =
       active(s, i) ??
       s.all<Run>(
         'SELECT * FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1',
         i.id,
       )[0]
-    if (!run && status === 'done') throw Error('Önce görevi başlatın.')
+    if (!run && status === 'done') throw Error('Start the task first.')
     if (run && !run.ended && run.source === 'App Server' && status === 'done')
-      throw Error('Önce Codex turu bitmeli.')
+      throw Error('Wait for the Codex turn to end.')
     if (
       run &&
       status === 'review' &&
@@ -182,8 +182,8 @@ export function finish(s: Store, i: Item, status: Status, evidence: string[] = [
       status = 'failed'
     if (reason && run) note(s, run.id, reason)
     if (status === 'done') {
-      if (!ready(s, i.id)) throw Error('Ön koşul eksik.')
-      if (run.ended && i.status !== 'review') throw Error('Yeni deneme gerekli.')
+      if (!ready(s, i.id)) throw Error('A prerequisite is missing.')
+      if (run.ended && i.status !== 'review') throw Error('Start a new run.')
       visualCheck(s, i, run.id)
       const required = criteria(i)
       required.forEach((c, n) => {
@@ -195,7 +195,7 @@ export function finish(s: Store, i: Item, status: Status, evidence: string[] = [
             evidence[n].trim(),
             run.id,
           )
-          note(s, run.id, c + ' — ' + evidence[n], 'Kabul')
+          note(s, run.id, c + ' — ' + evidence[n], 'Acceptance')
         }
       })
       const recorded = proof(s, i)

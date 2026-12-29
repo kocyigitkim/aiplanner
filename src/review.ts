@@ -31,7 +31,7 @@ export function check(s: Store, r: Run, label: string, code: number | undefined,
     note(
       s,
       r.id,
-      `${label} · ${duration} ms · ${code === 0 ? 'Geçti' : code == null ? 'Kesildi' : 'Başarısız · çıkış ' + code}`,
+      `${label} · ${duration} ms · ${code === 0 ? 'Passed' : code == null ? 'Interrupted' : 'Failed · exit code ' + code}`,
       'Test',
     )
     if (code === 0) return
@@ -48,7 +48,8 @@ export function check(s: Store, r: Run, label: string, code: number | undefined,
   })
 }
 export function changes(diff: string) {
-  const files: { file: string; before: string[]; after: string[]; plus: number; minus: number }[] = []
+  const files: { file: string; before: string[]; after: string[]; plus: number; minus: number }[] =
+    []
   let current: (typeof files)[number] | undefined,
     inHunk = false
   for (const line of diff.split(/\r?\n/)) {
@@ -57,7 +58,13 @@ export function changes(diff: string) {
       inHunk = false
     }
     if (!inHunk && line.startsWith('+++ ')) {
-      current = { file: line.slice(4).replace(/^b\//, ''), before: [], after: [], plus: 0, minus: 0 }
+      current = {
+        file: line.slice(4).replace(/^b\//, ''),
+        before: [],
+        after: [],
+        plus: 0,
+        minus: 0,
+      }
       files.push(current)
     }
     if (!current) continue
@@ -85,10 +92,12 @@ export function changes(diff: string) {
 export function clearHistory(s: Store, project: string) {
   transaction(s.db, () => {
     if (
-      s.all('SELECT 1 FROM runs JOIN items ON task=items.id WHERE project=? AND ended IS NULL', project)
-        .length
+      s.all(
+        'SELECT 1 FROM runs JOIN items ON task=items.id WHERE project=? AND ended IS NULL',
+        project,
+      ).length
     )
-      throw Error('Aktif çalışma var.')
+      throw Error('A run is active.')
     s.run('DELETE FROM activity WHERE project=?', project)
     s.run('DELETE FROM runs WHERE task IN (SELECT id FROM items WHERE project=?)', project)
   })

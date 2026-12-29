@@ -3,36 +3,36 @@ import { budget, setting } from './studio'
 import { board } from './board'
 import { summarize } from './review'
 import { proof, criteria, evidenceText, acceptanceText } from './tasks'
-import { Item, Store, statuses, tree } from './store'
+import { activityLabel, Item, Store, statuses, tree } from './store'
 import { button, esc, heading, icon } from './screen'
 import { planText } from './planTool'
 import type { Live } from './server'
 
 const labels = new Map(
   Object.entries({
-    fileChange: 'Dosya değişikliği',
-    commandExecution: 'Komut',
-    agentMessage: 'Codex yanıtı',
-    userMessage: 'Görev iletildi',
+    fileChange: 'File change',
+    commandExecution: 'Command',
+    agentMessage: 'Codex response',
+    userMessage: 'Task sent',
     plan: 'Plan',
-    completed: 'Tamamlandı',
-    failed: 'Başarısız',
-    declined: 'Reddedildi',
-    inProgress: 'Çalışıyor',
-    interrupted: 'Kesildi',
-    cancelled: 'İptal edildi',
-    update_plan: 'Plan güncellendi',
-    apply_patch: 'Dosya değişikliği',
-    Bash: 'Komut',
+    completed: 'Complete',
+    failed: 'Failed',
+    declined: 'Declined',
+    inProgress: 'In progress',
+    interrupted: 'Interrupted',
+    cancelled: 'Canceled',
+    update_plan: 'Plan update',
+    apply_patch: 'File change',
+    Bash: 'Command',
   }),
 )
-const stamp = new Intl.DateTimeFormat('tr-TR', {
+const stamp = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   month: 'short',
   hour: '2-digit',
   minute: '2-digit',
 })
-const clock = new Intl.DateTimeFormat('tr-TR', {
+const clock = new Intl.DateTimeFormat('en-US', {
   hour: '2-digit',
   minute: '2-digit',
   second: '2-digit',
@@ -53,30 +53,36 @@ const mark = (status: string) =>
   `<span class="mark ${status}">${icon(status === 'done' ? 'complete' : status === 'running' ? 'running' : status === 'pending' ? 'pending' : 'alert')}</span>`
 
 function eventLine(e: EventRow, files: Map<string, string>) {
+  e = {
+    ...e,
+    source: activityLabel(e.source),
+    tool: activityLabel(e.tool),
+    result: e.result && activityLabel(e.result),
+  }
   const names = JSON.parse(e.files) as string[]
   names.forEach((name) => files.set(e.source + ' · ' + name, name))
   const error =
-    ['failed', 'declined', 'Başarısız', 'Kesildi', 'interrupted'].includes(e.result ?? '') ||
+    ['failed', 'declined', 'Failed', 'Interrupted', 'interrupted'].includes(e.result ?? '') ||
     (e.exitCode != null && e.exitCode !== 0)
-  const waiting = e.result === 'Bilinmiyor' || (!!e.call && !e.result && !e.ended)
+  const waiting = e.result === 'Unknown' || (!!e.call && !e.result && !e.ended)
   const label = labels.get(e.tool) ?? e.tool
-  const result = e.result ? (labels.get(e.result) ?? e.result) : waiting ? 'Sonuç bekleniyor' : ''
+  const result = e.result ? (labels.get(e.result) ?? e.result) : waiting ? 'Waiting for result' : ''
   const duration =
     e.started != null && e.ended != null && e.ended > e.started ? e.ended - e.started + ' ms' : ''
   const metadata = [
-    e.agent ? 'Alt ajan · ' + e.agent : '',
-    result === 'Alındı' ? '' : result,
+    e.agent ? 'Subagent · ' + e.agent : '',
+    result === 'Received' ? '' : result,
     duration,
-    e.exitCode == null ? '' : 'çıkış ' + e.exitCode,
+    e.exitCode == null ? '' : 'exit code ' + e.exitCode,
   ]
     .filter(Boolean)
     .join(' · ')
-  let summary = e.tool === 'Kabul' ? acceptanceText(e.summary) : e.summary
+  let summary = e.tool === 'Acceptance' ? acceptanceText(e.summary) : e.summary
   if (e.tool === 'update_plan' && summary) {
     try {
       summary = planText(JSON.parse(summary))
     } catch {
-      summary = 'Plan okunamadı.'
+      summary = 'Cannot read the plan.'
     }
   }
   const detail = [summary.slice(0, 2000), ...names].filter(Boolean).join('\n')
@@ -89,18 +95,18 @@ function eventLine(e: EventRow, files: Map<string, string>) {
 function children(s: Store, i: Item) {
   const model = tree(s.list(i.project))
   const items = model.items.filter((x) => x.parent === i.id)
-  const name = i.kind === 'project' ? 'Fazlar' : i.kind === 'phase' ? 'Sprintler' : 'Görevler'
+  const name = i.kind === 'project' ? 'Phases' : i.kind === 'phase' ? 'Sprints' : 'Tasks'
   const stats = i.kind === 'sprint' ? summarize(s, i) : undefined
   const summary = stats
     ? [
         stats.blocked ? `${stats.blocked} engelli` : '',
-        stats.tests ? `${stats.passed}/${stats.tests} test geçti` : '',
+        stats.tests ? `${stats.passed}/${stats.tests} tests passed` : '',
       ]
         .filter(Boolean)
         .join(' · ')
     : ''
   if (!items.length)
-    return `<p class="empty">${i.kind === 'project' ? 'İlk fazı ekleyin veya planınızı içe aktarın.' : i.kind === 'phase' ? 'Bu faza bir sprint ekleyin.' : 'İlk görevi ekleyin.'}</p>`
+    return `<p class="empty">${i.kind === 'project' ? 'Add a phase or import a plan.' : i.kind === 'phase' ? 'Add a sprint to this phase.' : 'Add the first task.'}</p>`
   return `<section><div class="section-title"><h2>${name}</h2><span class="meta">${summary}</span></div>
     ${items
       .map((x) => {
@@ -128,7 +134,7 @@ export function details(
     return (
       head +
       (i.kind === 'task' && live?.connected
-        ? `<div class="snippet">${icon('terminal')}<div id="output" tabindex="0" aria-label="Canlı çıktı"></div></div>`
+        ? `<div class="snippet">${icon('terminal')}<div id="output" tabindex="0" aria-label="Live output"></div></div>`
         : '')
     )
   const limits = i.kind === 'task' || i.kind === 'sprint' ? budget(s, i) : null
@@ -138,26 +144,26 @@ export function details(
   const toolsBar = focusedRun
     ? ''
     : '<nav class="studio">' +
-      button('navigator', 'Görev ara') +
-      (trusted ? button('design', 'Tasarım · ' + designMode(s, i.project)) : '') +
-      (trusted ? button('generate', 'AI planı üret') : '') +
-      button('memory', 'Proje hafızası') +
+      button('navigator', 'Find task') +
+      (trusted ? button('design', 'Design · ' + designMode(s, i.project)) : '') +
+      (trusted ? button('generate', 'Generate plan') : '') +
+      button('memory', 'Project memory') +
       (limits
         ? button(
             'budget',
-            limits.used.toLocaleString('tr') + ' / ' + (limits.limit || '∞') + ' token',
+            limits.used.toLocaleString('en-US') + ' / ' + (limits.limit || '∞') + ' token',
           )
         : '') +
-      (trusted && i.kind === 'sprint' ? button('parallel', 'Paralel çalıştır') : '') +
+      (trusted && i.kind === 'sprint' ? button('parallel', 'Run in parallel') : '') +
       (!trusted
         ? ''
         : branch && setting(s, i.id, 'path')
-          ? button('worktree', 'Görev dalını aç') +
-            (i.status === 'done' && !setting(s, i.id, 'merged') ? button('merge', 'Birleştir') : '')
-          : button('checkpoint', 'Git kontrol noktası')) +
+          ? button('worktree', 'Open task branch') +
+            (i.status === 'done' && !setting(s, i.id, 'merged') ? button('merge', 'Merge') : '')
+          : button('checkpoint', 'Git checkpoint')) +
       '</nav>' +
       (design
-        ? '<details id="design"><summary>Onaylı tasarım</summary><pre>' +
+        ? '<details id="design"><summary>Approved design</summary><pre>' +
           esc(design) +
           esc(
             setting(s, i.id, 'approvedAt')
@@ -167,20 +173,18 @@ export function details(
           '</pre></details>'
         : '') +
       (trusted && i.kind === 'project'
-        ? '<p class="meta">Planlama rehberleri · ' +
-          (selected(s, i.project).join(' + ') || 'kapalı') +
+        ? '<p class="meta">Planning guides · ' +
+          (selected(s, i.project).join(' + ') || 'off') +
           '</p>'
         : '') +
       (!trusted
-        ? '<p class="meta restricted">Yerel planı düzenleyebilirsiniz. AI çalıştırma, test ve Git işlemleri için VS Code çalışma alanı güveni gerekir.</p>'
+        ? '<p class="meta restricted">You can edit the local plan. AI, tests, and Git require a trusted workspace.</p>'
         : '') +
       (branch
         ? '<p class="meta">' +
           esc(branch) +
           ' · ' +
-          (setting(s, i.id, 'merged')
-            ? 'Birleştirildi'
-            : 'Test ve commit için görev dalını açın.') +
+          (setting(s, i.id, 'merged') ? 'Merged' : 'Open the task branch to test and commit.') +
           '</p>'
         : cp
           ? '<p class="meta">' + esc(cp) + '</p>'
@@ -191,12 +195,12 @@ export function details(
       return (
         head +
         toolsBar +
-        '<section class="onboarding"><h2>İlk planınızı oluşturun</h2><p>Faz ekleyerek başlayın veya mevcut Markdown planınızı içe aktarın.</p><ol><li><strong>Faz</strong><span>Projenin ana hedefi</span></li><li><strong>Sprint</strong><span>Bir çalışma dönemi</span></li><li><strong>Görev</strong><span>Test ve kabul kriterleri</span></li></ol></section>'
+        '<section class="onboarding"><h2>Make your first plan</h2><p>Add a phase or import a Markdown plan.</p><ol><li><strong>Phase</strong><span>Main project objective</span></li><li><strong>Sprint</strong><span>Work period</span></li><li><strong>Task</strong><span>Tests and acceptance criteria</span></li></ol></section>'
       )
     }
     const summary =
       i.kind === 'sprint' && tasks.length && tasks.every((t) => t.status === 'done')
-        ? button('report', 'Sprint raporu')
+        ? button('report', 'Sprint report')
         : ''
     return (
       head +
@@ -231,12 +235,11 @@ export function details(
       const audit = setting(s, i.id, 'audit:' + r.id)
       const lines = events.map((e) => eventLine(e, files)).join('')
       const status = r.result ? (statuses[r.result as keyof typeof statuses] ?? r.result) : ''
-      return `<details class="run" id="run-${esc(r.id)}" ${n ? '' : 'open'}>
-      <summary title="Deneme ${esc(r.id)}">${icon('next')}<time>${stamp.format(r.started)}</time>
-      <span class="source">${esc(r.source)}</span>
+      return `<details class="run" id="run-${esc(r.id)}" ${n ? '' : 'open'}> <summary title="Run ${esc(r.id)}">${icon('next')}<time>${stamp.format(r.started)}</time>
+      <span class="source">${esc(activityLabel(r.source))}</span>
       ${status ? `<span class="outcome">${esc(status)}</span>` : ''}</summary>
-      ${audit ? '<p class="meta">Görsel kabul · ' + esc(audit) + '</p>' : ''}
-      ${lines ? `<ol>${lines}</ol>` : '<p class="empty">Henüz işlem yok.</p>'}</details>`
+      ${audit ? '<p class="meta">Design approval · ' + esc(audit) + '</p>' : ''}
+      ${lines ? `<ol>${lines}</ol>` : '<p class="empty">No activity yet.</p>'}</details>`
     })
     .join('')
   const output = !focusedRun && live && live.runId === runs[0]?.id && (live.connected || live.text)
@@ -252,12 +255,11 @@ export function details(
   const list = checks
     .map((c) => {
       const ok = Object.hasOwn(proofs, c)
-      return `<li>${mark(ok ? 'done' : 'pending')}<div><span class="sr">${ok ? 'Doğrulandı' : 'Bekliyor'} </span>${esc(c)}${ok && !shared ? `<p class="meta">${esc(evidenceText(c, proofs[c]))}</p>` : ''}</div></li>`
+      return `<li>${mark(ok ? 'done' : 'pending')}<div><span class="sr">${ok ? 'Verified' : 'Pending'} </span>${esc(c)}${ok && !shared ? `<p class="meta">${esc(evidenceText(c, proofs[c]))}</p>` : ''}</div></li>`
     })
     .join('')
   const outputBlock = output
-    ? `<section class="console"><h2>${icon('terminal')}${live.connected ? 'Canlı çıktı' : 'Son çıktı'}</h2>
-    <pre id="output" tabindex="0" aria-label="Codex çıktısı"></pre></section>`
+    ? `<section class="console"><h2>${icon('terminal')}${live.connected ? 'Live output' : 'Last output'}</h2> <pre id="output" tabindex="0" aria-label="Codex output"></pre></section>`
     : ''
   const suggested =
     i.status === 'review'
@@ -267,39 +269,37 @@ export function details(
         )
       : []
   const proposal = suggested.length
-    ? '<section><h2>Kabul önerisi</h2>' +
-      suggested.map((x) => '<p>' + esc(x.name) + ' geçti · ' + x.duration + ' ms</p>').join('') +
+    ? '<section><h2>Review recommendation</h2>' +
+      suggested.map((x) => '<p>' + esc(x.name) + ' passed · ' + x.duration + ' ms</p>').join('') +
       '</section>'
     : ''
   const criteriaBlock = checks.length
-    ? `<section><h2>Kabul kriterleri <span class="fraction">${verified}/${checks.length}</span></h2><ul>${list}</ul>${shared ? `<p class="meta">Ortak kanıt · ${esc(shared)}</p>` : ''}</section>`
+    ? `<section><h2>Acceptance criteria <span class="fraction">${verified}/${checks.length}</span></h2><ul>${list}</ul>${shared ? `<p class="meta">Shared evidence · ${esc(shared)}</p>` : ''}</section>`
     : !focusedRun
-      ? `<section>${button('edit', 'Kabul kriteri ekle', 'quiet')}</section>`
+      ? `<section>${button('edit', 'Add acceptance criteria', 'quiet')}</section>`
       : ''
   const historyBlock = history
-    ? `<section><div class="section-title"><h2>Çalışma geçmişi</h2>${button('history', 'Geçmişte ara', 'icon-only quiet')}</div>${history}</section>`
+    ? `<section><div class="section-title"><h2>Run history</h2>${button('history', 'Search history', 'icon-only quiet')}</div>${history}</section>`
     : ''
   const fileBlock = files.size
-    ? `<section><h2>Dosyalar <span class="fraction">${files.size}</span></h2>
+    ? `<section><h2>Files <span class="fraction">${files.size}</span></h2>
     ${Array.from(files, ([full, name]) => `<div class="file" title="${esc(full)}">${icon('file')}<code>${esc(name)}</code><span class="source">${esc(full.slice(0, full.indexOf(' · ')))}</span></div>`).join('')}</section>`
     : ''
   const connections = !trusted
     ? ''
-    : `<details class="links" id="connections"><summary>${icon('links')}Bağlantılar${icon('next')}</summary>
-    <p class="meta">Görev kimliği <code>${esc(i.id)}</code></p>
-    <nav aria-label="Bağlantılar">${button('assign', 'Oturum ve tur bağla')}${button('bind', 'Sohbete bağla')}${button('diagnose', 'Bağlantıyı denetle')}</nav></details>`
+    : `<details class="links" id="connections"><summary>${icon('links')}Links${icon('next')}</summary> <p class="meta">Task ID <code>${esc(i.id)}</code></p> <nav aria-label="Links">${button('assign', 'Link session and turn')}${button('bind', 'Link to chat')}${button('diagnose', 'Check connection')}</nav></details>`
   const tools = focusedRun
     ? ''
     : '<div class="pmtools">' +
       (trusted && runs.some((r) => r.session)
-        ? button('openThread', 'Resmi Codex sohbetini aç')
+        ? button('openThread', 'Open official Codex chat')
         : '') +
-      (trusted && runs.length ? button('conversation', 'Sohbet geçmişi') : '') +
-      (trusted && i.status === 'failed' ? button('repair', 'Düzelt ve test et') : '') +
-      button('projects', 'Projeler') +
+      (trusted && runs.length ? button('conversation', 'Chat history') : '') +
+      (trusted && i.status === 'failed' ? button('repair', 'Correct errors and test') : '') +
+      button('projects', 'Projects') +
       '</div>'
   const commands = output
-    ? '<details id="commands" hidden><summary>Komut çıktısı</summary><pre id="terminal"></pre></details>'
+    ? '<details id="commands" hidden><summary>Command output</summary><pre id="terminal"></pre></details>'
     : ''
   return (
     head +

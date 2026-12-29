@@ -3,14 +3,39 @@ import { createHash, randomUUID } from 'node:crypto'
 import { mkdirSync, realpathSync } from 'node:fs'
 import { dirname } from 'node:path'
 
+// Translate only labels that the extension stored before version 0.9.1.
+const legacy = new Map(
+  Object.entries({
+    'Görsel ret': 'Design rejected',
+    'Tasarım kontrolü': 'Design check',
+    'Git kabulü': 'Git acceptance',
+    Yerel: 'Local',
+    Kuyruk: 'Queue',
+    Kabul: 'Acceptance',
+    Not: 'Note',
+    Başarısız: 'Failed',
+    Kesildi: 'Interrupted',
+    Bilinmiyor: 'Unknown',
+    Başarılı: 'Successful',
+    Tamamlandı: 'Complete',
+    Reddedildi: 'Declined',
+    İptal: 'Canceled',
+    İzin: 'Permission',
+    Alındı: 'Received',
+  }),
+)
+export function activityLabel(value: string) {
+  return legacy.get(value) ?? value
+}
+
 export const statuses = {
-  pending: 'Bekliyor',
-  running: 'Çalışıyor',
-  review: 'İncelemede',
-  done: 'Tamamlandı',
-  blocked: 'Engellendi',
-  failed: 'Başarısız',
-  cancelled: 'İptal',
+  pending: 'Pending',
+  running: 'In progress',
+  review: 'In review',
+  done: 'Complete',
+  blocked: 'Blocked',
+  failed: 'Failed',
+  cancelled: 'Canceled',
 }
 export type Status = keyof typeof statuses
 export type Kind = 'project' | 'phase' | 'sprint' | 'task'
@@ -86,14 +111,14 @@ CREATE TABLE checks(run TEXT REFERENCES runs(id) ON DELETE CASCADE, name TEXT, p
     `CREATE TABLE pm_permit(task TEXT PRIMARY KEY, action TEXT NOT NULL);
 CREATE TRIGGER pm_guard_start BEFORE INSERT ON runs WHEN NEW.source='MCP'
 AND NOT EXISTS(SELECT 1 FROM pm_permit WHERE task=NEW.task AND action='start')
-BEGIN SELECT RAISE(ABORT,'MCP sunucusunu güncelleyin ve görev planını okuyun.'); END;
+BEGIN SELECT RAISE(ABORT,'Update the MCP server. Read the task plan.'); END;
 CREATE TRIGGER pm_guard_review BEFORE UPDATE OF result ON runs WHEN NEW.source='MCP' AND NEW.result='review' AND OLD.ended IS NULL
 AND NOT EXISTS(SELECT 1 FROM pm_permit WHERE task=NEW.task AND action='review')
-BEGIN SELECT RAISE(ABORT,'MCP ilerlemesi gerekli.'); END;
+BEGIN SELECT RAISE(ABORT,'Report progress with MCP.'); END;
 CREATE TRIGGER pm_guard_done BEFORE UPDATE OF status ON items WHEN NEW.status='done' AND OLD.status!='done'
 AND (SELECT source FROM runs WHERE task=NEW.id ORDER BY started DESC,rowid DESC LIMIT 1)='MCP'
 AND (OLD.status!='review' OR NOT EXISTS(SELECT 1 FROM pm_permit WHERE task=NEW.id AND action='accept'))
-BEGIN SELECT RAISE(ABORT,'İnsan onayı gerekli.'); END;`,
+BEGIN SELECT RAISE(ABORT,'Human approval is necessary.'); END;`,
     `CREATE TABLE preferences(item TEXT REFERENCES items(id) ON DELETE CASCADE,name TEXT,value TEXT,PRIMARY KEY(item,name));
 CREATE INDEX attempts ON runs(task,started DESC);
 CREATE INDEX events_by_run ON activity(run,tool,started);
@@ -103,7 +128,7 @@ CREATE INDEX run_proofs ON proofs(run);`,
 ) {
   transaction(db, () => {
     const current = Number(db.prepare('PRAGMA user_version').get()!.user_version)
-    if (current > migrations.length) throw Error('Veritabanı daha yeni bir sürümle oluşturulmuş.')
+    if (current > migrations.length) throw Error('A later version created this database.')
     for (let i = current; i < migrations.length; i++) {
       db.exec(migrations[i])
       db.exec('PRAGMA user_version=' + (i + 1))
@@ -161,7 +186,7 @@ export class Store {
   }
   get(project: string, id: string) {
     const item = this.all<Item>('SELECT * FROM items WHERE project=? AND id=?', project, id)[0]
-    if (!item) throw Error('Bu projede kayıt bulunamadı.')
+    if (!item) throw Error('Cannot find the item in this project.')
     return item
   }
   list(project: string) {
@@ -174,7 +199,7 @@ export class Store {
     const kind = ({ project: 'phase', phase: 'sprint', sprint: 'task', task: null } as const)[
       parent.kind
     ]
-    if (!kind || !title.trim()) throw Error('Başlık veya üst kayıt geçersiz.')
+    if (!kind || !title.trim()) throw Error('Invalid title or parent.')
     const id = randomUUID(),
       now = Date.now()
     this.run(
@@ -212,7 +237,7 @@ export class Store {
       item.id,
       item.version,
     )
-    if (!r.changes) throw Error('Kayıt değişti. Ağacı yenileyip tekrar deneyin.')
+    if (!r.changes) throw Error('The item changed. Refresh the tree and try again.')
     return this.get(item.project, item.id)
   }
   move(item: Item, target: Item) {
@@ -229,7 +254,7 @@ export class Store {
         dest.archived ||
         current.version !== item.version
       )
-        throw Error('Hedef geçersiz veya kayıt değişti.')
+        throw Error('The target is invalid or the item changed.')
       const group = this.list(item.project).filter((i) => i.parent === parent && i.id !== item.id)
       group.splice(same ? group.findIndex((i) => i.id === dest.id) : group.length, 0, current)
       group.forEach((i, pos) => {
@@ -264,8 +289,19 @@ export function tree(rows: Item[], filter: Filter = {}) {
         totals.set(i.id, p)
       }
     if (!filter.archives && archived) continue
-    const q = filter.text?.trim().toLocaleLowerCase('tr')
-    if (q && !row.id.includes(q) && !row.title.toLocaleLowerCase('tr').includes(q)) continue
+    const q = filter.text
+      ?.trim()
+      .toLocaleLowerCase('en-US')
+      .replace(/\u0307/g, '')
+    if (
+      q &&
+      !row.id.includes(q) &&
+      !row.title
+        .toLocaleLowerCase('en-US')
+        .replace(/\u0307/g, '')
+        .includes(q)
+    )
+      continue
     if (filter.status && (row.kind !== 'task' || filter.status !== row.status)) continue
     if (filter.sprint && !chain.some((i) => i.id === filter.sprint)) continue
     for (const i of chain) visible.add(i.id)
@@ -275,7 +311,7 @@ export function tree(rows: Item[], filter: Filter = {}) {
     return {
       done,
       total,
-      label: total ? `${done}/${total} · %${Math.round((100 * done) / total)}` : '0/0',
+      label: total ? `${done}/${total} · ${Math.round((100 * done) / total)}%` : '0/0',
     }
   }
   return { items: rows.filter((i) => visible.has(i.id)), progress }

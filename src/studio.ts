@@ -23,7 +23,7 @@ export function guard(s: Store, i: Item) {
   for (const t of [i, s.get(i.project, i.parent!)]) {
     if (!setting(s, t.id, 'tokens')) continue
     const { limit, used } = budget(s, t)
-    if (limit && used >= limit) throw Error(t.title + ' için token bütçesi doldu.')
+    if (limit && used >= limit) throw Error(t.title + ' has no remaining token budget.')
   }
 }
 export type Draft = {
@@ -59,7 +59,7 @@ export function parseDraft(text: string): Draft[] {
         !r.after.every((j: number) => Number.isInteger(j) && j >= 0 && j < n),
     )
   )
-    throw Error('Plan biçimi veya ön koşullar geçersiz.')
+    throw Error('Invalid plan format or prerequisites.')
   return rows
 }
 export function applyDraft(
@@ -87,13 +87,13 @@ export function applyDraft(
       const task = s.create(
         parent,
         r.title,
-        (r.objective ? 'Hedef · ' + r.objective + '\n' : '') +
-          (r.technical ? 'Teknik gereksinimler · ' + r.technical + '\n' : '') +
+        (r.objective ? 'Objective · ' + r.objective + '\n' : '') +
+          (r.technical ? 'Technical requirements · ' + r.technical + '\n' : '') +
           'Test · ' +
           r.tests +
-          '\nTahmin · ' +
+          '\nEstimate · ' +
           r.minutes +
-          ' dk',
+          ' min',
         r.criteria.join('|'),
       )
       if (brief && r.ui) set(s, task.id, 'designBrief', brief)
@@ -115,9 +115,9 @@ export function editedDraft(text: string) {
     !Array.isArray(rows) ||
     rows.some((r) => !r || typeof r.ref !== 'string' || !r.ref.trim() || !Array.isArray(r.after))
   )
-    throw Error('Görev referanslarını kontrol edin.')
+    throw Error('Check the task references.')
   const refs = rows.map((r) => r.ref)
-  if (new Set(refs).size !== rows.length) throw Error('Tekrarlı görev referansı.')
+  if (new Set(refs).size !== rows.length) throw Error('Duplicate task reference.')
   return parseDraft(
     JSON.stringify(
       rows.map(({ ref, ...r }) => ({ ...r, after: r.after.map((x: string) => refs.indexOf(x)) })),
@@ -125,7 +125,12 @@ export function editedDraft(text: string) {
   )
 }
 const normalized = (t: string) =>
-  t.normalize('NFC').trim().replace(/\s+/g, ' ').toLocaleLowerCase('tr-TR')
+  t
+    .normalize('NFC')
+    .trim()
+    .replace(/\s+/g, ' ')
+    .toLocaleLowerCase('en-US')
+    .replace(/\u0307/g, '')
 export function duplicates(s: Store, p: string, rows: Draft[]) {
   const items = plan(s, p),
     byId = new Map(items.map((i) => [i.id, i]))
@@ -161,7 +166,7 @@ export function reserve<T extends { id: string }>(s: Store, i: Item, begin: () =
       )[0].n
       if (limit.used + reserved + estimate > limit.limit)
         throw Error(
-          'Sprint bütçesi yetersiz. Ayrılan tahmin ' + reserved + ' · Kullanılan ' + limit.used,
+          'Insufficient sprint budget. Estimated allocation ' + reserved + ' · Used ' + limit.used,
         )
     }
     const run = begin()

@@ -2,7 +2,7 @@ import { managedHead } from './git'
 import { setting } from './studio'
 import * as v from 'vscode'
 import { randomUUID } from 'node:crypto'
-import { Store, Item } from './store'
+import { activityLabel, Store, Item } from './store'
 import { Register, trusted } from './observe'
 import { Run } from './tasks'
 import { Live } from './server'
@@ -24,7 +24,7 @@ export function inspect(
     v.workspace.onDidCloseTextDocument((doc) => docs.delete(doc.uri.toString())),
   )
   async function openDiff(diff?: string) {
-    if (!diff) throw Error('Bu oturumda diff alınmadı veya 2 MB sınırı aşıldı.')
+    if (!diff) throw Error('No changes are available or the difference exceeds 2 MB.')
     const choices = changes(diff).map((f) => ({
       label: f.file,
       description: `+${f.plus} −${f.minus}`,
@@ -33,7 +33,7 @@ export function inspect(
     const file =
       choices.length === 1
         ? choices[0]
-        : await v.window.showQuickPick(choices, { title: 'Codex turunun bildirdiği farklar' })
+        : await v.window.showQuickPick(choices, { title: 'Changes from the Codex turn' })
     if (!file) return
     function uri(lines: string[]) {
       const name = v.Uri.from({ scheme: 'pm-change', path: '/' + randomUUID() })
@@ -44,7 +44,7 @@ export function inspect(
       'vscode.diff',
       uri(file.f.before),
       uri(file.f.after),
-      file.label + ' · Değişen bölümler',
+      file.label + ' · Changed sections',
     )
   }
   register('diff', (i) => openDiff(live.get(i.id)?.diff))
@@ -56,12 +56,12 @@ export function inspect(
     const picked = await v.window.showQuickPick(
       rows.map((r) => ({
         label: r.title,
-        description: new Date(r.started).toLocaleString('tr-TR'),
-        detail: r.task + ' · ' + r.source,
+        description: new Date(r.started).toLocaleString('en-US'),
+        detail: r.task + ' · ' + activityLabel(r.source),
         task: r.task,
         runId: r.id,
       })),
-      { title: 'Görev veya tarih ara', matchOnDescription: true, matchOnDetail: true },
+      { title: 'Find a task or date', matchOnDescription: true, matchOnDetail: true },
     )
     if (picked) showDetails(s.get(i.project, picked.task), picked.runId)
   })
@@ -69,10 +69,13 @@ export function inspect(
     const name = s.get(i.project, i.project).title
     if (
       (await v.window.showWarningMessage(
-        name + ' çalışma geçmişi ve kanıtları silinsin mi?',
-        { modal: true, detail: 'Yerel plan ve durumlar korunur. Ortak hook günlüğü silinmez.' },
-        'Geçmişi sil',
-      )) === 'Geçmişi sil'
+        name + ' Delete run history and evidence?',
+        {
+          modal: true,
+          detail: 'The local plan, task status, and shared hook log will stay in place.',
+        },
+        'Delete history',
+      )) === 'Delete history'
     ) {
       clearHistory(s, i.project)
       for (const row of s.list(i.project)) live.delete(row.id)
@@ -83,7 +86,7 @@ export function inspect(
   register('test', async (i) => {
     trusted()
     const run = testRun(s, i)
-    if (!run) throw Error('Önce çalışma başlatın.')
+    if (!run) throw Error('Start a run first.')
     const tasks = (await v.tasks.fetchTasks()).filter(
       (t) =>
         t.group?.id === v.TaskGroup.Test.id &&
@@ -91,14 +94,14 @@ export function inspect(
         t.scope.uri.scheme === 'file' &&
         s.project(t.scope.uri.fsPath, t.scope.name).id === i.project,
     )
-    if (!tasks.length) throw Error('Bu klasörde test grubuna ait VS Code görevi bulunamadı.')
+    if (!tasks.length) throw Error('This folder has no VS Code test task.')
     const pick = await v.window.showQuickPick(
       tasks.map((task) => ({ label: task.name, description: task.source, task })),
-      { title: 'Çalıştırılacak test görevini seçin' },
+      { title: 'Select a test task' },
     )
     if (!pick || testRun(s, s.get(i.project, i.id))?.id !== run.id) return
     const label = await v.window.showInputBox({
-      prompt: 'Kaydedilecek test adı. Ham komut veya gizli değer eklemeyin.',
+      prompt: 'Enter a test name. Do not include commands or secrets.',
       value: pick.label,
     })
     if (!label?.trim()) return
@@ -112,8 +115,8 @@ export function inspect(
       task.scope.uri.scheme !== 'file' ||
       s.project(task.scope.uri.fsPath, task.scope.name).id !== i.project
     )
-      throw Error('Test görevi bu projeye ait değil.')
-    if (testRun(s, s.get(i.project, i.id))?.id !== run.id) throw Error('Deneme değişti.')
+      throw Error('The test task belongs to a different project.')
+    if (testRun(s, s.get(i.project, i.id))?.id !== run.id) throw Error('The run changed.')
     const path = setting(s, i.id, 'path')
     if (path) {
       const head = await managedHead(task.scope.uri.fsPath, path, setting(s, i.id, 'branch'))
@@ -127,7 +130,7 @@ export function inspect(
         ) ||
         e.options?.env
       )
-        throw Error('İzolasyon için göreli argümanlı, bağımsız process testi seçin.')
+        throw Error('Select a separate process test with relative arguments for the worktree.')
       task = new v.Task(
         { type: 'pm-test' },
         task.scope,
@@ -137,7 +140,7 @@ export function inspect(
         task.problemMatchers,
       )
       label += ' · ' + head
-      if (testRun(s, s.get(i.project, i.id))?.id !== run.id) throw Error('Deneme değişti.')
+      if (testRun(s, s.get(i.project, i.id))?.id !== run.id) throw Error('The run changed.')
     }
     const time = Date.now()
     const exec = await v.tasks.executeTask(task)
@@ -167,8 +170,8 @@ export function inspect(
       ) {
         void v.window
           .showWarningMessage(
-            p.label + ' başarısız. Yeni denemede düzeltip testi tekrarlayın.',
-            'Düzeltme başlat',
+            p.label + ' failed. Correct the error and repeat the test in a new run.',
+            'Start correction',
           )
           .then((choice) => {
             if (choice && s.get(p.item.project, p.item.id).status === 'failed')

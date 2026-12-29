@@ -1,9 +1,12 @@
 {
   "name": "codex-plan-manager",
   "displayName": "Codex Plan Manager",
-  "description": "Codex ve Claude Code ile proje planlama, sprint takibi ve kanıtlı görev kabulü.",
-  "repository": {"type": "git", "url": "https://github.com/kocyigitkim/aiplanner.git"},
-  "version": "0.9.0",
+  "description": "Plan projects, track sprints, and check results with Codex and Claude Code.",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/kocyigitkim/aiplanner.git"
+  },
+  "version": "0.9.1",
   "publisher": "local",
   "private": true,
   "engines": {
@@ -19,7 +22,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": "limited",
-      "description": "Harici araçlar yalnız güvenilen klasörlerde çalışır."
+      "description": "External tools run only in trusted folders."
     }
   },
   "activationEvents": [
@@ -55,13 +58,13 @@
       "planManager": [
         {
           "id": "pm.live",
-          "name": "Codex akışı",
+          "name": "Codex activity",
           "type": "webview",
           "initialSize": 1
         },
         {
           "id": "pm.tree",
-          "name": "Geliştirme planı",
+          "name": "Development plan",
           "initialSize": 2
         }
       ]
@@ -69,347 +72,347 @@
     "viewsWelcome": [
       {
         "view": "pm.tree",
-        "contents": "Plan oluşturmak için yerel bir klasör açın.\n[Klasör aç](command:workbench.action.files.openFolder)"
+        "contents": "Open a local folder to make a plan.\n[Open folder](command:workbench.action.files.openFolder)"
       }
     ],
     "commands": [
       {
         "command": "pm.mode",
-        "title": "Çalışma modu",
+        "title": "Work mode",
         "category": "Plan Manager"
       },
       {
         "command": "pm.versions",
-        "title": "Plan sürümleri",
+        "title": "Plan versions",
         "category": "Plan Manager"
       },
       {
         "command": "pm.threads",
-        "title": "Proje sohbetleri",
+        "title": "Project chats",
         "category": "Plan Manager"
       },
       {
         "command": "pm.planChat",
-        "title": "Codex ile planla",
+        "title": "Plan with Codex",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.native",
-        "title": "Resmi Codex sohbetinde çalış",
+        "title": "Open Codex chat",
         "category": "Plan Manager",
         "icon": "$(comment-discussion)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.conversation",
-        "title": "Sohbet geçmişi",
+        "title": "Chat history",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.projects",
-        "title": "Projeleri göster",
+        "title": "Show projects",
         "category": "Plan Manager"
       },
       {
         "command": "pm.report",
-        "title": "Raporu aç",
+        "title": "Open report",
         "category": "Plan Manager"
       },
       {
         "command": "pm.repair",
-        "title": "Düzelt ve test et",
+        "title": "Correct errors and test",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.openInCodex",
-        "title": "Codex içinde aç",
+        "title": "Open in Codex",
         "category": "Plan Manager",
         "icon": "$(layout-sidebar-right)"
       },
       {
         "command": "pm.undock",
-        "title": "Codex panelini kapat",
+        "title": "Close Codex panel",
         "category": "Plan Manager",
         "icon": "$(close)"
       },
       {
         "command": "pm.open",
-        "title": "Plan Manager: Planı aç"
+        "title": "Plan Manager: Open plan"
       },
       {
         "command": "pm.add",
-        "title": "Alt öğe ekle",
+        "title": "Add child item",
         "category": "Plan Manager",
         "icon": "$(add)"
       },
       {
         "command": "pm.edit",
-        "title": "Düzenle",
+        "title": "Edit",
         "category": "Plan Manager",
         "icon": "$(edit)"
       },
       {
         "command": "pm.archive",
-        "title": "Arşivle veya geri yükle",
+        "title": "Archive or restore",
         "category": "Plan Manager",
         "icon": "$(archive)"
       },
       {
         "command": "pm.archives",
-        "title": "Arşivi göster veya gizle",
+        "title": "Show or hide archive",
         "category": "Plan Manager",
         "icon": "$(archive)"
       },
       {
         "command": "pm.filter",
-        "title": "Ara ve filtrele",
+        "title": "Search and filter",
         "category": "Plan Manager",
         "icon": "$(filter)"
       },
       {
         "command": "pm.clear",
-        "title": "Filtreleri temizle",
+        "title": "Clear filters",
         "category": "Plan Manager",
         "icon": "$(clear-all)"
       },
       {
         "command": "pm.details",
-        "title": "Ayrıntıları aç",
+        "title": "Open details",
         "category": "Plan Manager",
         "icon": "$(open-preview)"
       },
       {
         "command": "pm.refresh",
-        "title": "Yenile",
+        "title": "Refresh",
         "category": "Plan Manager",
         "icon": "$(refresh)"
       },
       {
         "command": "pm.status",
-        "title": "Görev durumunu değiştir",
+        "title": "Change task status",
         "category": "Plan Manager",
         "icon": "$(circle-outline)"
       },
       {
         "command": "pm.move",
-        "title": "Taşı",
+        "title": "Move",
         "category": "Plan Manager",
         "icon": "$(move)"
       },
       {
         "command": "pm.installHooks",
-        "title": "Hook kurulumunu önizle",
+        "title": "Preview hook installation",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.removeHooks",
-        "title": "Hook kayıtlarını kaldır",
+        "title": "Remove hooks",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.diagnose",
-        "title": "Hook bağlantısını denetle",
+        "title": "Check hook connection",
         "category": "Plan Manager"
       },
       {
         "command": "pm.unassigned",
-        "title": "Atanmamış olayları göster",
+        "title": "Show unassigned events",
         "category": "Plan Manager",
         "icon": "$(history)"
       },
       {
         "command": "pm.assign",
-        "title": "Oturum ve tur bağla",
+        "title": "Link session and turn",
         "category": "Plan Manager"
       },
       {
         "command": "pm.steps",
-        "title": "Plan adımlarını içe aktar",
+        "title": "Import plan steps",
         "category": "Plan Manager"
       },
       {
         "command": "pm.installMcp",
-        "title": "MCP sunucusunu kur",
+        "title": "Install MCP server",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.removeMcp",
-        "title": "MCP kaydını kaldır",
+        "title": "Remove MCP server",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.chat",
-        "title": "Codex kenar çubuğunu aç",
+        "title": "Open Codex sidebar",
         "category": "Plan Manager"
       },
       {
         "command": "pm.bind",
-        "title": "Sohbete görev bağla",
+        "title": "Link task to chat",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.unbind",
-        "title": "Sohbet bağını kaldır",
+        "title": "Remove chat link",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.import",
-        "title": "Markdown planı içe aktar",
+        "title": "Import Markdown plan",
         "category": "Plan Manager",
         "icon": "$(cloud-download)"
       },
       {
         "command": "pm.complete",
-        "title": "Kanıtla tamamla",
+        "title": "Accept with evidence",
         "category": "Plan Manager",
         "icon": "$(pass)"
       },
       {
         "command": "pm.start",
-        "title": "Yerel çalışma başlat",
+        "title": "Start local work",
         "category": "Plan Manager"
       },
       {
         "command": "pm.dependencies",
-        "title": "Ön koşulları seç",
+        "title": "Select prerequisites",
         "category": "Plan Manager"
       },
       {
         "command": "pm.develop",
-        "title": "App Server ile çalıştır",
+        "title": "Run with App Server",
         "category": "Plan Manager",
         "icon": "$(play)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.reconnect",
-        "title": "Tur durumunu yeniden oku",
+        "title": "Check turn status",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.steer",
-        "title": "Turu yönlendir",
+        "title": "Send instructions to turn",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.interrupt",
-        "title": "Turu kes",
+        "title": "Stop turn",
         "category": "Plan Manager",
         "icon": "$(debug-stop)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.queue",
-        "title": "Sprinti çalıştır",
+        "title": "Run sprint",
         "category": "Plan Manager",
         "icon": "$(run-all)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.pause",
-        "title": "Kuyruğu duraklat",
+        "title": "Pause queue",
         "category": "Plan Manager"
       },
       {
         "command": "pm.resume",
-        "title": "Kuyruğu sürdür",
+        "title": "Resume queue",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.history",
-        "title": "Geçmişte ara",
+        "title": "Search history",
         "category": "Plan Manager"
       },
       {
         "command": "pm.clearHistory",
-        "title": "Proje geçmişini sil",
+        "title": "Delete project history",
         "category": "Plan Manager"
       },
       {
         "command": "pm.test",
-        "title": "Test görevi çalıştır",
+        "title": "Run test task",
         "category": "Plan Manager",
         "icon": "$(beaker)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.diff",
-        "title": "Tur farkını incele",
+        "title": "Review turn changes",
         "category": "Plan Manager",
         "icon": "$(diff)"
       },
       {
         "command": "pm.openThread",
-        "title": "Resmi Codex sohbetini aç",
+        "title": "Open official Codex chat",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.navigator",
-        "title": "Çalışma alanında ara",
+        "title": "Search workspace",
         "category": "Plan Manager"
       },
       {
         "command": "pm.generate",
-        "title": "AI planı üret",
+        "title": "Generate plan",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.memory",
-        "title": "Proje hafızası",
+        "title": "Project memory",
         "category": "Plan Manager"
       },
       {
         "command": "pm.budget",
-        "title": "Token bütçesi",
+        "title": "Token budget",
         "category": "Plan Manager"
       },
       {
         "command": "pm.checkpoint",
-        "title": "Git kontrol noktası",
+        "title": "Git checkpoint",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.worktree",
-        "title": "Görev dalını aç",
+        "title": "Open task branch",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.merge",
-        "title": "Kabul edilen dalı birleştir",
+        "title": "Merge accepted branch",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.parallel",
-        "title": "Sprint görevlerini paralel çalıştır",
+        "title": "Run sprint tasks in parallel",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.design",
-        "title": "Tasarım ayarları",
+        "title": "Design settings",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.claude",
-        "title": "Claude Code ile çalıştır",
+        "title": "Run with Claude Code",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted",
         "icon": "$(terminal)"
@@ -749,7 +752,7 @@
           "type": "string",
           "scope": "application",
           "default": "",
-          "description": "Plan üretimi ve yeni Codex turları için model. default ile CLI ayarını zorla. Boşsa gpt-6.3-astra yapılandırmasında mevcutsa gpt-6-luna kullanılır."
+          "description": "Model for plans and new Codex turns. Use default for the CLI setting. Leave empty for automatic selection."
         },
         "planManager.approvalTimeoutSeconds": {
           "type": "integer",
@@ -757,7 +760,7 @@
           "default": 0,
           "minimum": 0,
           "maximum": 86400,
-          "description": "Codex dosya ve komut izinleri için bekleme süresi. 0, yanıtınızı bekler. Süre dolarsa istek reddedilir. Yeni oturumlarda uygulanır."
+          "description": "Time limit for file and command approvals in new sessions. Use 0 to wait without a limit. The system rejects late requests."
         },
         "planManager.unassignedLimit": {
           "type": "integer",
@@ -765,7 +768,7 @@
           "default": 10000,
           "minimum": 100,
           "maximum": 100000,
-          "description": "Saklanacak atanmamış olay sayısı."
+          "description": "Number of unassigned events to keep."
         }
       }
     },

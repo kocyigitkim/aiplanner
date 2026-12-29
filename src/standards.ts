@@ -21,7 +21,7 @@ export function localFile(root: string, file: string) {
     path = realpathSync(resolve(base, file)),
     rel = relative(base, path)
   if (isAbsolute(file) || isAbsolute(rel) || rel.startsWith('..' + sep) || !statSync(path).isFile())
-    throw Error('Proje içinde yerel dosya gerekli.')
+    throw Error('Select a local file in the project.')
   return path
 }
 export function system(root: string, text: string) {
@@ -40,15 +40,15 @@ export function system(root: string, text: string) {
     !strings(data.references) ||
     !Array.isArray(data.components)
   )
-    throw Error('Tasarım şeması geçersiz.')
+    throw Error('Invalid design schema.')
   for (const c of data.components) {
-    if (!valid(c.name) || !valid(c.usage) || !strings(c.variants)) throw Error('Bileşen geçersiz.')
+    if (!valid(c.name) || !valid(c.usage) || !strings(c.variants)) throw Error('Invalid component.')
     localFile(root, c.source)
   }
   for (const file of data.references) {
     const path = localFile(root, file)
     if (!/\.(png|jpe?g|webp)$/i.test(path) || statSync(path).size > 8000000)
-      throw Error('Yerel ekran görüntüsü gerekli.')
+      throw Error('Select a local screenshot.')
   }
   return JSON.stringify(data)
 }
@@ -85,21 +85,21 @@ export function approve(s: Store, i: Item) {
 }
 export function currentDesign(s: Store, i: Item) {
   if (setting(s, i.id, 'designBrief') && setting(s, i.id, 'designApproval') !== signature(s, i))
-    throw Error('Tasarım onayı eksik veya değişti. Görevde Tasarım komutuyla yeniden inceleyin.')
+    throw Error('Design approval is missing or changed. Use Design to check the task again.')
 }
 export function visualCheck(s: Store, i: Item, run: string) {
   if (!setting(s, i.id, 'designBrief')) return
   currentDesign(s, i)
   if (JSON.parse(setting(s, i.id, 'findings:' + run) || 'null')?.issues.length)
-    throw Error('Tasarım bulguları açık.')
+    throw Error('The design has open issues.')
   if (setting(s, i.id, 'scope:' + run) !== signature(s, i))
-    throw Error('Tasarım değişti. Yeni deneme gerekli.')
+    throw Error('The design changed. Start a new run.')
   if (setting(s, i.id, 'visual:' + run) !== signature(s, i))
-    throw Error('Bu deneme için görsel kabul eksik.')
+    throw Error('Approve the design for this run first.')
 }
 export function audit(root: string, file: string, mode: string) {
   const path = localFile(root, file)
-  if (statSync(path).size > 100000) throw Error('Rapor çok büyük.')
+  if (statSync(path).size > 100000) throw Error('The report is too large.')
   const raw = readFileSync(path, 'utf8'),
     data = JSON.parse(raw)
   if (
@@ -107,9 +107,9 @@ export function audit(root: string, file: string, mode: string) {
     (!Array.isArray(data.findings) ||
       data.findings.some((f: any) => ['critical', 'high', 'pending'].includes(f?.severity)))
   )
-    throw Error('Kritik veya ölçülmemiş görsel bulgu.')
+    throw Error('A critical issue or a missing measurement prevents approval.')
   if (!Array.isArray(data.screens) || data.screens.length !== 9)
-    throw Error('Dokuz görüntü gerekli.')
+    throw Error('Supply nine screenshots.')
   for (const theme of ['light', 'dark', 'hc'])
     for (const width of [320, 480, 1024]) {
       const row = data.screens.find((r: any) => r.theme === theme && r.width === width)
@@ -125,13 +125,13 @@ export function audit(root: string, file: string, mode: string) {
         typeof row.changed !== 'boolean' ||
         (mode === 'Locked' && row.changed)
       )
-        throw Error(theme + ' ' + width + ' · Eksik veya başarısız görsel kontrol.')
+        throw Error(theme + ' ' + width + ' · Missing or failed visual check.')
       const image = localFile(root, row.file)
       if (!/\.png$/i.test(image)) throw Error('PNG gerekli.')
-      if (statSync(image).size > 8000000) throw Error('Görüntü çok büyük.')
+      if (statSync(image).size > 8000000) throw Error('The image is too large.')
       const png = readFileSync(image)
       if (!validCapture(png, width) || key(png.toString('base64')) !== row.hash)
-        throw Error('Görüntü değişti.')
+        throw Error('The image changed.')
     }
   return key(raw)
 }
@@ -150,15 +150,15 @@ export function designFindings(diff: string, definition: typeof defaults, mode: 
   const blocked = visual.filter((f) =>
     definition.protectedAreas.some((a) => f === a || f.startsWith(a + '/')),
   )
-  if (blocked.length) issues.push('Korunan alan · ' + blocked.join(', '))
+  if (blocked.length) issues.push('Protected area · ' + blocked.join(', '))
   if (mode === 'Locked' && visual.length) issues.push('Locked · ' + visual.join(', '))
   if (mode === 'Redesign' && visual.some((f) => !definition.components.some((c) => c.source === f)))
-    issues.push('Katalog kapsamı dışında ekran')
+    issues.push('Screen outside the catalog')
   if (
     mode === 'Adaptive' &&
     [...additions.matchAll(/#[a-f\d]{3,8}\b/gi)].some((m) => !definition.colors.includes(m[0]))
   )
-    issues.push('Tema dışı renk')
+    issues.push('Color outside the theme')
   const review = mode === 'Strict' || mode === 'Creative'
   return { hash: key(diff), files: visual, issues, review: review && visual.length > 0 }
 }

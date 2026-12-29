@@ -9,17 +9,17 @@ export function controls(s: Store, i: Item) {
   return (
     '<div class="pmtools">' +
     button('mode', m) +
-    (v.workspace.isTrusted && m === modes[0] ? button('planChat', 'Codex ile planla') : '') +
-    button('versions', 'Plan geçmişi') +
-    button('threads', 'Sohbetler') +
+    (v.workspace.isTrusted && m === modes[0] ? button('planChat', 'Plan with Codex') : '') +
+    button('versions', 'Plan history') +
+    button('threads', 'Chats') +
     '</div>' +
     (draft
-      ? '<details id="preview" open><summary>Plan önizlemesi</summary><ul>' +
+      ? '<details id="preview" open><summary>Plan preview</summary><ul>' +
         JSON.parse(draft.changes)
           .map((c: string) => '<li>' + esc(c) + '</li>')
           .join('') +
         '</ul>' +
-        button('versions', 'Sürüm seç ve uygula') +
+        button('versions', 'Select and apply a version') +
         '</details>'
       : '')
   )
@@ -34,23 +34,23 @@ export function modesUI(
 ) {
   setup(s)
   register('planChat', async (i) => {
-    if (!v.workspace.isTrusted) throw Error('Proje güveni gerekli.')
-    const ask = await v.window.showInputBox({ prompt: 'Planlamak istediğiniz geliştirme' })
+    if (!v.workspace.isTrusted) throw Error('Open a trusted project.')
+    const ask = await v.window.showInputBox({ prompt: 'What change do you want to plan?' })
     if (!ask?.trim()) return
     await v.env.clipboard.writeText(
-      'plan_manager get_context ile proje kapsamını oku. ' +
+      'Read the project scope with plan_manager get_context. ' +
         ask +
-        ' · preview_plan ile faz, sprint, görev, bağımlılık ve kabul ölçütlerini öner. Onaydan önce uygulama. Proje ' +
+        ' · Use preview_plan to propose phases, sprints, tasks, dependencies, and acceptance criteria. Wait for approval. ' +
         s.get(i.project, i.project).title,
     )
     await v.commands.executeCommand('chatgpt.openSidebar')
     await v.commands.executeCommand('chatgpt.newChat')
     void v.window.showInformationMessage(
-      'Plan isteği kopyalandı. Codex sohbetine yapıştırıp gönderin.',
+      'Plan request copied. Paste it into Codex chat and send it.',
     )
   })
   register('mode', async (i) => {
-    const m = await v.window.showQuickPick(modes, { title: 'Çalışma modu · ' + mode(s, i.project) })
+    const m = await v.window.showQuickPick(modes, { title: 'Work mode · ' + mode(s, i.project) })
     if (m) {
       workflow(s, i.project, 'set_mode', { mode: m })
       refresh()
@@ -60,14 +60,14 @@ export function modesUI(
   register('versions', async (i) => {
     const row = await v.window.showQuickPick(
       versions(s, i.project).map((x) => ({
-        label: new Date(x.created).toLocaleString('tr-TR') + ' · ' + x.state,
+        label: new Date(x.created).toLocaleString('en-US') + ' · ' + x.state,
         description: JSON.parse(x.changes)[0],
         x,
       })),
-      { title: 'Kapsam değişiklikleri' },
+      { title: 'Scope changes' },
     )
     if (!row) return
-    const action = row.x.state === 'draft' ? 'Uygula' : row.x.state === 'applied' ? 'Geri al' : ''
+    const action = row.x.state === 'draft' ? 'Apply' : row.x.state === 'applied' ? 'Undo' : ''
     const detail = JSON.parse(row.x.changes).join('\n')
     if (!action) {
       await v.window.showInformationMessage(detail)
@@ -76,7 +76,7 @@ export function modesUI(
     if (
       (await v.window.showWarningMessage(action + '?', { modal: true, detail }, action)) === action
     ) {
-      workflow(s, i.project, action === 'Uygula' ? 'apply_plan' : 'undo_plan', { id: row.x.id })
+      workflow(s, i.project, action === 'Apply' ? 'apply_plan' : 'undo_plan', { id: row.x.id })
       refresh()
     }
   })
@@ -96,14 +96,14 @@ export function modesUI(
     const pick = await v.window.showQuickPick(
       rows.map((r) => ({
         label: r.title,
-        description: r.source + ' · ' + (r.result || 'Aktif'),
+        description: r.source + ' · ' + (r.result || 'Active'),
         detail:
-          new Date(r.started).toLocaleString('tr-TR') +
+          new Date(r.started).toLocaleString('en-US') +
           ' · ' +
-          (r.session || 'Bağlantı bekleniyor'),
+          (r.session || 'Waiting for connection'),
         r,
       })),
-      { title: 'Proje sohbetleri', matchOnDetail: true },
+      { title: 'Project chats', matchOnDetail: true },
     )
     if (pick) show(s.get(i.project, pick.r.task), pick.r.id)
   })

@@ -50,18 +50,20 @@ const tools = Object.entries(specs).map(([name, required]) => {
 const reads = new WeakMap<Store, Map<string, Map<string, number>>>()
 export function call(s: Store, project: string, name: string, a: Record<string, any>) {
   if (name === 'complete_task')
-    throw Error('İnsan onayı gerekli. submit_review sonrası VS Code’da Kanıtla tamamla kullanın.')
+    throw Error(
+      'Human approval required. After submit_review, use Accept with evidence in VS Code.',
+    )
   if (
     !Object.hasOwn(specs, name) ||
     specs[name].some((k) =>
       k === 'version' ? !Number.isInteger(a[k]) : typeof a[k] !== 'string' || !a[k].trim(),
     )
   )
-    throw Error('Geçersiz araç veya alan.')
+    throw Error('Invalid tool or field.')
   const schema = tools.find((t) => t.name === name)!.inputSchema
   for (const [k, value] of Object.entries(a)) {
-    if (!Object.hasOwn(schema.properties, k)) throw Error('Bilinmeyen alan.')
-    if (k !== 'version' && typeof value !== 'string') throw Error('Metin bekleniyor.')
+    if (!Object.hasOwn(schema.properties, k)) throw Error('Unknown field.')
+    if (k !== 'version' && typeof value !== 'string') throw Error('Enter text.')
   }
   setup(s)
   if (!reads.has(s)) reads.set(s, new Map())
@@ -72,8 +74,8 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
     return result
   }
   if (Object.hasOwn(workflowSpecs, name)) return workflow(s, project, name, a)
-  if (name === 'start_task' && mode(s, project) === 'Planlama')
-    throw Error('Planlama modunda çalışma başlatılamaz.')
+  if (name === 'start_task' && mode(s, project) === 'Planning')
+    throw Error('You cannot start work in Planning mode.')
   const get = (id: string) => s.get(project, id)
   if (name === 'get_next_task')
     return (
@@ -87,7 +89,7 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
       create_sprint: 'phase',
       create_task: 'sprint',
     }
-    if (parent.kind !== kinds[name]) throw Error('Geçersiz üst kayıt.')
+    if (parent.kind !== kinds[name]) throw Error('Invalid parent item.')
     return s.create(parent, a.title, a.description, a.criteria)
   }
   const i = get(a.id)
@@ -100,7 +102,7 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
         criteria: a.criteria ?? i.criteria,
       },
     )
-  if (i.kind !== 'task') throw Error('Görev bekleniyor.')
+  if (i.kind !== 'task') throw Error('Select a task.')
   switch (name) {
     case 'get_task':
       contexts.get(project)?.set(i.id, i.version)
@@ -110,7 +112,7 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
       return transaction(s.db, () => {
         const run = active(s, i)
         if (!run || run.source !== 'MCP' || run.id !== a.run)
-          throw Error('Aktif MCP denemesi gerekli.')
+          throw Error('An active MCP run is necessary.')
         const reports = s.all<{ summary: string }>(
           "SELECT summary FROM activity WHERE run=? AND tool='update_plan' AND source='MCP' AND result='completed' ORDER BY rowid",
           run.id,
@@ -126,21 +128,19 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
               JSON.parse(r.summary).some((x: { status: string }) => x.status === 'running'),
             )
           )
-            throw Error(
-              'Önce report_progress ile ara ilerlemeyi ve tüm adımların tamamlandığını bildirin.',
-            )
+            throw Error('Use report_progress to report progress and then completion of all steps.')
           return permitted(s, i.id, 'review', () => finish(s, i, 'review', [], a.note))
         }
         const steps = readPlan({ plan: JSON.parse(a.steps) })
         if (!steps || steps.length < 2 || new Set(steps.map((x) => x.step)).size !== steps.length)
-          throw Error('En az iki farklı adım gerekli.')
+          throw Error('Supply at least two different steps.')
         const done = steps.filter((x) => x.status === 'done').length
         const last = previous.filter((x) => x.status === 'done').length
         if (
           previous.length &&
           (previous.length !== steps.length || previous.some((x, n) => x.step !== steps[n].step))
         )
-          throw Error('Adım adları ve sırası değişemez.')
+          throw Error('Keep the step names and sequence.')
         if (
           steps.some(
             (x, n) => x.status !== (n < done ? 'done' : n === done ? 'running' : 'pending'),
@@ -148,7 +148,7 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
           (!previous.length ? done !== 0 : done < last || done > last + 1)
         )
           throw Error(
-            'İlk bildirimde ilk adım in_progress, kalanlar pending olmalı. Her çağrıda bir adımı tamamlayıp sıradakini in_progress yapın.',
+            'Set the first step to in_progress and the others to pending. Complete one step per call. Set the next step to in_progress.',
           )
         if (previous.length && done === last) return steps
         const now = Date.now()
@@ -161,7 +161,7 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
           JSON.stringify(steps),
           run.id,
         )
-        if (!result.changes) throw Error('Deneme sona erdi.')
+        if (!result.changes) throw Error('The run ended.')
         return steps
       })
     case 'get_task_history':
@@ -169,19 +169,19 @@ export function call(s: Store, project: string, name: string, a: Record<string, 
     case 'start_task': {
       const seen = contexts.get(project)
       if (seen?.get(i.id) !== i.version)
-        throw Error('Önce get_context ile planı, ardından get_task ile güncel görevi okuyun.')
+        throw Error('Call get_context first. Then call get_task to read the current task.')
       if (i.status === 'done' || i.status === 'review')
-        throw Error('İnceleme veya kabul sonrasında insan kararı gerekli.')
+        throw Error('A person must decide after review or acceptance.')
       const result = permitted(s, i.id, 'start', () => start(s, i, 'MCP', a.session, a.turn))
       seen.set(i.id, get(i.id).version)
       return result
     }
     case 'block_task':
-      if (active(s, i)?.source !== 'MCP') throw Error('Aktif MCP denemesi gerekli.')
+      if (active(s, i)?.source !== 'MCP') throw Error('An active MCP run is necessary.')
       return finish(s, i, 'blocked', [], a.note)
     case 'add_task_note': {
       const run = active(s, i)
-      if (!run) throw Error('Aktif çalışma yok.')
+      if (!run) throw Error('No active run.')
       note(s, run.id, a.note)
       return { ok: true }
     }
@@ -204,7 +204,7 @@ export function configure(
     (row.transport.command !== node ||
       JSON.stringify(row.transport.args) !== JSON.stringify([script, db]))
   )
-    throw Error('Aynı isimli başka bir MCP kaydı var.')
+    throw Error('Another MCP entry has this name.')
   if (install && !row) cli('add', name, '--', node, script, db)
   if (!install && row) cli('remove', name)
 }
@@ -249,14 +249,14 @@ if (require.main === module) {
               (!allowed.has(msg.params.name) ||
                 (msg.params.name !== 'get_context' && msg.params.arguments?.id !== task))
             )
-              throw Error('Yalnız seçili görev için izin verildi.')
+              throw Error('You can only change the selected task.')
             s.get(project, project)
             const value = call(s, project, msg.params.name, msg.params.arguments ?? {})
             result = { content: [{ type: 'text', text: JSON.stringify(value) }] }
           } catch (e) {
             result = { isError: true, content: [{ type: 'text', text: String(e) }] }
           }
-        } else throw Error('Bilinmeyen yöntem.')
+        } else throw Error('Unknown method.')
         console.log(JSON.stringify({ jsonrpc: '2.0', id, result }))
       } catch (e) {
         console.log(

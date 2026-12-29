@@ -17,6 +17,6 @@ export function backgroundReport(s: Store, i: Item) {
     })
     worker.once('message', resolve)
     worker.once('error', reject)
-    worker.once('exit', () => reject(Error('Rapor işçisi kapandı.')))
+    worker.once('exit', () => reject(Error('The report process stopped.')))
   })
 }

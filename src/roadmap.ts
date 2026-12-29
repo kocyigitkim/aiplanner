@@ -11,14 +11,15 @@ export function dateValue(date: string) {
     !Number.isFinite(n) ||
     new Date(n).toISOString().slice(0, 10) !== date
   )
-    throw Error('Geçerli tarih girin.')
+    throw Error('Enter a valid date.')
   return n / day
 }
 export function saveDates(s: Store, i: Item, start: string, end: string, previous: string) {
   if (i.kind !== 'sprint' || setting(s, i.id, 'range') !== previous)
-    throw Error('Sprint değişti. Panoyu yenileyin.')
+    throw Error('The sprint changed. Refresh the board.')
   if (start || end) {
-    if (dateValue(start) > dateValue(end)) throw Error('Bitiş başlangıçtan önce olamaz.')
+    if (dateValue(start) > dateValue(end))
+      throw Error('The end date cannot precede the start date.')
   }
   set(s, i.id, 'range', start ? start + '/' + end : '')
 }
@@ -40,10 +41,10 @@ export function editEdge(
     b.status === 'review' ||
     source === target
   )
-    throw Error('Yalnız güncel ve açık görevlerin ön koşulları değiştirilebilir.')
+    throw Error('You can change prerequisites only for current open tasks.')
   const rows = plan(s, root.project)
   if (!rows.some((r) => r.id === source) || !rows.some((r) => r.id === target))
-    throw Error('Görev arşivlenmiş.')
+    throw Error('The task is in the archive.')
   const ids = new Set(
     s
       .all<{ prerequisite: string }>('SELECT prerequisite FROM dependencies WHERE task=?', target)
@@ -82,8 +83,7 @@ export function roadmap(s: Store, root: Item, all: Item[]) {
     const end = dates.get(from.id)?.split('/')[1],
       start = dates.get(to.id)?.split('/')[0]
     if (end && start && dateValue(end) < dateValue(start)) continue
-    const msg =
-      (end && start ? 'Çakışma' : 'Tarih belirsiz') + ' · ' + from.title + ' → ' + to.title
+    const msg = (end && start ? 'Conflict' : 'No date') + ' · ' + from.title + ' → ' + to.title
     for (const i of [from, to]) {
       if (!warnings.has(i.id)) warnings.set(i.id, new Set())
       warnings.get(i.id)!.add(msg)
@@ -92,16 +92,16 @@ export function roadmap(s: Store, root: Item, all: Item[]) {
   const min = Math.min(...ranges),
     max = Math.max(...ranges)
   return (
-    '<details id="gantt"><summary>Sprint takvimi · ' +
+    '<details id="gantt"><summary>Sprint schedule · ' +
     ranges.length / 2 +
     ' / ' +
     sprints.length +
-    ' planlandı</summary>' +
+    ' scheduled</summary>' +
     (ranges.length
       ? '<div class="axis"><span>' +
-        new Date(min * day).toLocaleDateString('tr-TR', { timeZone: 'UTC' }) +
+        new Date(min * day).toLocaleDateString('en-US', { timeZone: 'UTC' }) +
         '</span><span>' +
-        new Date(max * day).toLocaleDateString('tr-TR', { timeZone: 'UTC' }) +
+        new Date(max * day).toLocaleDateString('en-US', { timeZone: 'UTC' }) +
         '</span></div>'
       : '') +
     sprints
@@ -125,13 +125,13 @@ export function roadmap(s: Store, root: Item, all: Item[]) {
           (warnings.has(i.id) ? ' · ' + esc([...warnings.get(i.id)!].join(' · ')) : '') +
           '</strong><svg width="100%" height="16" viewBox="0 0 100 16" preserveAspectRatio="none"><rect width="100" height="16" fill="currentColor" opacity=".10"/>' +
           bar +
-          '</svg><div><input aria-label="Başlangıç" type="date" value="' +
+          '</svg><div><input aria-label="Start date" type="date" value="' +
           esc(start) +
-          '"><input aria-label="Bitiş" type="date" value="' +
+          '"><input aria-label="End date" type="date" value="' +
           esc(end) +
           '">' +
-          button('schedule', 'Kaydet', 'quiet', i.id) +
-          button('unschedule', 'Kaldır', 'quiet', i.id) +
+          button('schedule', 'Save', 'quiet', i.id) +
+          button('unschedule', 'Remove', 'quiet', i.id) +
           '</div></div>'
         )
       })
@@ -148,9 +148,9 @@ export function graph(
   const ids = new Set(rows.map((i) => i.id))
   for (const d of links) if (byId.has(d.prerequisite)) ids.add(d.prerequisite)
   return (
-    '<details id="graph"><summary>Bağımlılık grafiği · ' +
+    '<details id="graph"><summary>Dependency graph · ' +
     links.length +
-    ' bağlantı</summary><p class="meta">Kutuyu sürükleyin. Ön koşuldan sonraki göreve bağlantı kurmak için iki kutuyu sırayla seçin. Aynı bağlantıyı seçerek kaldırabilirsiniz.</p><div class="graphTools"><button aria-label="Uzaklaştır" data-tool="minus">−</button><button aria-label="Yakınlaştır" data-tool="plus">+</button><button data-tool="reset">Düzenle ve sıfırla</button><span role="status"></span></div><div class="canvas"><svg aria-label="Görev ağı"></svg></div><div hidden>' +
+    ' links</summary><p class="meta">Drag a box to move it. Select the prerequisite first. Then select the dependent task. Repeat the sequence to remove the link.</p><div class="graphTools"><button aria-label="Zoom out" data-tool="minus">−</button><button aria-label="Zoom in" data-tool="plus">+</button><button data-tool="reset">Reset layout</button><span role="status"></span></div><div class="canvas"><svg aria-label="Task graph"></svg></div><div hidden>' +
     Array.from(ids)
       .map((id) => {
         const i = byId.get(id)!
