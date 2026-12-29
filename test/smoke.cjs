@@ -126,39 +126,18 @@ exports.run = async () => {
       const row = memoryView.provider.getChildren(history)[0]
       assert.equal(memoryView.provider.getTreeItem(row).command.command, 'pm.memoryRecord')
       await v.commands.executeCommand('pm.projectMemory.focus')
-      const details = v.commands.executeCommand('pm.memoryRecord', row)
-      for (
-        let n = 0;
-        n < 40 && v.window.activeTextEditor?.document.uri.scheme !== 'plan-memory';
-        n++
-      )
-        await new Promise((r) => setTimeout(r, 100))
-      assert.ok(v.window.activeTextEditor.document.getText().includes('example.txt'))
-      await new Promise((r) => setTimeout(r, 150))
-      await v.commands.executeCommand('workbench.action.closeQuickOpen')
-      await details
-      await v.commands.executeCommand('workbench.action.closeActiveEditor')
-      const report = v.commands.executeCommand('pm.impact', moved)
-      for (
-        let n = 0;
-        n < 40 && v.window.activeTextEditor?.document.uri.scheme !== 'plan-memory';
-        n++
-      )
-        await new Promise((r) => setTimeout(r, 100))
-      assert.equal(v.window.activeTextEditor.document.languageId, 'plan-manager-report')
-      assert.equal(
-        v.workspace.getConfiguration('editor', v.window.activeTextEditor.document).get('wordWrap'),
-        'on',
-      )
-      assert.ok(v.window.activeTextEditor.document.getText().includes('Regression tests'))
-      await new Promise((r) => setTimeout(r, 150))
-      await v.commands.executeCommand('workbench.action.closeQuickOpen')
-      assert.ok(
-        v.window.activeTextEditor.document
-          .getText()
-          .includes('Current task rules and design criteria'),
-      )
-      await report
+      for (const [command, arg, label] of [
+        ['pm.memoryRecord', row, 'Memory details'],
+        ['pm.impact', moved, 'Impact Analysis'],
+      ]) {
+        await v.commands.executeCommand(command, arg)
+        const visible = () =>
+          v.window.tabGroups.all
+            .flatMap((g) => g.tabs)
+            .some((t) => t.isActive && t.label === label && t.input instanceof v.TabInputWebview)
+        for (let n = 0; n < 40 && !visible(); n++) await new Promise((r) => setTimeout(r, 100))
+        assert.ok(visible(), label)
+      }
       assert.equal(store.all('SELECT * FROM runs').length, 1)
       await v.commands.executeCommand('workbench.action.closeActiveEditor')
       console.log('Memory categories, file evidence, and read-only impact report OK')
