@@ -1,80 +1,70 @@
-![AIPlanner — VS Code görev panosunda sıradaki, çalışan, incelemedeki ve biten görevler](assets/aiplanner.jpg)
+![A sprint board with seven tasks in four columns](assets/aiplanner.jpg)
 
-# AIPlanner
+# AIPlanner for VS Code
 
-**Codex ve Claude Code ile çalışan ekipler için VS Code içinde sprint yönetimi.** Bir özellik fikrini görevlere ayırın, hangi işin neyi beklediğini görün ve her görevi test sonuçlarıyla teslim alın.
+AIPlanner shows the project plan, task progress, and test results in VS Code. You can use Codex or Claude Code to do a task. You decide when to accept the result.
 
-[**VSIX indir · v0.9.0**](https://github.com/kocyigitkim/aiplanner/releases/download/v0.9.0/codex-plan-manager-0.9.0.vsix)　·　[Görselli kurulum rehberi](KURULUM.md)　·　[Sürüm notları](https://github.com/kocyigitkim/aiplanner/releases)
+[Download v0.9.0](https://github.com/kocyigitkim/aiplanner/releases/download/v0.9.0/codex-plan-manager-0.9.0.vsix) · [Installation guide](INSTALL.md) · [Codex CLI](INSTALL.md#codex-cli) · [Claude Code](INSTALL.md#claude-code)
 
-## Geliştirme Planı paneli
+**About the screenshots.** The task screens show an English preview in VS Code with sample data. Version 0.9.0 has Turkish labels. The [installation guide](INSTALL.md#command-ids) gives the command IDs for this version.
 
-Sol tarafta **proje → faz → sprint → görev** sırasını izleyin. Bir görev seçtiğinizde sağda o görevin adımları ve kabul kriterleri açılır.
+## Find the next task
 
-![Plan Manager sol panelinde Kitaplık fazı, Sprint 10 ve yedi görev. Sağda seçili Notlarda ara görevinin kabul kriterleri ve çalışma geçmişi.](assets/panel.jpg)
+The project tree shows the phases, sprints, and tasks. Select a task to see its acceptance criteria and work history.
 
-Bu örnekte sprintin **7 görevinden 2’si** tamamlandı. Seçili görevdeki **%50** ise o görevin iki adımından birinin bittiğini gösteriyor.
+![The Reading List project tree and the history of the Search notes task](assets/panel.jpg)
 
-## Bir görev nasıl ilerler?
+The two progress indicators have different functions.
 
-Okuma uygulamanıza arama eklediğinizi düşünün. Kullanıcı “izmir” yazdığında “İzmir” geçen notları bulmalı. Aramayı temizlediğinde bütün kayıtlar geri gelmeli. Bu iki davranışı görevin kabul kriterlerine yazın.
+- **Sprint progress** shows the number of tasks that you accepted. In this example, you accepted 2 of 7 tasks.
+- **Task progress** shows the number of steps that the tool completed. The tool completed 1 of 2 steps (50%).
 
-![Notlarda ara görevinin kabul kriterleri çalışırken 0/2, kanıtlar eklendikten sonra 2/2.](assets/workflow.jpg)
+## Run a task
 
-*Görseller, AIPlanner 0.9.0 kurulu VS Code’da örnek bir Okuma Rafı sprintinden alınan ekran görüntüleridir. İlgili paneller okunabilirlik için kırpılıp yan yana yerleştirildi.*
+1. Open a project folder that you trust.
+2. Select a task with no open prerequisites.
+3. Check the acceptance criteria.
+4. Select **Run with App Server** for Codex or **Run with Claude Code** for Claude.
+5. Check each request for permission before you approve it.
 
-1. **Planı oluşturun.** “Notlarda Türkçe arama ve sonuç sayacı ekle” gibi bir hedefle **AI planı üret** seçeneğini açın. Fazları, sprintleri ve görev bağımlılıklarını gözden geçirip taslağı onaylayın.
-2. **Görevi başlatın.** Codex veya Claude Code seçin. Mevcut bileşenleri korumak için **Tasarım · Strict** altında proje kurallarını belirleyin.
-3. **İlerlemeyi izleyin.** Model adımları bildirdikçe görevdeki ilerleme göstergesi güncellenir. Sprint panosunda inceleme bekleyen işleri görebilirsiniz.
-4. **Sonucu doğrulayın.** **Test çalıştır** ile projenizin VS Code test görevini seçin. **Kanıtla tamamla** ile her kriterin karşısına sonucu kaydedin. Örneğin “Arama temizlenince beş kayıt yeniden listelendi.”
+![Task controls for Codex, Claude Code, and the Strict design mode](assets/launch.jpg)
 
-## Kurulum
+**Strict** mode gives the tool your design rules. These rules do not control file access or command execution.
 
-[**Adım adım görselli kurulum rehberini açın →**](KURULUM.md)
+## Check the result
 
-VS Code **1.120.0 veya üzeri** gerekir. Yerel plan oluşturmak, düzenlemek ve takip etmek için model hesabı gerekmez.
+For example, the search function must find both “Tree” and “tree”. When you clear the filter, all five notes must appear again.
 
-1. [VSIX paketini indirin](https://github.com/kocyigitkim/aiplanner/releases/download/v0.9.0/codex-plan-manager-0.9.0.vsix).
-2. Komut paletinde **Extensions: Install from VSIX...** komutuyla dosyayı seçin. Ardından **Developer: Reload Window** komutunu çalıştırın.
-3. Yerel proje klasörünü açın. Etkinlik çubuğundan **Plan Manager** simgesini seçin.
+![The same task before the test and after acceptance, with evidence for both criteria](assets/workflow.jpg)
 
-### Yapay zekâ bağlantıları
+1. Examine the file changes.
+2. Run the project tests.
+3. Compare the results with each acceptance criterion.
+4. If all tests pass, select **Accept with evidence**.
+5. Enter the result for each criterion.
 
-[Codex CLI kurulumu](KURULUM.md#codex-cli)　·　[Claude Code kurulumu](KURULUM.md#claude-code)
+The tool can submit a task for review. Only you can accept the task.
 
-![VS Code görev ekranında Resmi Codex sohbetinde çalış, Claude Code ile çalıştır ve App Server ile çalıştır düğmeleri](assets/launch.jpg)
+## Import a plan
 
-| Araç | Nasıl başlarım? |
-| --- | --- |
-| **Codex** | Codex CLI oturumunu açın. Görevde **App Server ile çalıştır** seçin. Resmî sohbetten görev yönetimi için **MCP sunucusunu kur** komutunu kullanın ve proje kökünde yeni oturum açın. |
-| **Claude Code** | Claude Code CLI kurulumundan sonra `claude auth status` ile oturumu doğrulayın. Hazır bir görevde **Claude Code ile çalıştır** seçin. Terminalde izinleri inceleyin. MCP bağlantısı o oturumda seçilen görevi günceller. |
+You can use a local plan without an AI account. To import a Markdown file, use this format.
 
-Claude ve MCP için Node.js 22.13+ kullanın. Claude Code ile tek görev çalıştırabilirsiniz. Otomatik sprint yürütme Codex App Server üzerinden çalışır.
-
-<details>
-<summary><strong>Mevcut Markdown planınızı içe aktarın</strong></summary>
-
-Proje menüsünden içe aktarmayı seçin. İkinci düzey başlık bir fazı, üçüncü düzey başlık bir sprinti, her onay kutusu bir görevi tanımlar.
-
-```md
-## Faz 1 — Kitaplık
-### Sprint 1 — Arama
-- [ ] Notlarda Türkçe arama yap
-- [ ] Arama temizlendiğinde tüm kayıtları göster
+```markdown
+## Phase 1 — Library
+### Sprint 1 — Search
+- [ ] Add a filter for the author.
+- [ ] Show all notes when the user clears the filter.
 ```
 
-</details>
+## Data and permissions
 
-<details>
-<summary><strong>Veri, izinler ve maliyet</strong></summary>
+AIPlanner stores the plan and task history in a local SQLite database. The AI provider can receive task instructions, project data, and design rules. Provider fees can apply.
 
-Plan ve çalışma geçmişi VS Code’un yerel eklenti depolama alanında SQLite ile tutulur. Model kullandığınızda görev metni, proje bağlamı ve seçtiğiniz tasarım rehberleri sağlayıcıya iletilebilir. Sağlayıcının kullanım ücretleri geçerli olabilir.
+Optional Codex hooks can record file names and task data. Examine the hook configuration before you enable it.
 
-Yalnız güvendiğiniz çalışma alanlarında görev çalıştırın. Strict, tasarım tercihlerini modele aktarır. Dosya ve komut izinlerini ayrıca inceleyin. İsteğe bağlı Codex hook’larını kurmadan önce önizlemeyi ve `/hooks` güven durumunu kontrol edin. Olay günlükleri dosya adları ve görev içeriği barındırabilir.
+## Build the extension
 
-</details>
-
-<details>
-<summary><strong>Kaynak koddan geliştirme</strong></summary>
+Install Node.js 22.13 or later. Install the Codex CLI for the tests. Run these commands in the repository folder.
 
 ```sh
 npm ci
@@ -83,6 +73,4 @@ npm test
 npm run package
 ```
 
-VS Code’da F5 ile geliştirme penceresini açın. Testler kurulu Codex CLI kullanır. macOS üzerinde `npm run test:host` temiz profilde kurulumu, `npm run test:visual` ise Chrome ile farklı temaları ve panel genişliklerini sınar.
-
-</details>
+The output file is `codex-plan-manager.vsix`. To start the Extension Development Host, press **F5** in VS Code.
