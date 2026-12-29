@@ -26,6 +26,7 @@ const launch = (mode, dev) => {
     [
       ...common,
       '--new-window',
+      ...(process.env.PM_TRUST_FIXTURE === '1' ? ['--disable-workspace-trust'] : []),
       '--skip-welcome',
       '--skip-release-notes',
       '--disable-updates',
@@ -51,7 +52,11 @@ try {
     }),
   )
   if (process.env.PM_PREVIOUS) code('--install-extension', path.resolve(process.env.PM_PREVIOUS))
-  code('--install-extension', path.resolve('codex-plan-manager.vsix'), '--force')
+  code(
+    '--install-extension',
+    path.resolve(process.env.PM_VSIX || 'codex-plan-manager.vsix'),
+    '--force',
+  )
   launch('vsix', harness)
   if (process.env.PM_CODEX_EXTENSION) launch('sidebar', process.env.PM_CODEX_EXTENSION)
   code('--uninstall-extension', 'local.codex-plan-manager')

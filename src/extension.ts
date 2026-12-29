@@ -1,3 +1,4 @@
+import { registerMemoryView } from './memoryView'
 import { Changes } from './events'
 import { editEdge, saveDates } from './roadmap'
 import { transaction } from './store'
@@ -329,6 +330,7 @@ export function activate(context: v.ExtensionContext) {
     view,
     v.workspace.onDidChangeWorkspaceFolders(() => {
       selected = undefined
+      roots()
       panel?.dispose()
       refresh()
     }),
@@ -564,6 +566,7 @@ export function activate(context: v.ExtensionContext) {
   context.subscriptions.push(ide(store, onItem, roots, showDetails, refresh))
   manage(context, store, onItem, refresh)
   roots()
+  const memoryView = registerMemoryView(context, store, folders, view, changed.event)
   observe(context, store, onItem, refresh)
   const waiting = roots().flatMap((p) =>
     store.list(p.id).filter((t) => t.status === 'running' && !t.archived),
@@ -581,6 +584,7 @@ export function activate(context: v.ExtensionContext) {
     view,
     refresh,
     openDiff,
+    memoryView,
     codexVisible: () => docked && !!dock?.visible && ready.has(dock.webview),
     surfaces: () => ({
       detail: !!panel && ready.has(panel.webview),

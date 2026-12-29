@@ -10,7 +10,8 @@ exports.run = async () => {
   if (mode === 'vsix') assert.equal(ext.packageJSON.version, require('../package.json').version)
   if (mode === 'vsix')
     assert.ok(ext.extensionPath.includes('/extensions/local.codex-plan-manager-'))
-  const { store, view, provider, refresh, openDiff, surfaces, codexVisible } = await ext.activate()
+  const { store, view, memoryView, provider, refresh, openDiff, surfaces, codexVisible } =
+    await ext.activate()
   await v.commands.executeCommand('pm.open')
   for (let i = 0; i < 50 && !view.visible; i++) await new Promise((r) => setTimeout(r, 100))
   assert.ok(view.visible)
@@ -109,6 +110,63 @@ exports.run = async () => {
         process.env.PATH = envPath
       }
     }
+    if (v.workspace.isTrusted) {
+      const records = () => memoryView.visible()
+      for (
+        let i = 0;
+        i < 50 && !records().some((r) => r.summary.endsWith('In review') && r.files.length);
+        i++
+      )
+        await new Promise((r) => setTimeout(r, 100))
+      assert.equal(records()[0]?.task, task.id)
+      const groups = memoryView.provider.getChildren()
+      assert.equal(groups.length, 12)
+      const history = groups.find((g) => g.category === 'Task history')
+      assert.equal(history.count, 1)
+      const row = memoryView.provider.getChildren(history)[0]
+      assert.equal(memoryView.provider.getTreeItem(row).command.command, 'pm.memoryRecord')
+      await v.commands.executeCommand('pm.projectMemory.focus')
+      const details = v.commands.executeCommand('pm.memoryRecord', row)
+      for (
+        let n = 0;
+        n < 40 && v.window.activeTextEditor?.document.uri.scheme !== 'plan-memory';
+        n++
+      )
+        await new Promise((r) => setTimeout(r, 100))
+      assert.ok(v.window.activeTextEditor.document.getText().includes('example.txt'))
+      await new Promise((r) => setTimeout(r, 150))
+      await v.commands.executeCommand('workbench.action.closeQuickOpen')
+      await details
+      await v.commands.executeCommand('workbench.action.closeActiveEditor')
+      const report = v.commands.executeCommand('pm.impact', moved)
+      for (
+        let n = 0;
+        n < 40 && v.window.activeTextEditor?.document.uri.scheme !== 'plan-memory';
+        n++
+      )
+        await new Promise((r) => setTimeout(r, 100))
+      assert.equal(v.window.activeTextEditor.document.languageId, 'plan-manager-report')
+      assert.equal(
+        v.workspace.getConfiguration('editor', v.window.activeTextEditor.document).get('wordWrap'),
+        'on',
+      )
+      assert.ok(v.window.activeTextEditor.document.getText().includes('Regression tests'))
+      await new Promise((r) => setTimeout(r, 150))
+      await v.commands.executeCommand('workbench.action.closeQuickOpen')
+      assert.ok(
+        v.window.activeTextEditor.document
+          .getText()
+          .includes('Current task rules and design criteria'),
+      )
+      await report
+      assert.equal(store.all('SELECT * FROM runs').length, 1)
+      await v.commands.executeCommand('workbench.action.closeActiveEditor')
+      console.log('Memory categories, file evidence, and read-only impact report OK')
+      await view.reveal(roots[1], { select: true, focus: true })
+      for (let i = 0; i < 30 && records().length; i++) await new Promise((r) => setTimeout(r, 100))
+      assert.equal(records().length, 0)
+      console.log('Memory view switches projects OK')
+    } else assert.deepEqual(memoryView.visible(), [])
     const sibling = store.list(roots[0].id).find((i) => i.title === 'İkinci görev')
     refresh()
     await new Promise((r) => setTimeout(r, 600))

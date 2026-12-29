@@ -29,6 +29,19 @@
     "onStartupFinished"
   ],
   "contributes": {
+    "languages": [
+      {
+        "id": "plan-manager-report",
+        "aliases": ["Plan Manager Report"]
+      }
+    ],
+    "configurationDefaults": {
+      "[plan-manager-report]": {
+        "editor.wordWrap": "on",
+        "editor.wrappingIndent": "same",
+        "editor.minimap.enabled": false
+      }
+    },
     "viewsContainers": {
       "activitybar": [
         {
@@ -66,10 +79,19 @@
           "id": "pm.tree",
           "name": "Development plan",
           "initialSize": 2
+        },
+        {
+          "id": "pm.projectMemory",
+          "name": "Project Memory",
+          "initialSize": 1
         }
       ]
     },
     "viewsWelcome": [
+      {
+        "view": "pm.projectMemory",
+        "contents": "Start a task to record project activity."
+      },
       {
         "view": "pm.tree",
         "contents": "Open a local folder to make a plan.\n[Open folder](command:workbench.action.files.openFolder)"
@@ -416,6 +438,46 @@
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted",
         "icon": "$(terminal)"
+      },
+      {
+        "command": "pm.searchMemory",
+        "title": "Search project memory",
+        "category": "Plan Manager",
+        "icon": "$(search)"
+      },
+      {
+        "command": "pm.clearMemory",
+        "title": "Clear memory filters",
+        "category": "Plan Manager",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "pm.recordContext",
+        "title": "Record a Decision, Rule, or Change Request",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.impact",
+        "title": "Impact Analysis",
+        "category": "Plan Manager",
+        "icon": "$(type-hierarchy)"
+      },
+      {
+        "command": "pm.memoryRecord",
+        "title": "Open memory details",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.manageMemory",
+        "title": "Manage project memory",
+        "category": "Plan Manager",
+        "icon": "$(settings-gear)"
+      },
+      {
+        "command": "pm.reportActions",
+        "title": "Report actions",
+        "category": "Plan Manager",
+        "icon": "$(list-selection)"
       }
     ],
     "menus": {
@@ -523,6 +585,14 @@
         {
           "command": "pm.design",
           "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.memoryRecord",
+          "when": "false"
+        },
+        {
+          "command": "pm.reportActions",
+          "when": "resourceScheme == plan-memory"
         }
       ],
       "view/title": [
@@ -595,6 +665,26 @@
           "command": "pm.import",
           "when": "view == pm.tree",
           "group": "navigation@0"
+        },
+        {
+          "command": "pm.searchMemory",
+          "when": "view == pm.projectMemory",
+          "group": "navigation"
+        },
+        {
+          "command": "pm.clearMemory",
+          "when": "view == pm.projectMemory && pm.memoryFiltered",
+          "group": "memory"
+        },
+        {
+          "command": "pm.impact",
+          "when": "view == pm.projectMemory",
+          "group": "navigation"
+        },
+        {
+          "command": "pm.manageMemory",
+          "when": "view == pm.projectMemory",
+          "group": "memory"
         }
       ],
       "view/item/context": [
@@ -742,6 +832,23 @@
           "command": "pm.clearHistory",
           "when": "view == pm.tree && viewItem == project",
           "group": "4_history"
+        },
+        {
+          "command": "pm.recordContext",
+          "when": "view == pm.tree && viewItem == task",
+          "group": "1_plan"
+        },
+        {
+          "command": "pm.impact",
+          "when": "view == pm.tree && viewItem == task",
+          "group": "1_plan"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "pm.reportActions",
+          "when": "resourceScheme == plan-memory",
+          "group": "navigation"
         }
       ]
     },
