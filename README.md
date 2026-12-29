@@ -39,6 +39,8 @@ VS Code **1.120.0 veya üzeri** gerekir. Yerel plan oluşturmak, düzenlemek ve 
 
 ### Yapay zekâ bağlantıları
 
+[Codex CLI kurulumu](KURULUM.md#codex-cli)　·　[Claude Code kurulumu](KURULUM.md#claude-code)
+
 ![VS Code görev ekranında Resmi Codex sohbetinde çalış, Claude Code ile çalıştır ve App Server ile çalıştır düğmeleri](assets/launch.jpg)
 
 | Araç | Nasıl başlarım? |

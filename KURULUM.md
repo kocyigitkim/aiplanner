@@ -1,4 +1,4 @@
-[← AIPlanner’a dön](README.md)
+[← AIPlanner’a dön](README.md)　·　[Codex CLI kurulumu](#codex-cli)　·　[Claude Code kurulumu](#claude-code)
 
 # AIPlanner’ı VS Code’a kurun
 
@@ -42,4 +42,75 @@ Açık dosyalarınızı kaydedin. Komut paletinde **Developer: Reload Window** �
 
 Panel boşsa tek bir dosya yerine proje klasörünü açtığınızı kontrol edin. Komut görünmüyorsa eklentinin geçerli VS Code profilinde etkin olduğunu doğrulayın.
 
-[Codex veya Claude Code bağlantısını ayarlayın →](README.md#yapay-zekâ-bağlantıları)
+## Yapay zekâ araçlarını bağlayın
+
+[Codex CLI](#codex-cli) veya [Claude Code](#claude-code) seçeneklerinden kullandığınızı kurun. İkisini de kurarsanız plan oluştururken araç seçebilirsiniz. Burada terminal araçlarını kuruyoruz. VS Code’un eklenti mağazasındaki sohbet eklentileri ayrı kurulur.
+
+VS Code’da **Terminal → New Terminal** açın. Bu rehberdeki npm yöntemi için [Node.js](https://nodejs.org/en/download) ve npm gerekir. AIPlanner’ın MCP bağlantısı için Node.js 22.13 veya üzerini kullanın.
+
+```sh
+node --version
+npm --version
+```
+
+Her iki komut da sürüm göstermeli. Aşağıdaki ekran görüntüleri macOS’ta geçici bir kurulum dizininde alındı. Sizde sürüm numaraları ve süreler değişebilir. Bir araç zaten kuruluysa önce sürümünü kontrol edin, yeniden kurmadan oturum adımına geçebilirsiniz.
+
+## Codex CLI
+
+**1. Kurun ve sürümü kontrol edin.** [OpenAI’ın Codex kurulum rehberindeki](https://github.com/openai/codex#quickstart) npm komutunu kullanın.
+
+```sh
+npm install -g @openai/codex
+codex --version
+```
+
+![VS Code terminalinde OpenAI Codex paketinin kurulumu ve codex-cli 0.180.0 çıktısı](assets/codex-setup.jpg)
+
+**2. ChatGPT hesabınızla giriş yapın.** İlk komutu çalıştırın, tarayıcıdaki girişi tamamlayın ve terminale dönün. İkinci komutla oturumunuzu doğrulayın.
+
+```sh
+codex login
+codex login status
+```
+
+**3. Plan Manager’a bağlayın.** Güvendiğiniz projenin klasörünü açın. Hazır bir görevde **App Server ile çalıştır** seçeneği Codex’i doğrudan başlatır. Bu yol için ayrıca sohbet eklentisi kurmanız gerekmez.
+
+**Resmî Codex sohbetini kullanıyorsanız** komut paletinde **MCP sunucusunu kur** komutunu arayın. Değişikliği inceleyip onaylayın. Proje kökünde `codex mcp get plan_manager` komutuyla kaydı kontrol edin. Yeni bir sohbette “Plan Manager üzerinden bu projenin görevlerini listele, değişiklik yapma” diyerek erişimi sınayın.
+
+## Claude Code
+
+**1. Kurun ve sürümü kontrol edin.** [Anthropic’in kurulum rehberindeki](https://code.claude.com/docs/en/setup) npm yöntemini kullanın.
+
+```sh
+npm install -g @anthropic-ai/claude-code@latest
+claude --version
+```
+
+![VS Code terminalinde Anthropic Claude Code paketinin kurulumu ve 2.1.358 sürüm çıktısı](assets/claude-setup.jpg)
+
+**2. Hesabınızla giriş yapın.** İlk komutla giriş akışını başlatın. Tarayıcıda yetkilendirmeyi tamamladıktan sonra ikinci komutu çalıştırın.
+
+```sh
+claude auth login
+claude auth status
+```
+
+Çıktıda `"loggedIn": true` görmelisiniz. Giriş kodlarını ve oturum bilgilerini paylaşmayın.
+
+**3. Plan Manager’a bağlayın.** Hazır bir görevde **Claude Code ile çalıştır** seçeneğini kullanın. AIPlanner, o terminal oturumu için MCP bağlantısını kendisi kurar. Claude proje planını okuyabilir ve seçilen görevin ilerlemesini bildirebilir. Terminaldeki dosya ve komut izinlerini inceleyin.
+
+## İlk AI planınızı oluşturun
+
+VS Code’u tamamen kapatıp yeniden açın. Proje klasöründe komut paletinden **Plan Manager: AI planı üret** komutunu seçin.
+
+![VS Code komut paletinde Plan Manager: AI planı üret seçeneği](assets/ai-plan.jpg)
+
+1. Hedefinizi yazın. Örneğin “Kitaplıkta yazar filtresi ve Türkçe arama için iki görevlik bir sprint hazırla.”
+2. **Yalnız geliştirme planı** seçeneğini, ardından **Codex CLI** veya **Claude Code** aracını seçin. Model kullanımı ücretli olabilir.
+3. Taslaktaki görevleri ve kabul kriterlerini inceleyip onaylayın. Başlatmak istediğiniz görevin ayrıntılarını açın.
+
+![Görev ekranında Codex sohbeti, Claude Code ile çalıştır ve App Server ile çalıştır seçenekleri](assets/launch.jpg)
+
+**Komut bulunamadı mı?** VS Code’un yeni terminalinde ilgili sürüm komutunu tekrar deneyin. Normal terminalde çalışıyor ama VS Code’da çalışmıyorsa `npm prefix -g` ile kurulum konumunu bulun. macOS ve Linux’ta bu dizinin `bin` alt klasörünü, Windows’ta dizinin kendisini `PATH` içinde kontrol edin. VS Code’u yeniden başlatın.
+
+[README’ye dön →](README.md)
