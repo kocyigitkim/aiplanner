@@ -405,6 +405,13 @@
         "title": "Tasarım ayarları",
         "category": "Plan Manager",
         "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.claude",
+        "title": "Claude Code ile çalıştır",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted",
+        "icon": "$(terminal)"
       }
     ],
     "menus": {
@@ -456,6 +463,10 @@
         {
           "command": "pm.develop",
           "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.claude",
+          "when": "false"
         },
         {
           "command": "pm.reconnect",
@@ -670,6 +681,11 @@
         },
         {
           "command": "pm.develop",
+          "when": "view == pm.tree && viewItem == task && isWorkspaceTrusted",
+          "group": "0_run"
+        },
+        {
+          "command": "pm.claude",
           "when": "view == pm.tree && viewItem == task && isWorkspaceTrusted",
           "group": "0_run"
         },

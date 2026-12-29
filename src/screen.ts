@@ -83,7 +83,7 @@ function dial(done: number, total: number, task: boolean, steps = false, current
   if (!total) return ''
   const percent = Math.round((100 * done) / total)
   const label = steps
-    ? `Codex planı · ${done}/${total} adım tamamlandı`
+    ? `Görev planı · ${done}/${total} adım tamamlandı`
     : `${task ? 'Sprintte ' : ''}${total} görevden ${done} tanesi tamamlandı`
   const value = !done && current ? `${current}/${total}` : '%' + percent
   const ticks = Array.from(
@@ -214,6 +214,8 @@ export function heading(
       if (!app && i.status !== 'done') actions += button('edit', 'Düzenle')
       if (run || i.status === 'review') actions += button('test', 'Test çalıştır')
       if (live?.diff) actions += button('diff', 'Farkı gör')
+      if (!run && i.status !== 'done' && i.status !== 'review')
+        actions += button('claude', 'Claude Code ile çalıştır')
       if (!run && i.status !== 'done') actions += button('develop', 'App Server ile çalıştır')
     }
   } else {

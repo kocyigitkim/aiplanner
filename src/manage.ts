@@ -1,3 +1,6 @@
+import { claudeArgs } from './claude'
+import { active, ready } from './tasks'
+import { mode } from './workflow'
 import { defaults, designFindings, audit, signature, currentDesign } from './standards'
 import { designMode } from './design'
 import { setting, set } from './studio'
@@ -24,6 +27,46 @@ export function prompt(i: Item) {
   return [i.title, 'Görev ' + i.id, i.description, 'Kabul kriterleri', i.criteria].join('\n')
 }
 export function manage(ctx: v.ExtensionContext, s: Store, register: Register, refresh: () => void) {
+  register('claude', async (item) => {
+    trusted()
+    const i = s.get(item.project, item.id)
+    const folder = v.workspace.workspaceFolders?.find(
+      (f) =>
+        f.uri.scheme === 'file' &&
+        key(require('node:fs').realpathSync.native(f.uri.fsPath)) === i.project,
+    )
+    if (!folder || i.kind !== 'task') throw Error('Açık projeden bir görev seçin.')
+    if (
+      mode(s, i.project) === 'Planlama' ||
+      !['pending', 'failed', 'blocked', 'cancelled'].includes(i.status) ||
+      active(s, i) ||
+      !ready(s, i.id)
+    )
+      throw Error('Görev çalıştırmaya hazır değil.')
+    if (setting(s, i.id, 'path')) throw Error('Ayrı çalışma ağacında Claude çalıştırılamıyor.')
+    const cli = executable('claude')
+    const args = claudeArgs(executable('node'), ctx.asAbsolutePath('out/mcp.js'), s.path, i.id)
+    const answer = await v.window.showWarningMessage(
+      'Claude Code ile çalıştır?',
+      {
+        modal: true,
+        detail:
+          i.title +
+          '\nClaude proje planını okuyabilir, dosyaları düzenleyebilir ve testleri çalıştırabilir. CLI izinleri ve kullanım ücretleri geçerlidir.',
+      },
+      'Çalıştır',
+    )
+    if (answer !== 'Çalıştır') return
+    trusted()
+    v.window
+      .createTerminal({
+        name: 'Plan Manager · Claude Code',
+        cwd: folder.uri,
+        shellPath: cli,
+        shellArgs: args,
+      })
+      .show()
+  })
   for (const install of [true, false])
     register(install ? 'installMcp' : 'removeMcp', async () => {
       trusted()

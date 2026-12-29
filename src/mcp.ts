@@ -209,6 +209,17 @@ export function configure(
   if (!install && row) cli('remove', name)
 }
 if (require.main === module) {
+  const task = process.argv[3]
+  const allowed = new Set([
+    'get_context',
+    'get_task',
+    'start_task',
+    'report_progress',
+    'submit_review',
+    'block_task',
+    'add_task_note',
+  ])
+  const exposed = task ? tools.filter((t) => allowed.has(t.name)) : tools
   const s = new Store(process.argv[2])
   const project = key(realpathSync.native(process.cwd()))
   createInterface({ input: process.stdin })
@@ -227,12 +238,18 @@ if (require.main === module) {
               ? msg.params.protocolVersion
               : '2025-06-18',
             capabilities: { tools: {} },
-            serverInfo: { name: 'plan-manager', version: '0.4.4' },
+            serverInfo: { name: 'plan-manager', version: require('../package.json').version },
           }
-        else if (msg.method === 'tools/list') result = { tools }
+        else if (msg.method === 'tools/list') result = { tools: exposed }
         else if (msg.method === 'ping') result = {}
         else if (msg.method === 'tools/call') {
           try {
+            if (
+              task &&
+              (!allowed.has(msg.params.name) ||
+                (msg.params.name !== 'get_context' && msg.params.arguments?.id !== task))
+            )
+              throw Error('Yalnız seçili görev için izin verildi.')
             s.get(project, project)
             const value = call(s, project, msg.params.name, msg.params.arguments ?? {})
             result = { content: [{ type: 'text', text: JSON.stringify(value) }] }
