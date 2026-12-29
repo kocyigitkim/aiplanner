@@ -49,8 +49,13 @@ function sequence(d: ReportData) {
         ] as const,
       }
   }
-  const stage = (label: string, values: string[]) =>
-    [label, values.length, values.slice(0, 4).join(' · ') || 'No entries.'] as const
+  const stage = (label: string, values: string[]) => {
+    const first = values[0] || 'No entries.'
+    const note = label === 'Evidence' && values.length
+      ? 'Select History to see the evidence.'
+      : first.length > 100 ? first.slice(0, 97) + '…' : first
+    return [label, values.length, note] as const
+  }
   return {
     name: d.category ? 'Task sequence' : 'Impact Analysis',
     books: false,
@@ -137,8 +142,12 @@ export function memoryReport(d: ReportData) {
     flow.books && /clearing title search while preserving reading status/i.test(title)
       ? 'Clear search and keep the reading status'
       : title
+  const map =
+    !d.category && d.related.length
+      ? `<section class=impactMap><h2>Task impact map</h2><div class=branches><strong>${esc(heading)}</strong><div>${d.related.map((t, i) => action('task' + i, t)).join('')}</div></div></section>`
+      : ''
   const mode = field('Design limits')?.split(' · ')[0]
-  return `<!doctype html><html lang=en><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'"><meta name=viewport content="width=device-width,initial-scale=1"><style nonce="${nonce}">${asset('css')}</style><body><main>
+  return `<!doctype html><html lang=en><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'"><meta name=viewport content="width=device-width,initial-scale=1"><style nonce="${nonce}">${asset('css')}${readFileSync(join(__dirname,'../media/compact.css'),'utf8')}</style><body><main>
  <div class=crumb><b>▱ ${d.category ? 'Project Memory' : 'Impact Analysis'}</b> ${[
    d.sprint,
    d.category,
@@ -146,11 +155,12 @@ export function memoryReport(d: ReportData) {
    .filter(Boolean)
    .map((x) => ' / ' + esc(x!))
    .join('')}</div>
- <header><div><h1 title="${esc(title)}">${esc(heading)}</h1>${status ? `<span class=tag>${status === 'Complete' ? '✓ ' : ''}${esc(status)}</span>　` : ''}<small>${esc(d.summary[1] ?? '')}</small></div>${d.alternate ? action('switch', d.alternate + ' ↗') : ''}</header>
+ <header><div><h1 title="${esc(title)}">${esc(heading)}</h1>${status ? `<span class=tag>${status === 'Complete' ? '✓ ' : ''}${esc(status)}</span>　` : ''}<small class="${d.category ? 'record' : 'risk'}">${esc(d.summary[1] ?? '')}</small></div>${d.alternate ? action('switch', d.alternate + ' ↗') : ''}</header>
  <nav>${['Overview', 'Files', 'History'].map((x, i) => `<button aria-pressed="${!i}">${x}</button>`).join('')}</nav>
  <div class=grid><div class=stack id=pages><div class=stack>
  <section><div class=row><h2><span>⑂</span>${flow.name}</h2><button id=replay>↻ Replay</button></div>
  <div class=flow>${flow.steps.map(([label, n, note]) => `<button class=stage data-note="${esc(note)}">${flow.books ? `<span class=books>${'<i></i>'.repeat(n)}</span>` : `<strong>${n}</strong>`}${label}${flow.books ? `<small>${n} book${n === 1 ? '' : 's'}</small>` : ''}</button>`).join('<span class=track></span>')}</div><p class=caption aria-live=polite></p></section>
+ ${map}
  ${!d.category ? card('Risk factors', d.summary.slice(2)) + blocks(/Proposed and observed files|Proposed files|Observed files/) + blocks(/Change requests|Dependency paths|Regression tests/) : ''}
  ${
    criteria.length
@@ -163,11 +173,11 @@ export function memoryReport(d: ReportData) {
  ${!criteria.length ? card('Summary', d.summary) : ''}
  </div><div class=stack hidden><section><h2>Files</h2>${files || 'No files.'}</section>${card('Expected files', field('Expected files') ? [field('Expected files')!] : [])}${blocks(/files|Files|paths|scope/)}</div>
  <div class=stack hidden>${card('Report details', d.summary)}${blocks(/./)}</div></div>
- <aside class=stack><section><h2><span>◉</span>Test results</h2>${results(d.evidence)}</section>
+ <aside class=stack><section class=results><h2><span>◉</span>Test results</h2>${results(d.evidence)}</section>
  <section>${d.files.length === 1 ? files : '<div class=info>Files <b>' + d.files.length + '</b></div>'}
  ${mode ? '<div class=info>Design mode <b class=tag>' + esc(mode) + '</b></div>' : ''}
  <div class=info>Related tasks <b>${d.related.length}</b></div>
- ${d.related.map((t, i) => '<div class=info>' + action('task' + i, t) + '</div>').join('')}
+  ${map ? '' : d.related.map((t, i) => '<div class=info>' + action('task' + i, t) + '</div>').join('')}
  ${d.risk ? '<div class=info>Current risk <b class=risk>' + esc(d.risk) + '</b></div>' : ''}</section>
  <div class=row>${action('actions', 'Report actions')}${action('text', 'Text report')}</div></aside></div></main>
  <script nonce="${nonce}">${asset('js')}</script></body></html>`

@@ -10,7 +10,7 @@ body {
   font: 15px/1.5 system-ui;
   --green: #62ebbb;
   --blue: #84bcff;
-  --purple: #ba9aff;
+  --aqua: #68dac7;
   --border: #383b46;
 }
 main {
@@ -85,11 +85,11 @@ small,
   font-weight: 600;
 }
 header button {
-  background: #7046d8;
-  border-color: #956efe;
+  background: #006e68;
+  border-color: #64dace;
 }
 header button:hover {
-  background: #845be4;
+  background: #005d59;
 }
 nav {
   justify-content: flex-start;
@@ -106,7 +106,7 @@ nav button {
 }
 nav [aria-pressed='true'] {
   color: #fff;
-  border-color: var(--purple);
+  border-color: var(--aqua);
 }
 .grid {
   display: grid;
@@ -194,7 +194,7 @@ section h2 span {
 .track {
   width: 9%;
   height: 2px;
-  background: repeating-linear-gradient(90deg, #697e93 0 3px, transparent 3px 7px);
+  border-top: 1px dashed currentColor;
   position: relative;
   margin-top: -40px;
 }
@@ -327,7 +327,7 @@ dialog p {
   color: #d2d6e4;
 }
 .copy b {
-  color: var(--purple);
+  color: var(--aqua);
   margin-right: 10px;
 }
 dialog {
@@ -406,8 +406,8 @@ body {
 }
 .stage:nth-child(5),
 .books i:nth-child(3) {
-  --c: var(--purple);
-  --spine: #c198ff;
+  --c: var(--aqua);
+  --spine: #f3bd74;
   --size: 92%;
 }
 .books i:nth-child(4) {
@@ -448,7 +448,7 @@ header > div {
   transition: none !important;
 }
 :is(.vscode-light, .vscode-high-contrast-light) {
-  --purple: #6739ac;
+  --aqua: #00685f;
   --green: #006c50;
   --blue: #075baf;
   --border: #acb2bd;
@@ -466,11 +466,11 @@ header > div {
   color: #834600;
 }
 :is(.vscode-light, .vscode-high-contrast-light) header button {
-  background: #6537b3;
+  background: #006960;
   color: white;
 }
 :is(.vscode-light, .vscode-high-contrast-light) :is(button, summary):hover {
-  background: #ded9fa;
+  background: #d3f0eb;
   color: #202328;
 }
 .vscode-high-contrast :is(section, button, details) {
@@ -495,3 +495,26 @@ nav button[aria-pressed='true'] {
     max-width: 100%;
   }
 }
+body.vscode-dark{background:#191b1c;color:#f3f4ff;--green:#6fe4bd;--aqua:#6edacb;--blue:#79ceff;--border:#383b3d}
+.vscode-dark section{background:#252728}
+.vscode-dark button:not(.stage,nav button,header button){background:#292c2d}
+header .tag,header .risk{display:inline-block;border:1px solid currentColor;border-radius:8px;padding:4px 8px;margin-top:8px}
+header button{box-shadow:0 0 16px #00d5be38}
+.results svg{filter:drop-shadow(0 0 5px #50ffc751)}
+section h2 span{color:var(--aqua)}
+.stage[aria-pressed=true]{box-shadow:inset 0 0 16px color-mix(in srgb,var(--c) 9%,transparent)}
+.stage[aria-pressed=true],nav button[aria-pressed=true]{text-decoration:none}
+progress::-webkit-progress-bar{background:var(--border)}
+progress{border-radius:8px;overflow:hidden}
+.branches{display:grid;grid-template-columns:1fr 1fr;align-items:center;gap:32px;margin:16px 0 0}
+.branches strong,.branches button{display:block;position:relative;color:var(--aqua);border:1px solid currentColor;border-radius:8px;padding:12px;overflow-wrap:anywhere}
+.branches button{width:100%;margin:8px 0;color:var(--blue);text-align:left;box-shadow:0 0 12px color-mix(in srgb,currentColor 12%,transparent)}
+.branches>div{border-left:1px solid var(--blue);padding-left:16px}
+.branches button:before,.branches strong:after{content:'';position:absolute;top:50%;right:100%;height:2px;width:18px;background:var(--blue)}
+.branches strong:after{right:auto;left:100%;width:34px}
+@media(max-width:560px){.branches{grid-template-columns:1fr;gap:12px}.branches strong:after{display:none}}
+@media(prefers-reduced-motion:no-preference){
+body:not(.vscode-reduce-motion) .branches button:before{transform-origin:left;animation:connect 180ms ease-out}
+body:not(.vscode-reduce-motion) #pages>.stack:not([hidden]){animation:rise 160ms ease-out}
+}
+@keyframes connect{from{transform:scaleX(0)}}

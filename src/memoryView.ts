@@ -55,7 +55,34 @@ export function registerMemoryView(
       )
       row.id = item.project + '/' + item.category + '/' + (r?.id ?? '')
       row.description = r ? r.state : String(item.count)
-      row.iconPath = new v.ThemeIcon(r ? 'note' : 'folder')
+      const glyphs: Record<string, string> = {
+        'Task history': 'history',
+        Overview: 'dashboard',
+        Architecture: 'type-hierarchy',
+        Components: 'symbol-class',
+        'File relationships': 'references',
+        Decisions: 'law',
+        'Change requests': 'git-pull-request',
+        'Task rules': 'checklist',
+        'Lessons learned': 'lightbulb',
+        'Known issues': 'warning',
+        'Design rules': 'symbol-color',
+        'Test knowledge': 'beaker',
+      }
+      const tone =
+        r?.state === 'Verified'
+          ? 'green'
+          : r?.state === 'Rejected' || item.category === 'Known issues'
+            ? 'red'
+            : item.category === 'Change requests'
+              ? 'orange'
+              : item.category === 'Task history'
+                ? 'blue'
+                : 'blue'
+      row.iconPath = new v.ThemeIcon(
+        r ? 'note' : (glyphs[item.category] ?? 'folder'),
+        new v.ThemeColor(item.count ? 'charts.' + tone : 'disabledForeground'),
+      )
       if (r) {
         row.tooltip = [
           item.category,
