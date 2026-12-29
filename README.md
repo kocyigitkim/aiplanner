@@ -1,76 +1,103 @@
-![A sprint board with seven tasks in four columns](assets/aiplanner.jpg)
-
 # AIPlanner for VS Code
 
-AIPlanner shows the project plan, task progress, and test results in VS Code. You can use Codex or Claude Code to do a task. You decide when to accept the result.
+Plan a sprint with Codex or Claude Code. Check the files, decisions, and test results for each task. You decide when to accept the work.
 
-[Download v0.10.6](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.6/codex-plan-manager-0.10.6.vsix) · [Installation guide](INSTALL.md) · [Codex CLI](INSTALL.md#codex-cli) · [Claude Code](INSTALL.md#claude-code)
+[Download v0.10.9](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.9/codex-plan-manager-0.10.9.vsix) · [Install](INSTALL.md) · [Upgrade](INSTALL.md#upgrade-to-version-0109) · [Set up Codex](INSTALL.md#codex-cli) · [Set up Claude Code](INSTALL.md#claude-code)
 
-[Project Memory](#project-memory) · [Impact Analysis](#impact-analysis) · [Change requests](#change-requests) · [Upgrade to v0.10.6](INSTALL.md#upgrade-to-version-0106)
+![VS Code shows the Okuma Rafı project tree and the two completed tasks in Sprint 12.](assets/sprint.png)
+
+[Task requirements](#check-the-task-requirements) · [Project Memory](#project-memory) · [Impact Analysis](#impact-analysis) · [Change requests](#change-requests)
+
+## Find a task in a sprint
+
+Open **Plan Manager → Development Plan**. Select a sprint. Use **Filter tasks** to find a task by name.
+
+In version 0.10.9, the sprint view has one task list. Select a row to see the acceptance criteria and the last run. Select **Open task** for the full record. In a sprint with more than 60 tasks, the row opens the task directly.
+
+![The selected task has two acceptance criteria. Activity shows the last run and the Open task button.](assets/task-preview.png)
+
+The screenshots show Sprint 12 of Okuma Rafı in VS Code on macOS. The first task changed the search function. The second task added browser tests. Expand **Dependency graph** to check the order of the tasks.
+
+## Check the task requirements
+
+In a trusted project, expand **Project tools**. Select **Generate plan**. Enter the objective and select a provider. Examine the proposed tasks before you approve the plan.
+
+For each AI task, the plan generator checks 11 fields and at least two different acceptance criteria. Use this table to check the content.
+
+| Question | Fields to check |
+| --- | --- |
+| What must the task do? | **Objective** and **Technical requirements** |
+| Which method will the agent use? | **Decision**, **Reason**, and **Alternative** |
+| What must stay the same? | **Task rules** and **Design criteria** |
+| What can the change affect? | **Expected files**, **Affected tasks**, and **Change requests** |
+| How will you check existing functions? | **Regression tests** |
+
+Make sure that each test gives an operation and an expected result. A field can contain text without a usable test procedure. Check tasks that you add manually or import from Markdown. They can have fewer fields.
+
+Open a task. Expand **Requirements and decisions** below **Objective**. Compare the instructions with the acceptance criteria.
+
+![The task view shows the objective, Requirements and decisions, evidence, and run history.](assets/task.png)
+
+For example, the first task in Sprint 12 specified one change to `searchText` in `raf.js`. Replace each group of spaces between words with one space. Keep the Turkish case rules and accents. Do not change the interface or the saved data.
+
+## Run a task
+
+1. Select a task with no open prerequisites.
+2. Check the files and the design rules. In **Strict** mode, give the agent the limits for interface changes.
+3. Select **Run with App Server** for Codex or **Run with Claude Code** for Claude.
+4. Examine each request for permission before you approve it.
+5. Check **Run history**. Examine the file changes and run the specified tests.
+6. Compare the results with each acceptance criterion. If all criteria are satisfied, select **Accept with evidence**. Enter the result for each criterion.
+
+The agent receives instructions to stop if the task requires a change of scope. Design rules do not control file access or command execution. The agent can submit a task for review. Only you can accept it.
 
 ## Project Memory
 
-Use a task record to check a decision, the files it affected, and the test results.
+Use **Project Memory** to find the reason for a change and the evidence from a run. Select **Task history**. Select a record to open **Memory details**.
 
-Open **Plan Manager → Project Memory → Task history**. Select a record to open **Memory details**. The example below shows a completed task from Sprint 11 of Okuma Rafı.
+![Project Memory shows one file, six evidence entries, and 30 passed tests for the search task.](assets/project-memory.png)
 
-In version 0.10.6, select **Overview** to see the task sequence and the test results. Select **Replay** to see each step again. This action does not run the tests.
-
-Select an image to open a larger view.
-
-![The Clear search step shows two books. The test results show 28 of 28 tests passed.](assets/project-memory.jpg)
-
-When a reader clears the title search, the reading status filter must stay active. An existing test checked both filters during a book edit. It did not check this operation separately.
-
-The team added `tests/filter-reset.test.cjs`. The task rules prohibited changes to the interface and to existing files. After the run, the team compared the file changes with the original plan.
-
-Select **Files** to find a file. Select **History** to compare the saved requirements with the current requirements. Select **Text report** to read the full report as text.
-
-| In the report | What to check |
-| --- | --- |
-| Recorded rules and design criteria | Read the objective, decision, reason, alternative, and design limits at the start of the run. |
-| Current task rules and design criteria | Compare the current requirements with the saved requirements. This section appears if they differ or if the earlier record has no saved requirements. |
-| Files and symbols | Find the files and code symbols that the extension could identify. |
-| Evidence | Compare the test results with the acceptance criteria. |
-| Source | Identify the task and the run that supplied the evidence. |
+- **Overview** shows the task sequence and test results. Select **Replay** to see the sequence again. This action does not run the tests.
+- **Files** lists the files in the record. Compare them with the expected files.
+- **History** shows the recorded requirements and evidence. If the requirements changed, compare the recorded rules with the current rules.
+- **Text report** opens a read-only copy in the editor.
 
 ### Check each acceptance criterion
 
-Select a criterion to read its evidence. The count shows how many criteria have evidence. Check the evidence before you accept the task.
+Expand a criterion to read its evidence. The count **2/2** means that both criteria have evidence. It does not show the number of tests.
 
-![Two open criteria show the test file and the results for Clear search and Reset status.](assets/memory-evidence.jpg)
+![Two criteria show the search results. Decision gives the reason for a separate test file and the alternative.](assets/memory-evidence.png)
 
-| Operation | Result in Sprint 11 |
+The team used a separate file, `tests/search-spacing.test.cjs`, for the two browser tests. This kept the test cases out of the shared test helpers.
+
+| Test | Result in Sprint 12 |
 | --- | --- |
-| Clear the title search. | The reading filter stayed active. The shelf showed *Harbor Lights* and *Forest Walk*. |
-| Reset the reading status. | All four titles appeared in their original order. |
-| Compare the saved data with the initial data. | All four book records were unchanged. |
+| Search for a title or an author with repeated spaces. | The search found the correct books. A search for an absent name returned no books. |
+| Search notes and quotations. Compare the saved data before and after each search. | The search found the correct records. The saved data did not change. |
 
-The individual test passed. All 28 tests in the project also passed. **Complete** is the task status. **Observed** is the state of the memory record. Acceptance of a task does not verify each finding.
+**Complete** is the task status. **Observed** is the state of the memory record. Task acceptance does not verify each finding.
 
 [Find, verify, and back up records](INSTALL.md#project-memory)
 
 ## Impact Analysis
 
-Before you change a task, right-click it in **Development Plan**. Select **Impact Analysis**. To examine a specific file, open that file in the editor first. The report does not start a run or change the plan.
+Before you change a task, right-click it in **Development Plan**. Select **Impact Analysis**. To examine a file, open it in the editor first. You can also select **Impact Analysis** in **Memory details**.
 
-![Impact Analysis shows Medium risk, incomplete dependency data, the planned and observed test file, and two test results.](assets/impact-analysis.jpg)
+![Impact Analysis shows one proposed file, one observed file, no related tasks, and medium risk.](assets/impact-analysis.png)
 
-[Check the regression test results](INSTALL.md#check-the-regression-test-results) in the installation guide.
+In Sprint 12, the same test file appears in both lists. All 30 tests passed. The report still shows **Medium** risk because the dependency data is incomplete. Check file references before you exclude a possible effect.
 
-Select a task under **Related tasks** to open its details. Select **Project Memory** to return to the task record when a record is available.
-
-In Sprint 11, the test file appears under **Proposed and observed files**. The plan specified the file. The run record also includes it. The earlier **Forecast** was **High**. The current report shows **Medium** because dependency data is still incomplete. The project had no Git index. Check file references manually before you exclude a possible effect.
-
-| Report section | Action |
+| Report section | What to check |
 | --- | --- |
-| Proposed files | Check which files the task can affect. Confirm the scope before you edit them. |
-| Observed files | Examine recorded file activity outside the proposed list. A read operation does not show that a file changed. |
+| Proposed files | Check which files the task can affect. |
+| Observed files | Compare recorded file activity with the proposed list. A read operation does not show that a file changed. |
 | Dependency paths | Follow the path from the selected file to each file that uses it. |
 | Related tasks | Check tasks that share files or use a dependent file. |
-| Regression tests | Check the results and source references. Run the applicable tests again after a change. |
+| Regression tests | Check the run ID and the results. Run the applicable tests again after a change. |
 
-A report can omit sections if no data is available. An empty list does not prove that a change has no effect.
+The report uses the available records. It does not change the plan or run tests. An empty list does not prove that a change has no effect.
+
+[Check regression test results](INSTALL.md#check-the-regression-test-results) · [Interpret the risk level](INSTALL.md#interpret-the-risk-level)
 
 ### Change requests
 
@@ -81,54 +108,6 @@ Use **Record a Decision, Rule, or Change Request** on the task menu. A request r
 - If the task changed after the request, compare the current value with both recorded values before you edit the plan.
 
 The request does not apply the change. [Record a request and check the affected tasks](INSTALL.md#record-a-change-request).
-
-
-## Plan work with Codex or Claude Code
-
-Select a planning provider. Check the proposed decisions, alternatives, rules, design limits,
-files, affected tasks, and change requests in the preview. Check the dependency paths and tests.
-Approve the plan only if the scope is correct.
-
-Each new AI task needs at least two acceptance criteria. The agent must read the task and
-check its impact before it starts work through MCP. If the task scope changes during the run,
-check the revised plan and start a new run. Supply evidence for each criterion before acceptance.
-
-## Find the next task
-
-The project tree shows the phases, sprints, and tasks. Select a task to see its acceptance criteria and work history.
-
-![The Reading List project tree and the history of the Search notes task](assets/panel.jpg)
-
-The two progress indicators have different functions.
-
-- **Sprint progress** shows the number of tasks that you accepted. In this example, you accepted 2 of 7 tasks.
-- **Task progress** shows the number of steps that the tool completed. The tool completed 1 of 2 steps (50%).
-
-## Run a task
-
-1. Open a project folder that you trust.
-2. Select a task with no open prerequisites.
-3. Check the acceptance criteria.
-4. Select **Run with App Server** for Codex or **Run with Claude Code** for Claude.
-5. Check each request for permission before you approve it.
-
-![Task controls for Codex, Claude Code, and the Strict design mode](assets/launch.jpg)
-
-**Strict** mode gives the tool your design rules. These rules do not control file access or command execution.
-
-## Check the result
-
-For example, the search function must find both “Tree” and “tree”. When you clear the filter, all five notes must appear again.
-
-![The same task before the test and after acceptance, with evidence for both criteria](assets/workflow.jpg)
-
-1. Examine the file changes.
-2. Run the project tests.
-3. Compare the results with each acceptance criterion.
-4. If all tests pass, select **Accept with evidence**.
-5. Enter the result for each criterion.
-
-The tool can submit a task for review. Only you can accept the task.
 
 ## Import a plan
 
