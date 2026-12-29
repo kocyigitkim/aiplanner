@@ -14,7 +14,7 @@ To open the Command Palette, press **Command + Shift + P** on macOS. On Windows 
 
 If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/tag/v0.10.5), select the VSIX file under **Assets**. Do not select a source code archive.
 
-![The VSIX file in the VS Code Explorer](assets/download.jpg)
+![The VSIX file in the VS Code Explorer](assets/download-0.10.5.jpg)
 
 ## 2. Install the extension
 
@@ -38,7 +38,7 @@ If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/
 6. Select **Codex Plan Manager**.
 7. Make sure that **Version** is **0.10.5** and **Source** is **VSIX**.
 
-![The extension details show version 0.10.5 and the VSIX source](assets/version.jpg)
+![The extension details show version 0.10.5 and the VSIX source](assets/version-0.10.5.jpg)
 
 ## 4. Open the project plan
 
