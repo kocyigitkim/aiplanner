@@ -267,7 +267,9 @@ The provider can charge for model use.
 
 Open a task in the new plan. Expand **Requirements and decisions**. Check [the 17 planning fields](README.md#check-the-task-requirements). Make sure that the agent can identify the permitted files and the test procedure.
 
-![A completed task shows the objective, the control for requirements, and evidence beside the run history.](assets/task.png)
+In this example from Sprint 13, only `raf.js` can change. The two test files under **Expected files** are for reference only. Check **Constraints** before you select **Edit**.
+
+![The pending search task shows all 17 fields and the Edit button.](assets/sprint-13-task.png)
 
 ### Check the plan before the first run
 
@@ -280,6 +282,16 @@ Open a task in the new plan. Expand **Requirements and decisions**. Check [the 1
 7. Review the acceptance criteria. Use `|` between criteria.
 
 Plan Manager adds a final validation step. The assistant must report one result for each edge case and each validation check. It must supply separate evidence for each acceptance criterion.
+
+### Check the results
+
+1. Open **Run history**. Compare the [steps in the run](README.md#check-progress-and-results) with the approved steps.
+2. Under **Acceptance criteria**, expand **Evidence** for each criterion.
+3. Compare the results with the test output.
+
+In the second task of Sprint 13, **2/2** refers to the two acceptance criteria. The first criterion specifies the tests. The second criterion specifies which commands must pass.
+
+<img src="assets/sprint-13-evidence.png" width="490" alt="Both criteria for the browser tests have a check mark and an Evidence section.">
 
 If the App Server blocks the task, open **Run history**. Check the validation message. For example, four edge cases require four results, even if two tests cover them. Correct the cause before you run the task again.
 
@@ -336,9 +348,11 @@ Start a new Codex session. Keep approval for other tools unchanged.
 6. For each chat tool, [check the MCP connection](#connect-your-tool). Check that the server path contains `local.codex-plan-manager-0.10.10`.
 7. Run **Plan Manager: Set up new chats** in the project folder. [Check the first request](#check-the-first-request).
 
-Existing tasks keep their original requirements. Generate a new plan to use all 17 fields. The screenshot shows the earlier Sprint 12 example.
+Existing tasks keep their original requirements. Generate a new plan to use all 17 fields.
 
-![The project tree shows 24 completed tasks. The sprint view shows the two tasks in Sprint 12.](assets/sprint.png)
+In [Sprint 13](README.md#example-from-sprint-13), **Task board** shows **2/2**. Both tasks are complete. The count of failed runs includes earlier attempts.
+
+<img src="assets/sprint-13-board.png" width="380" alt="The Sprint 13 board shows two completed tasks and the acceptance criteria for the selected task.">
 
 ### If the server path shows an earlier version
 
