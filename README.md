@@ -6,7 +6,7 @@ Plan a sprint with Codex or Claude Code. Follow each task in VS Code. Compare th
 
 ![VS Code shows the Okuma Rafı project tree and the two completed tasks in Sprint 12.](assets/sprint.png)
 
-[New chats](#continue-work-in-a-new-chat) · [Task requirements](#check-the-task-requirements) · [Project Memory](#project-memory) · [Impact Analysis](#impact-analysis) · [Change requests](#change-requests)
+[New chats](#continue-work-in-a-new-chat) · [Task requirements](#check-the-task-requirements) · [Sprint 13](#example-from-sprint-13) · [Project Memory](#project-memory) · [Impact Analysis](#impact-analysis) · [Change requests](#change-requests)
 
 ## Continue work in a new chat
 
@@ -36,7 +36,7 @@ Select a row to see the acceptance criteria and the last run. Select **Open task
 
 ![The selected task has two acceptance criteria. Activity shows the last run and the Open task button.](assets/task-preview.png)
 
-The screenshots show Sprint 12 of Okuma Rafı in VS Code on macOS. The first task changed the search function. The second task added browser tests. Expand **Dependency graph** to check the order of the tasks.
+The two views above show Sprint 12 of Okuma Rafı in VS Code on macOS. Expand **Dependency graph** to check the order of the tasks.
 
 ## Check the task requirements
 
@@ -62,31 +62,35 @@ For each AI task, the plan generator checks 17 fields and at least two different
 
 The first task changed the search function in `raf.js`. The second task added two browser tests. The reviewer had to accept the first task before the second task could start.
 
+Open the first task. Expand **Requirements and decisions**. The six new fields follow **Regression tests**.
+
+![The first task in Sprint 13 shows the six fields from Implementation steps to Rollback strategy.](assets/sprint-13-fields.png)
+
 | New field | Example for the search change |
 | --- | --- |
 | Implementation steps | 1. Check how the search reads a prefix. 2. Change the prefix check in `renderRecords`. |
 | Constraints | Change only `raf.js`. Keep the interface and saved books unchanged. |
-| Edge cases | `kitap : cilt: iki` `->` Keep the second colon in the search text. |
+| Edge cases | For `kitap: cilt: iki`, keep the second colon in the search text. |
 | Definition of done | The title and author filters accept spaces before the colon. |
-| Validation procedure | `node --test tests/search.test.cjs tests/search-spacing.test.cjs` `->` All six tests pass. |
-| Rollback strategy | Ordinary search gives a different result `->` Revert only the prefix change in `raf.js`. |
+| Validation procedure | Run `node --test tests/search.test.cjs tests/search-spacing.test.cjs`. Make sure that all six tests pass. |
+| Rollback strategy | If ordinary search gives a different result, revert only the prefix change in `raf.js`. |
 
 The two new tests failed with the original search function. After the change, all 32 tests passed. The total includes the two new tests.
 
 ### Check progress and results
 
-1. Check the proposed steps. Plan Manager adds a final step for regression tests and validation.
-2. Follow the approved steps in **Codex Activity**. The assistant must keep the step names and sequence.
-3. Check each observed result against the corresponding edge case, validation check, and acceptance criterion.
-4. If a result is missing, examine **Run history**. Correct the report before you accept the task.
+Check the approved steps in **Run history**. The assistant must keep the step names and sequence. Plan Manager adds a final step for regression tests and validation.
+
+![The plan update for the second task lists the file check, the two browser tests, and the final validation step.](assets/sprint-13-steps.png)
+
+Follow the second task in **Codex Activity**. At **2/3**, one step remains. At **3/3**, the task still needs your review.
+
+<img src="assets/sprint-13-progress.png" width="440" alt="Codex has completed two of the three steps.">
+<img src="assets/sprint-13-review.png" width="440" alt="All three steps are complete. The task is in review.">
+
+Compare each result with the applicable edge case, validation check, and acceptance criterion. If a result is missing, check **Run history**. Correct the report before you accept the task.
 
 A rollback strategy describes a recovery action. It does not authorize that action. Older tasks and tasks from Markdown files can have fewer fields.
-
-Open a task. Expand **Requirements and decisions** below **Objective**. Compare the instructions with the acceptance criteria.
-
-![The task view shows the objective, Requirements and decisions, evidence, and run history.](assets/task.png)
-
-In this Sprint 12 example, the task changed how `searchText` processes spaces between words. The Turkish case rules, accents, interface, and saved data had to stay the same.
 
 ## Run a task
 
@@ -98,6 +102,13 @@ In this Sprint 12 example, the task changed how `searchText` processes spaces be
 6. Compare the results with each acceptance criterion. If all criteria are satisfied, select **Accept with evidence**. Enter the result for each criterion.
 
 The agent receives instructions to stop if the task requires a change of scope. Design rules do not control file access or command execution. The agent can submit a task for review. Only you can accept it.
+
+<details>
+<summary>Compare the evidence with the run history in Sprint 12</summary>
+
+![The task view shows the evidence for the two browser tests beside the run history.](assets/task.png)
+
+</details>
 
 ## Project Memory
 
