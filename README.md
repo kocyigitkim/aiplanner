@@ -32,11 +32,15 @@ The instructions specify ASD-STE100 Simplified Technical English for plans, deci
 
 Open **Plan Manager → Development Plan**. Select a sprint. Use **Filter tasks** to find a task by name.
 
-Select a row to see the acceptance criteria and the last run. Select **Open task** for the full record. In a sprint with more than 60 tasks, the row opens the task directly.
+Select a row to see the acceptance criteria and the last run. This example shows Sprint 12 of Okuma Rafı in VS Code on macOS.
 
-![The selected task has two acceptance criteria. Activity shows the last run and the Open task button.](assets/task-preview.png)
+![The selected task in Sprint 12 has two acceptance criteria for the browser tests.](assets/task-preview.png)
 
-The two views above show Sprint 12 of Okuma Rafı in VS Code on macOS. Expand **Dependency graph** to check the order of the tasks.
+Under **Activity**, select **Open task** for the full record. In a sprint with more than 60 tasks, the row opens the task directly.
+
+<img src="assets/task-activity.png" width="320" alt="Activity shows the last run and the Open task button.">
+
+Expand **Dependency graph** in the sprint to check the order of the tasks.
 
 ## Check the task requirements
 

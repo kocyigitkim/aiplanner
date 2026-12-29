@@ -57,11 +57,15 @@ For a new or existing project, [set up new chats](#set-up-new-chats) before you 
 
 1. Select the sprint in **Development Plan**.
 2. Enter part of a task name in **Filter tasks**.
-3. Select the task. Check **Acceptance criteria** and **Activity**.
-4. Select **Open task**. In a sprint with more than 60 tasks, the task opens directly.
-5. Expand **Requirements and decisions** if the task has detailed instructions.
+3. Select the task. Check **Acceptance criteria**.
 
-![Sprint 12 shows the selected task, both criteria, and the Open task button.](assets/task-preview.png)
+   ![The selected task in Sprint 12 has two acceptance criteria.](assets/task-preview.png)
+
+4. Under **Activity**, select **Open task**. In a sprint with more than 60 tasks, the task opens directly.
+
+   <img src="assets/task-activity.png" width="320" alt="The Open task button is below the date and time of the last run.">
+
+5. Expand **Requirements and decisions** if the task has detailed instructions.
 
 The example shows a completed sprint. A new task can have no runs or evidence. Clear the filter to see all tasks.
 
