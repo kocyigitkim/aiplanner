@@ -1,6 +1,16 @@
-# Codex Plan Manager
+# AIPlanner · Codex ve Claude Code için Plan Manager
 
 Yerel bir klasör açın ve etkinlik çubuğundaki Plan Manager simgesini seçin. Komut paletinden **Plan Manager: Planı aç** ile de ulaşabilirsiniz. Plan ağacı için Codex gerekmez.
+
+## Claude Code ile çalışma
+
+Claude Code CLI ve Node.js 22.13 veya üstünü kurun. Terminalde `claude auth status` ile oturumu kontrol edin. Gerekiyorsa `claude auth login` ile giriş yapın. VS Code güvenilen yerel bir klasörde çalışmalı.
+
+1. **AI planı üret** menüsünden hedefi girin ve **Claude Code** seçin. Planlama isteği standart girdiden iletilir. Yerleşik araçlar ve MCP sunucuları bu aşamada kapalıdır. Proje notu veya tasarım rehberi seçtiğinizde ilgili içerik modele gönderilebilir. Taslağı kaydetmeden önce inceleyin.
+2. Geliştirme modunda hazır görevin ayrıntılarından veya sağ tık menüsünden **Claude Code ile çalıştır** seçeneğini kullanın. Onay verdiğinizde VS Code terminalinde Claude açılır. Model kullanımı ücretli olabilir.
+3. Claude proje bağlamını ve görevdeki Strict kurallarını Plan Manager üzerinden okur. Terminalde araç izinlerini inceleyin. MCP ilerleme bildirimleri geldikçe görev ekranı güncellenir. Testleri ve değişiklikleri kontrol edip **Kanıtla tamamla** ile kabul edin.
+
+MCP bağlantısı bu terminal oturumuna özeldir. Proje planı okunabilir. Görev güncellemeleri seçili görevle sınırlıdır. Dosya erişimini Claude Code izinleri yönetir. Claude için ayrı çalışma ağacı, Codex App Server oturumuna bağlanma ve otomatik sprint yürütme desteklenmez.
 
 ## Canlı çalışma
 
