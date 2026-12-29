@@ -1,0 +1,64 @@
+const fs = require('node:fs'),
+  path = require('node:path'),
+  os = require('node:os')
+const { execFileSync } = require('node:child_process')
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'pm-host-'))
+const env = { ...process.env, CODEX_HOME: path.join(tmp, 'codex'), PM_TEST: tmp }
+delete env.ELECTRON_RUN_AS_NODE
+delete env.VSCODE_IPC_HOOK_CLI
+const common = [
+  '--user-data-dir',
+  path.join(tmp, 'profile'),
+  '--extensions-dir',
+  path.join(tmp, 'extensions'),
+]
+const code = (...args) =>
+  execFileSync('code', [...common, ...args], { env, stdio: 'inherit', timeout: 75000 })
+const folders = ['a/demo', 'b/demo'].map((x) => ({ path: path.join(tmp, x) }))
+for (const f of folders) fs.mkdirSync(f.path, { recursive: true })
+const ws = path.join(tmp, 'pm.code-workspace')
+fs.writeFileSync(ws, JSON.stringify({ folders }))
+fs.mkdirSync(env.CODEX_HOME)
+const launch = (mode, dev) => {
+  env.PM_MODE = mode
+  execFileSync(
+    '/Applications/Visual Studio Code.app/Contents/MacOS/Code',
+    [
+      ...common,
+      '--new-window',
+      '--skip-welcome',
+      '--skip-release-notes',
+      '--disable-updates',
+      '--extensionDevelopmentPath=' + dev,
+      '--extensionTestsPath=' + path.resolve('test/smoke.cjs'),
+      ws,
+    ],
+    { env, stdio: 'inherit', timeout: 75000 },
+  )
+  if (!fs.existsSync(path.join(tmp, mode + '.ok'))) throw Error('Host testi tamamlanmadı ' + mode)
+}
+try {
+  launch('dev', process.cwd())
+  const harness = path.join(tmp, 'harness')
+  fs.mkdirSync(harness)
+  fs.writeFileSync(
+    path.join(harness, 'package.json'),
+    JSON.stringify({
+      name: 'harness',
+      publisher: 'local',
+      version: '1.0.0',
+      engines: { vscode: '^1.120.0' },
+    }),
+  )
+  if (process.env.PM_PREVIOUS) code('--install-extension', path.resolve(process.env.PM_PREVIOUS))
+  code('--install-extension', path.resolve('codex-plan-manager.vsix'), '--force')
+  launch('vsix', harness)
+  if (process.env.PM_CODEX_EXTENSION) launch('sidebar', process.env.PM_CODEX_EXTENSION)
+  code('--uninstall-extension', 'local.codex-plan-manager')
+  console.log('Extension Development Host + VSIX OK')
+  fs.rmSync(tmp, { recursive: true, force: true })
+} catch (e) {
+  console.error(e.message)
+  console.error('Geçici test profili', tmp)
+  process.exitCode = 1
+}

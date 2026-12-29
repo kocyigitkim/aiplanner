@@ -1,0 +1,199 @@
+import { currentDesign } from './standards'
+import { taskDesign } from './design'
+import { mode } from './workflow'
+import * as v from 'vscode'
+import { reconcile } from './reconcile'
+import { realpathSync } from 'node:fs'
+import { Store, Item } from './store'
+import { trusted, executable, Register } from './observe'
+import { Server } from './server'
+import { active, Run, plan } from './tasks'
+import { prompt } from './manage'
+import { backgroundReport } from './reportWorker'
+
+export function ide(
+  s: Store,
+  register: Register,
+  roots: () => Item[],
+  show: (i: Item) => void,
+  refresh: () => void,
+) {
+  const text = async (content: string) =>
+    v.window.showTextDocument(
+      await v.workspace.openTextDocument({ language: 'plaintext', content }),
+      { preview: true },
+    )
+  register('report', async (i) =>
+    text(await backgroundReport(s, i.kind === 'task' ? s.get(i.project, i.parent!) : i)),
+  )
+  register('projects', async () => {
+    const choice = await v.window.showQuickPick(
+      roots().map((p) => ({
+        label: p.title,
+        description: plan(s, p.project)
+          .filter((i) => i.status === 'running')
+          .map((i) => i.title)
+          .join(', '),
+        detail: s.all<{ root: string }>('SELECT root FROM projects WHERE id=?', p.id)[0].root,
+        p,
+      })),
+      { title: 'Açık projeler' },
+    )
+    if (choice) show(choice.p)
+  })
+  register('native', async (i) => {
+    trusted()
+    if (i.kind !== 'task' || active(s, i) || i.status === 'done' || i.status === 'review')
+      throw Error('Başlatılabilir görev seçin.')
+    if (mode(s, i.project) !== 'Planlama') currentDesign(s, i)
+    const message =
+      mode(s, i.project) === 'Planlama'
+        ? 'plan_manager get_context ile kapsamı oku. ' +
+          i.title +
+          ' için preview_plan ile faz, sprint, görev ve ölçütleri öner. Onaydan önce uygulama.'
+        : 'Dosyalara bakmadan önce plan_manager MCP get_context ve ardından get_task ile görevi oku. MCP yoksa dur.\n' +
+          prompt(i) +
+          taskDesign(s, i) +
+          '\nstart_task çağır, reddedilirse dur. Hemen report_progress ile en az iki sabit adım bildir (ilk in_progress, kalanı pending). Her adımda yalnız bir adımı completed yapıp sıradakini in_progress olarak bildir. Testler geçince tümü completed olsun. get_task_history ile doğrula ve submit_review ile insan onayına bırak. Görevi kapatma.'
+    if (
+      (await v.window.showInformationMessage(
+        'Görev metnini kopyalayıp yeni Codex sohbeti aç?',
+        {
+          modal: true,
+          detail: 'Metni sohbete yapıştırıp gönderin. Bağlantı için Plan Manager MCP gerekir.',
+        },
+        'Sohbet aç',
+      )) !== 'Sohbet aç'
+    )
+      return
+    await v.env.clipboard.writeText(message)
+    show(i)
+    await v.commands.executeCommand('chatgpt.openSidebar')
+    await v.commands.executeCommand('chatgpt.newChat')
+  })
+  register('conversation', (i) => openConversation(i, false))
+  register('openThread', (i) => openConversation(i, true))
+  async function openConversation(i: Item, direct: boolean) {
+    trusted()
+    const runs = s.all<Run>(
+      'SELECT * FROM runs WHERE task=? AND session IS NOT NULL ORDER BY started DESC',
+      i.id,
+    )
+    if (!runs.length)
+      throw Error('Bağlı sohbet yok. Bağlantılar bölümünden oturum ve tur bağlayın.')
+    const r =
+      direct || runs.length === 1
+        ? runs[0]
+        : (
+            await v.window.showQuickPick(
+              runs.map((r) => ({
+                label: new Date(r.started).toLocaleString('tr-TR'),
+                description: r.session!,
+                r,
+              })),
+            )
+          )?.r
+    if (!r?.session) return
+    const id = r.session
+    const action = direct
+      ? 'Codex editöründe aç (deneysel)'
+      : await v.window.showQuickPick(
+          ['Sohbet geçmişi', 'Codex editöründe aç (deneysel)', 'Sohbet kimliğini kopyala'],
+          { title: i.title },
+        )
+    if (!action) return
+    if (action.includes('kopyala')) return v.env.clipboard.writeText(id)
+    const cwd = s.all<{ root: string }>('SELECT root FROM projects WHERE id=?', i.project)[0].root
+    const server = new Server(
+      executable('codex'),
+      cwd,
+      () => {},
+      async () => false,
+      () => {},
+    )
+    try {
+      await server.init()
+      const { thread } = await server.read(id)
+      if (
+        thread.id !== id ||
+        realpathSync.native(thread.cwd) !== cwd ||
+        (r.turn && !thread.turns.some((t: any) => t.id === r.turn))
+      )
+        throw Error('Proje veya tur doğrulanamadı.')
+      if (action.includes('deneysel') && /^[a-f0-9-]{36}$/i.test(id)) {
+        try {
+          const ext = v.extensions.getExtension('openai.chatgpt')
+          if (ext?.packageJSON.version === '26.1218.51550') {
+            await ext.activate()
+            await v.commands.executeCommand(
+              'vscode.openWith',
+              v.Uri.from({ scheme: 'openai-codex', authority: 'route', path: '/local/' + id }),
+              'chatgpt.conversationEditor',
+            )
+            return
+          }
+        } catch {}
+        v.window.showInformationMessage(
+          'Yerleşik editör açılamadı. Salt okunur geçmiş gösteriliyor.',
+        )
+      }
+      const lines = [i.title, id]
+      for (const t of thread.turns) {
+        lines.push('', '── ' + t.status + ' ──')
+        for (const x of t.items ?? []) {
+          if (x.type === 'agentMessage') lines.push('Codex · ' + x.text)
+          if (x.type === 'userMessage')
+            lines.push('Siz · ' + x.content.map((c: any) => c.text ?? '').join(' '))
+          if (x.type === 'commandExecution')
+            lines.push('Komut · ' + x.command + ' · ' + (x.exitCode ?? x.status))
+          if (x.type === 'fileChange')
+            lines.push('Dosyalar · ' + x.changes.map((c: any) => c.path).join(', '))
+          if (x.type === 'dynamicToolCall') lines.push('Araç · ' + x.tool + ' · ' + x.status)
+        }
+      }
+      await text(lines.join('\n\n'))
+    } finally {
+      server.close()
+    }
+  }
+
+  let stopped = false,
+    busy = false
+  const retry = new Map<string, number>()
+  async function sync() {
+    if (stopped || busy || !v.workspace.isTrusted) return
+    busy = true
+    try {
+      for (const p of roots()) {
+        const cwd = s.all<{ root: string }>('SELECT root FROM projects WHERE id=?', p.id)[0].root
+        const valid = () =>
+          !stopped &&
+          v.workspace.isTrusted &&
+          !!v.workspace.workspaceFolders?.some(
+            (f) => f.uri.scheme === 'file' && realpathSync.native(f.uri.fsPath) === cwd,
+          )
+        const run = s.all<{ id: string }>(
+          "SELECT r.id FROM runs r JOIN items i ON i.id=r.task WHERE i.project=? AND r.source='MCP' AND r.session IS NULL AND r.turn IS NULL AND r.started>? ORDER BY r.started DESC LIMIT 1",
+          p.id,
+          Date.now() - 86400000,
+        )[0]
+        if (!run || Date.now() < (retry.get(run.id) ?? 0)) continue
+        retry.set(run.id, Date.now() + Math.min(60000, 2000 * 2 ** (attempts.get(run.id) ?? 0)))
+        attempts.set(run.id, Math.min(5, (attempts.get(run.id) ?? 0) + 1))
+        if (await reconcile(s, p.id, cwd, () => executable('codex'), valid)) refresh()
+      }
+    } catch (e) {
+      if (!stopped) console.warn('Plan Manager MCP', e instanceof Error ? e.message : 'sync')
+    } finally {
+      busy = false
+    }
+  }
+  const attempts = new Map<string, number>()
+  const timer = setInterval(sync, 2000).unref()
+  return {
+    dispose() {
+      stopped = true
+      clearInterval(timer)
+    },
+  }
+}

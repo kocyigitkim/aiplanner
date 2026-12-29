@@ -1,0 +1,191 @@
+import { managedHead } from './git'
+import { setting } from './studio'
+import * as v from 'vscode'
+import { randomUUID } from 'node:crypto'
+import { Store, Item } from './store'
+import { Register, trusted } from './observe'
+import { Run } from './tasks'
+import { Live } from './server'
+import { changes, check, clearHistory, prune, testRun } from './review'
+
+export function inspect(
+  ctx: v.ExtensionContext,
+  s: Store,
+  register: Register,
+  refresh: () => void,
+  live: Map<string, Live>,
+  showDetails: (item: Item, runId: string) => void,
+) {
+  const docs = new Map<string, string>()
+  ctx.subscriptions.push(
+    v.workspace.registerTextDocumentContentProvider('pm-change', {
+      provideTextDocumentContent: (uri) => docs.get(uri.toString()) ?? '',
+    }),
+    v.workspace.onDidCloseTextDocument((doc) => docs.delete(doc.uri.toString())),
+  )
+  async function openDiff(diff?: string) {
+    if (!diff) throw Error('Bu oturumda diff alınmadı veya 2 MB sınırı aşıldı.')
+    const choices = changes(diff).map((f) => ({
+      label: f.file,
+      description: `+${f.plus} −${f.minus}`,
+      f,
+    }))
+    const file =
+      choices.length === 1
+        ? choices[0]
+        : await v.window.showQuickPick(choices, { title: 'Codex turunun bildirdiği farklar' })
+    if (!file) return
+    function uri(lines: string[]) {
+      const name = v.Uri.from({ scheme: 'pm-change', path: '/' + randomUUID() })
+      docs.set(name.toString(), lines.join('\n'))
+      return name
+    }
+    await v.commands.executeCommand(
+      'vscode.diff',
+      uri(file.f.before),
+      uri(file.f.after),
+      file.label + ' · Değişen bölümler',
+    )
+  }
+  register('diff', (i) => openDiff(live.get(i.id)?.diff))
+  register('history', async (i) => {
+    const rows = s.all<Run & { title: string }>(
+      `SELECT r.*,i.title FROM runs r JOIN items i ON i.id=r.task WHERE i.project=? ORDER BY started DESC LIMIT 1000`,
+      i.project,
+    )
+    const picked = await v.window.showQuickPick(
+      rows.map((r) => ({
+        label: r.title,
+        description: new Date(r.started).toLocaleString('tr-TR'),
+        detail: r.task + ' · ' + r.source,
+        task: r.task,
+        runId: r.id,
+      })),
+      { title: 'Görev veya tarih ara', matchOnDescription: true, matchOnDetail: true },
+    )
+    if (picked) showDetails(s.get(i.project, picked.task), picked.runId)
+  })
+  register('clearHistory', async (i) => {
+    const name = s.get(i.project, i.project).title
+    if (
+      (await v.window.showWarningMessage(
+        name + ' çalışma geçmişi ve kanıtları silinsin mi?',
+        { modal: true, detail: 'Yerel plan ve durumlar korunur. Ortak hook günlüğü silinmez.' },
+        'Geçmişi sil',
+      )) === 'Geçmişi sil'
+    ) {
+      clearHistory(s, i.project)
+      for (const row of s.list(i.project)) live.delete(row.id)
+      refresh()
+    }
+  })
+  const pending = new Map<v.TaskExecution, { item: Item; run: Run; time: number; label: string }>()
+  register('test', async (i) => {
+    trusted()
+    const run = testRun(s, i)
+    if (!run) throw Error('Önce çalışma başlatın.')
+    const tasks = (await v.tasks.fetchTasks()).filter(
+      (t) =>
+        t.group?.id === v.TaskGroup.Test.id &&
+        typeof t.scope === 'object' &&
+        t.scope.uri.scheme === 'file' &&
+        s.project(t.scope.uri.fsPath, t.scope.name).id === i.project,
+    )
+    if (!tasks.length) throw Error('Bu klasörde test grubuna ait VS Code görevi bulunamadı.')
+    const pick = await v.window.showQuickPick(
+      tasks.map((task) => ({ label: task.name, description: task.source, task })),
+      { title: 'Çalıştırılacak test görevini seçin' },
+    )
+    if (!pick || testRun(s, s.get(i.project, i.id))?.id !== run.id) return
+    const label = await v.window.showInputBox({
+      prompt: 'Kaydedilecek test adı. Ham komut veya gizli değer eklemeyin.',
+      value: pick.label,
+    })
+    if (!label?.trim()) return
+    await runTest(i, run, pick.task, label)
+  })
+  async function runTest(i: Item, run: Run, task: v.Task, label: string) {
+    trusted()
+    if (
+      task.group?.id !== v.TaskGroup.Test.id ||
+      typeof task.scope !== 'object' ||
+      task.scope.uri.scheme !== 'file' ||
+      s.project(task.scope.uri.fsPath, task.scope.name).id !== i.project
+    )
+      throw Error('Test görevi bu projeye ait değil.')
+    if (testRun(s, s.get(i.project, i.id))?.id !== run.id) throw Error('Deneme değişti.')
+    const path = setting(s, i.id, 'path')
+    if (path) {
+      const head = await managedHead(task.scope.uri.fsPath, path, setting(s, i.id, 'branch'))
+      const e = task.execution
+      if (
+        !(e instanceof v.ProcessExecution) ||
+        task.definition.dependsOn ||
+        [e.process, ...e.args].some(
+          (x) =>
+            typeof x !== 'string' || x.includes('${') || x.startsWith('/') || x.includes('../'),
+        ) ||
+        e.options?.env
+      )
+        throw Error('İzolasyon için göreli argümanlı, bağımsız process testi seçin.')
+      task = new v.Task(
+        { type: 'pm-test' },
+        task.scope,
+        task.name,
+        'Plan Manager',
+        new v.ProcessExecution(e.process, e.args, { cwd: path }),
+        task.problemMatchers,
+      )
+      label += ' · ' + head
+      if (testRun(s, s.get(i.project, i.id))?.id !== run.id) throw Error('Deneme değişti.')
+    }
+    const time = Date.now()
+    const exec = await v.tasks.executeTask(task)
+    pending.set(exec, { item: i, run, time, label })
+  }
+  ctx.subscriptions.push(
+    v.tasks.onDidEndTask((e) => {
+      if (!pending.has(e.execution)) return
+      setImmediate(() => {
+        const p = pending.get(e.execution)
+        if (!p) return
+        pending.delete(e.execution)
+        check(s, p.run, p.label, undefined, Date.now() - p.time)
+        refresh()
+      })
+    }),
+    v.tasks.onDidEndTaskProcess((e) => {
+      const p = pending.get(e.execution)
+      if (!p) return
+      pending.delete(e.execution)
+      check(s, p.run, p.label, e.exitCode, Date.now() - p.time)
+      refresh()
+      if (
+        e.exitCode !== undefined &&
+        e.exitCode !== 0 &&
+        s.get(p.item.project, p.item.id).status === 'failed'
+      ) {
+        void v.window
+          .showWarningMessage(
+            p.label + ' başarısız. Yeni denemede düzeltip testi tekrarlayın.',
+            'Düzeltme başlat',
+          )
+          .then((choice) => {
+            if (choice && s.get(p.item.project, p.item.id).status === 'failed')
+              void v.commands.executeCommand('pm.repair', p.item)
+          })
+      }
+    }),
+  )
+  const timer = setInterval(
+    () => prune(s, v.workspace.getConfiguration('planManager').get('unassignedLimit', 10000)),
+    300000,
+  )
+  ctx.subscriptions.push({
+    dispose: () => {
+      pending.clear()
+      clearInterval(timer)
+    },
+  })
+  return openDiff
+}

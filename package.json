@@ -1,0 +1,790 @@
+{
+  "name": "codex-plan-manager",
+  "displayName": "Codex Plan Manager",
+  "description": "Yerel plan ağacı, sprintler ve Codex çalışma geçmişi.",
+  "version": "0.8.4",
+  "publisher": "local",
+  "private": true,
+  "engines": {
+    "vscode": "^1.120.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./out/extension.js",
+  "extensionKind": [
+    "ui"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": "limited",
+      "description": "Harici araçlar yalnız güvenilen klasörlerde çalışır."
+    }
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "contributes": {
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "planManager",
+          "title": "Plan Manager",
+          "icon": "media/plan.svg"
+        }
+      ]
+    },
+    "views": {
+      "codexSecondaryViewContainer": [
+        {
+          "id": "pm.codex",
+          "name": "Plan Manager",
+          "type": "webview",
+          "when": "pm.docked && !chatgpt.doesNotSupportSecondarySidebar"
+        }
+      ],
+      "codexViewContainer": [
+        {
+          "id": "pm.codexPrimary",
+          "name": "Plan Manager",
+          "type": "webview",
+          "when": "pm.docked && chatgpt.doesNotSupportSecondarySidebar"
+        }
+      ],
+      "planManager": [
+        {
+          "id": "pm.live",
+          "name": "Codex akışı",
+          "type": "webview",
+          "initialSize": 1
+        },
+        {
+          "id": "pm.tree",
+          "name": "Geliştirme planı",
+          "initialSize": 2
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "pm.tree",
+        "contents": "Plan oluşturmak için yerel bir klasör açın.\n[Klasör aç](command:workbench.action.files.openFolder)"
+      }
+    ],
+    "commands": [
+      {
+        "command": "pm.mode",
+        "title": "Çalışma modu",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.versions",
+        "title": "Plan sürümleri",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.threads",
+        "title": "Proje sohbetleri",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.planChat",
+        "title": "Codex ile planla",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.native",
+        "title": "Resmi Codex sohbetinde çalış",
+        "category": "Plan Manager",
+        "icon": "$(comment-discussion)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.conversation",
+        "title": "Sohbet geçmişi",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.projects",
+        "title": "Projeleri göster",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.report",
+        "title": "Raporu aç",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.repair",
+        "title": "Düzelt ve test et",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.openInCodex",
+        "title": "Codex içinde aç",
+        "category": "Plan Manager",
+        "icon": "$(layout-sidebar-right)"
+      },
+      {
+        "command": "pm.undock",
+        "title": "Codex panelini kapat",
+        "category": "Plan Manager",
+        "icon": "$(close)"
+      },
+      {
+        "command": "pm.open",
+        "title": "Plan Manager: Planı aç"
+      },
+      {
+        "command": "pm.add",
+        "title": "Alt öğe ekle",
+        "category": "Plan Manager",
+        "icon": "$(add)"
+      },
+      {
+        "command": "pm.edit",
+        "title": "Düzenle",
+        "category": "Plan Manager",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "pm.archive",
+        "title": "Arşivle veya geri yükle",
+        "category": "Plan Manager",
+        "icon": "$(archive)"
+      },
+      {
+        "command": "pm.archives",
+        "title": "Arşivi göster veya gizle",
+        "category": "Plan Manager",
+        "icon": "$(archive)"
+      },
+      {
+        "command": "pm.filter",
+        "title": "Ara ve filtrele",
+        "category": "Plan Manager",
+        "icon": "$(filter)"
+      },
+      {
+        "command": "pm.clear",
+        "title": "Filtreleri temizle",
+        "category": "Plan Manager",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "pm.details",
+        "title": "Ayrıntıları aç",
+        "category": "Plan Manager",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "pm.refresh",
+        "title": "Yenile",
+        "category": "Plan Manager",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "pm.status",
+        "title": "Görev durumunu değiştir",
+        "category": "Plan Manager",
+        "icon": "$(circle-outline)"
+      },
+      {
+        "command": "pm.move",
+        "title": "Taşı",
+        "category": "Plan Manager",
+        "icon": "$(move)"
+      },
+      {
+        "command": "pm.installHooks",
+        "title": "Hook kurulumunu önizle",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.removeHooks",
+        "title": "Hook kayıtlarını kaldır",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.diagnose",
+        "title": "Hook bağlantısını denetle",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.unassigned",
+        "title": "Atanmamış olayları göster",
+        "category": "Plan Manager",
+        "icon": "$(history)"
+      },
+      {
+        "command": "pm.assign",
+        "title": "Oturum ve tur bağla",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.steps",
+        "title": "Plan adımlarını içe aktar",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.installMcp",
+        "title": "MCP sunucusunu kur",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.removeMcp",
+        "title": "MCP kaydını kaldır",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.chat",
+        "title": "Codex kenar çubuğunu aç",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.bind",
+        "title": "Sohbete görev bağla",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.unbind",
+        "title": "Sohbet bağını kaldır",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.import",
+        "title": "Markdown planı içe aktar",
+        "category": "Plan Manager",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "pm.complete",
+        "title": "Kanıtla tamamla",
+        "category": "Plan Manager",
+        "icon": "$(pass)"
+      },
+      {
+        "command": "pm.start",
+        "title": "Yerel çalışma başlat",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.dependencies",
+        "title": "Ön koşulları seç",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.develop",
+        "title": "App Server ile çalıştır",
+        "category": "Plan Manager",
+        "icon": "$(play)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.reconnect",
+        "title": "Tur durumunu yeniden oku",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.steer",
+        "title": "Turu yönlendir",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.interrupt",
+        "title": "Turu kes",
+        "category": "Plan Manager",
+        "icon": "$(debug-stop)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.queue",
+        "title": "Sprinti çalıştır",
+        "category": "Plan Manager",
+        "icon": "$(run-all)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.pause",
+        "title": "Kuyruğu duraklat",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.resume",
+        "title": "Kuyruğu sürdür",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.history",
+        "title": "Geçmişte ara",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.clearHistory",
+        "title": "Proje geçmişini sil",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.test",
+        "title": "Test görevi çalıştır",
+        "category": "Plan Manager",
+        "icon": "$(beaker)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.diff",
+        "title": "Tur farkını incele",
+        "category": "Plan Manager",
+        "icon": "$(diff)"
+      },
+      {
+        "command": "pm.openThread",
+        "title": "Resmi Codex sohbetini aç",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.navigator",
+        "title": "Çalışma alanında ara",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.generate",
+        "title": "AI planı üret",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.memory",
+        "title": "Proje hafızası",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.budget",
+        "title": "Token bütçesi",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.checkpoint",
+        "title": "Git kontrol noktası",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.worktree",
+        "title": "Görev dalını aç",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.merge",
+        "title": "Kabul edilen dalı birleştir",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.parallel",
+        "title": "Sprint görevlerini paralel çalıştır",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.design",
+        "title": "Tasarım ayarları",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "pm.undock",
+          "when": "pm.docked"
+        },
+        {
+          "command": "pm.planChat",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.native",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.conversation",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.repair",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.installHooks",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.removeHooks",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.installMcp",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.removeMcp",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.bind",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.unbind",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.develop",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.reconnect",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.steer",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.interrupt",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.queue",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.resume",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.test",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.openThread",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.generate",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.checkpoint",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.worktree",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.merge",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.parallel",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.design",
+          "when": "isWorkspaceTrusted"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "pm.openInCodex",
+          "when": "view == pm.live && !pm.docked",
+          "group": "navigation@1"
+        },
+        {
+          "command": "pm.undock",
+          "when": "view == pm.codex || view == pm.codexPrimary",
+          "group": "navigation@1"
+        },
+        {
+          "command": "pm.add",
+          "when": "view == pm.tree",
+          "group": "navigation@1"
+        },
+        {
+          "command": "pm.filter",
+          "when": "view == pm.tree",
+          "group": "navigation@2"
+        },
+        {
+          "command": "pm.refresh",
+          "when": "view == pm.tree",
+          "group": "navigation@3"
+        },
+        {
+          "command": "pm.archives",
+          "when": "view == pm.tree",
+          "group": "options"
+        },
+        {
+          "command": "pm.clear",
+          "when": "view == pm.tree",
+          "group": "options"
+        },
+        {
+          "command": "pm.diagnose",
+          "when": "view == pm.tree",
+          "group": "hooks"
+        },
+        {
+          "command": "pm.installHooks",
+          "when": "view == pm.tree && isWorkspaceTrusted",
+          "group": "hooks"
+        },
+        {
+          "command": "pm.removeHooks",
+          "when": "view == pm.tree && isWorkspaceTrusted",
+          "group": "hooks"
+        },
+        {
+          "command": "pm.unassigned",
+          "when": "view == pm.tree",
+          "group": "navigation@4"
+        },
+        {
+          "command": "pm.installMcp",
+          "when": "view == pm.tree && isWorkspaceTrusted",
+          "group": "mcp"
+        },
+        {
+          "command": "pm.removeMcp",
+          "when": "view == pm.tree && isWorkspaceTrusted",
+          "group": "mcp"
+        },
+        {
+          "command": "pm.import",
+          "when": "view == pm.tree",
+          "group": "navigation@0"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "pm.native",
+          "when": "view == pm.tree && viewItem == task && isWorkspaceTrusted",
+          "group": "inline"
+        },
+        {
+          "command": "pm.conversation",
+          "when": "view == pm.tree && viewItem == task && isWorkspaceTrusted",
+          "group": "codex"
+        },
+        {
+          "command": "pm.openInCodex",
+          "when": "view == pm.tree",
+          "group": "1_plan@0"
+        },
+        {
+          "command": "pm.add",
+          "when": "view == pm.tree && viewItem != task",
+          "group": "inline"
+        },
+        {
+          "command": "pm.edit",
+          "when": "view == pm.tree && viewItem != project",
+          "group": "inline"
+        },
+        {
+          "command": "pm.status",
+          "when": "view == pm.tree && viewItem == task",
+          "group": "1_plan"
+        },
+        {
+          "command": "pm.move",
+          "when": "view == pm.tree && viewItem != project",
+          "group": "1_plan"
+        },
+        {
+          "command": "pm.details",
+          "when": "view == pm.tree",
+          "group": "1_plan"
+        },
+        {
+          "command": "pm.archive",
+          "when": "view == pm.tree && viewItem != project",
+          "group": "2_archive"
+        },
+        {
+          "command": "pm.assign",
+          "when": "view == pm.tree && viewItem == task",
+          "group": "2_hook"
+        },
+        {
+          "command": "pm.steps",
+          "when": "view == pm.tree && viewItem == sprint",
+          "group": "2_hook"
+        },
+        {
+          "command": "pm.bind",
+          "when": "view == pm.tree && viewItem == task && isWorkspaceTrusted",
+          "group": "3_chat"
+        },
+        {
+          "command": "pm.unbind",
+          "when": "view == pm.tree && viewItem == task && isWorkspaceTrusted",
+          "group": "3_chat"
+        },
+        {
+          "command": "pm.chat",
+          "when": "view == pm.tree && viewItem == task",
+          "group": "3_chat"
+        },
+        {
+          "command": "pm.complete",
+          "when": "view == pm.tree && viewItem == task",
+          "group": "1_plan"
+        },
+        {
+          "command": "pm.start",
+          "when": "view == pm.tree && viewItem == task",
+          "group": "1_plan"
+        },
+        {
+          "command": "pm.dependencies",
+          "when": "view == pm.tree && viewItem == task",
+          "group": "1_plan"
+        },
+        {
+          "command": "pm.develop",
+          "when": "view == pm.tree && viewItem == task && isWorkspaceTrusted",
+          "group": "0_run"
+        },
+        {
+          "command": "pm.steer",
+          "when": "view == pm.tree && viewItem == task && isWorkspaceTrusted",
+          "group": "0_run"
+        },
+        {
+          "command": "pm.interrupt",
+          "when": "view == pm.tree && viewItem == task && isWorkspaceTrusted",
+          "group": "0_run"
+        },
+        {
+          "command": "pm.reconnect",
+          "when": "view == pm.tree && viewItem == task && isWorkspaceTrusted",
+          "group": "0_run"
+        },
+        {
+          "command": "pm.queue",
+          "when": "view == pm.tree && viewItem == sprint && isWorkspaceTrusted",
+          "group": "inline"
+        },
+        {
+          "command": "pm.pause",
+          "when": "view == pm.tree && viewItem == sprint",
+          "group": "0_run"
+        },
+        {
+          "command": "pm.resume",
+          "when": "view == pm.tree && viewItem == sprint && isWorkspaceTrusted",
+          "group": "0_run"
+        },
+        {
+          "command": "pm.test",
+          "when": "view == pm.tree && viewItem == task && isWorkspaceTrusted",
+          "group": "0_run"
+        },
+        {
+          "command": "pm.diff",
+          "when": "view == pm.tree && viewItem == task",
+          "group": "0_run"
+        },
+        {
+          "command": "pm.history",
+          "when": "view == pm.tree && viewItem == project",
+          "group": "4_history"
+        },
+        {
+          "command": "pm.clearHistory",
+          "when": "view == pm.tree && viewItem == project",
+          "group": "4_history"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Plan Manager",
+      "properties": {
+        "planManager.codexModel": {
+          "type": "string",
+          "scope": "application",
+          "default": "",
+          "description": "Plan üretimi ve yeni Codex turları için model. default ile CLI ayarını zorla. Boşsa gpt-6.3-astra yapılandırmasında mevcutsa gpt-6-luna kullanılır."
+        },
+        "planManager.approvalTimeoutSeconds": {
+          "type": "integer",
+          "scope": "application",
+          "default": 0,
+          "minimum": 0,
+          "maximum": 86400,
+          "description": "Codex dosya ve komut izinleri için bekleme süresi. 0, yanıtınızı bekler. Süre dolarsa istek reddedilir. Yeni oturumlarda uygulanır."
+        },
+        "planManager.unassignedLimit": {
+          "type": "integer",
+          "scope": "application",
+          "default": 10000,
+          "minimum": 100,
+          "maximum": 100000,
+          "description": "Saklanacak atanmamış olay sayısı."
+        }
+      }
+    },
+    "keybindings": [
+      {
+        "command": "pm.details",
+        "key": "alt+enter",
+        "when": "focusedView == pm.tree && listFocus"
+      },
+      {
+        "command": "pm.edit",
+        "key": "f2",
+        "when": "focusedView == pm.tree && listFocus"
+      },
+      {
+        "command": "pm.navigator",
+        "key": "ctrl+k ctrl+p",
+        "mac": "cmd+k cmd+p",
+        "when": "focusedView == pm.tree && listFocus"
+      }
+    ]
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "npm run build && node --test test/*.test.cjs",
+    "package": "npm run build && vsce package --no-dependencies --allow-missing-repository --skip-license --out codex-plan-manager.vsix",
+    "test:host": "npm run package && node test/host.cjs",
+    "test:visual": "npm run build && node test/visual.cjs",
+    "test:hooks": "npm run build && node test/live-hooks.cjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "@types/vscode": "1.120.0",
+    "@vscode/vsce": "4.1.1",
+    "playwright-core": "^1.58.2",
+    "prettier": "^3.10.3",
+    "typescript": "~5.9.3"
+  }
+}
