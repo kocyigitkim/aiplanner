@@ -10,7 +10,7 @@
 
 Sol tarafta **proje → faz → sprint → görev** sırasını izleyin. Bir görev seçtiğinizde sağda o görevin adımları ve kabul kriterleri açılır.
 
-![Plan Manager sol panelinde Kitaplık fazı, Sprint 10 ve yedi görev. Sağda seçili Notlarda arama yap görevinin ayrıntıları.](assets/panel.jpg)
+![Plan Manager sol panelinde Kitaplık fazı, Sprint 10 ve yedi görev. Sağda seçili Notlarda ara görevinin kabul kriterleri ve çalışma geçmişi.](assets/panel.jpg)
 
 Bu örnekte sprintin **7 görevinden 2’si** tamamlandı. Seçili görevdeki **%50** ise o görevin iki adımından birinin bittiğini gösteriyor.
 
@@ -18,9 +18,9 @@ Bu örnekte sprintin **7 görevinden 2’si** tamamlandı. Seçili görevdeki **
 
 Okuma uygulamanıza arama eklediğinizi düşünün. Kullanıcı “izmir” yazdığında “İzmir” geçen notları bulmalı. Aramayı temizlediğinde bütün kayıtlar geri gelmeli. Bu iki davranışı görevin kabul kriterlerine yazın.
 
-![Örnek görev iki aşamada gösteriliyor. Solda arama görevinin iki adımından biri bitti. Sağda iki kabul kriteri de kanıtlarıyla doğrulandı.](assets/workflow.jpg)
+![Notlarda ara görevinin kabul kriterleri çalışırken 0/2, kanıtlar eklendikten sonra 2/2.](assets/workflow.jpg)
 
-*Okuma Rafı örneği · Eklentinin açık ve koyu tema görünümleri, örnek verilerle hazırlanmıştır.*
+*Görseller, AIPlanner 0.9.0 kurulu VS Code’da örnek bir Okuma Rafı sprintinden alınan ekran görüntüleridir. İlgili paneller okunabilirlik için kırpılıp yan yana yerleştirildi.*
 
 1. **Planı oluşturun.** “Notlarda Türkçe arama ve sonuç sayacı ekle” gibi bir hedefle **AI planı üret** seçeneğini açın. Fazları, sprintleri ve görev bağımlılıklarını gözden geçirip taslağı onaylayın.
 2. **Görevi başlatın.** Codex veya Claude Code seçin. Mevcut bileşenleri korumak için **Tasarım · Strict** altında proje kurallarını belirleyin.
@@ -38,6 +38,8 @@ VS Code **1.120.0 veya üzeri** gerekir. Yerel plan oluşturmak, düzenlemek ve 
 3. Yerel proje klasörünü açın. Etkinlik çubuğundan **Plan Manager** simgesini seçin.
 
 ### Yapay zekâ bağlantıları
+
+![VS Code görev ekranında Resmi Codex sohbetinde çalış, Claude Code ile çalıştır ve App Server ile çalıştır düğmeleri](assets/launch.jpg)
 
 | Araç | Nasıl başlarım? |
 | --- | --- |
