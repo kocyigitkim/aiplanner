@@ -23,6 +23,14 @@
     }
   }
   window.addEventListener('resize', fitToolbar)
+  function inspectTask(id) {
+    const panels = main.querySelectorAll('[data-inspector]')
+    if (!panels.length) return false
+    for (const panel of panels) panel.hidden = panel.dataset.inspector !== id
+    for (const ticket of main.querySelectorAll('.ticket[aria-pressed]'))
+      ticket.setAttribute('aria-pressed', String(ticket.dataset.target === id))
+    return true
+  }
   function filterBoard(input) {
     const term = input.value
       .trim()
@@ -38,6 +46,8 @@
       lane.hidden = !count
       lane.querySelector('.laneCount').textContent = String(count)
     }
+    if (!main.querySelector('.ticket[aria-pressed=true]:not([hidden])'))
+      inspectTask(main.querySelector('.ticket:not([hidden])')?.dataset.target)
     main.querySelector('.noResults').hidden = !!main.querySelector('.ticket:not([hidden])')
   }
   main.addEventListener('input', (e) => {
@@ -80,6 +90,19 @@
       const follows =
         !previous || previous.scrollHeight - previous.clientHeight - previous.scrollTop < 24
       const focused = document.activeElement
+      const motion =
+        !changed &&
+        !document.body.classList.contains('vscode-reduce-motion') &&
+        !matchMedia('(prefers-reduced-motion: reduce)').matches
+      const before = new Map()
+      if (motion && main.querySelectorAll('.ticket').length <= 200) {
+        for (const card of main.querySelectorAll('.ticket:not([hidden])')) {
+          before.set(card.dataset.target, {
+            tone: card.className,
+            rect: card.getBoundingClientRect(),
+          })
+        }
+      }
       const expanded = new Map([...main.querySelectorAll('details')].map((el) => [el.id, el.open]))
       const template = document.createElement('template')
       template.innerHTML = data.html
@@ -101,6 +124,7 @@
           if (expanded.has(row.id)) row.open = expanded.get(row.id)
       }
       const header = main.querySelector('header')
+      const selection = !changed && main.querySelector('.ticket[aria-pressed=true]')?.dataset.target
       const nextHeader = next.querySelector('header')?.outerHTML
       if (!changed && header && nextHeader === headerHtml) {
         next.firstElementChild.remove()
@@ -111,6 +135,13 @@
         main.replaceChildren(next)
         fitToolbar()
       }
+      if (
+        selection &&
+        Array.from(main.querySelectorAll('[data-inspector]')).some(
+          (p) => p.dataset.inspector === selection,
+        )
+      )
+        inspectTask(selection)
       const currentSearch = main.querySelector('input[type=search]')
       if (!changed && search && currentSearch) {
         currentSearch.value = search.value
@@ -120,6 +151,26 @@
           currentSearch.setSelectionRange(search.selectionStart, search.selectionEnd)
         }
       }
+      if (before.size)
+        for (const card of main.querySelectorAll('.ticket:not([hidden])')) {
+          const previous = before.get(card.dataset.target)
+          if (!previous || previous.tone === card.className) continue
+          const now = card.getBoundingClientRect()
+          const x = previous.rect.left - now.left,
+            y = previous.rect.top - now.top
+          if (Math.abs(y) < innerHeight && Math.abs(x) < innerWidth)
+            card.animate(
+              [
+                {
+                  transform: 'translate(' + x + 'px,' + y + 'px)',
+                  opacity: 0.6,
+                },
+                { transform: 'none', opacity: 1 },
+              ],
+              { duration: 180, easing: 'ease-out' },
+            )
+          if (focused?.dataset.target === card.dataset.target) card.focus({ preventScroll: true })
+        }
       key = data.key
       const graph = main.querySelector('#graph')
       if (graph?.open) drawGraph(graph)
@@ -220,7 +271,11 @@
     const persist = () =>
       api.setState?.({
         layouts: [
-          { key, scale, points: [...positions].filter(([id]) => nodes.has(id)) },
+          {
+            key,
+            scale,
+            points: [...positions].filter(([id]) => nodes.has(id)),
+          },
           ...cache()
             .filter((x) => x.key !== key)
             .slice(0, 11),
@@ -229,18 +284,19 @@
     if (layouts.size > 12) layouts.delete(layouts.keys().next().value)
     layouts.set(key, positions)
     const rows = new Map()
+    const columns = Math.max(1, Math.floor(svg.parentElement.clientWidth / 236))
     for (const n of nodes.values()) {
       const r = rows.get(n.depth) || 0
       rows.set(n.depth, r + 1)
-      n.x = 16 + n.depth * 236
-      n.y = 12 + r * 84
+      n.x = 16 + (edges.length ? n.depth : r % columns) * 236
+      n.y = 12 + (edges.length ? r : Math.floor(r / columns)) * 84
       Object.assign(n, positions.get(n.id))
     }
     function fit() {
-      let w = 400,
+      let w = 216,
         h = 180
       for (const n of nodes.values()) {
-        w = Math.max(w, n.x + 230)
+        w = Math.max(w, n.x + 200)
         h = Math.max(h, n.y + 100)
       }
       svg.setAttribute('viewBox', '0 0 ' + w + ' ' + h)
@@ -252,6 +308,7 @@
         fill: 'none',
         stroke: 'currentColor',
         'stroke-width': 1.6,
+        'data-state': a.state,
         'marker-end': 'url(#tip)',
       })
       const update = () =>
@@ -303,6 +360,7 @@
         tabindex: 0,
         role: 'button',
         'data-graph-id': n.id,
+        'data-state': n.state,
         'aria-label': n.label + ' · ' + n.state,
       }))
       const move = () => {
@@ -386,6 +444,7 @@
   )
   main.addEventListener('click', (e) => {
     const b = e.target.closest('button[data-action]')
+    if (b?.matches('.ticket[aria-pressed]') && inspectTask(b.dataset.target)) return
     if (b?.closest('.period')) {
       const row = b.closest('.period'),
         [start, end] = row.querySelectorAll('input')
@@ -399,7 +458,12 @@
       })
       return
     }
-    if (b) api.postMessage({ key, action: b.dataset.action, target: b.dataset.target })
+    if (b)
+      api.postMessage({
+        key,
+        action: b.dataset.action,
+        target: b.dataset.target,
+      })
   })
   api.postMessage({ action: 'ready' })
 })()

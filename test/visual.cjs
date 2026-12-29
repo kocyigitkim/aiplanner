@@ -39,6 +39,7 @@ async function main() {
             '</main></body>',
         )
         await page.addStyleTag({ path: 'media/screen.css' })
+        await page.addStyleTag({ path: 'media/compact.css' })
         await page.keyboard.press('Tab')
         const data = await page.evaluate(() => {
           const el = document.activeElement,
@@ -69,7 +70,9 @@ async function main() {
         // Let Chromium paint the new viewport and keyboard focus before capture.
         await page.evaluate(async () => {
           await document.fonts.ready
-          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
+          await new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          )
         })
         const name = theme + '-' + width + '.png',
           file = dir + '/' + name,
@@ -223,6 +226,24 @@ async function graphTest(page, html) {
     await page.locator('#graph>summary').click()
     await page.locator('#graph svg g').first().waitFor()
   }
+  await frame('selection')
+  const tickets = page.locator('.ticket[aria-pressed]')
+  await tickets.nth(1).click()
+  const active = page.locator('[data-inspector]:not([hidden])')
+  assert.equal(
+    await active.getAttribute('data-inspector'),
+    await tickets.nth(1).getAttribute('data-target'),
+  )
+  const filter = page.locator('input[type=search]')
+  await filter.fill('Klavye')
+  assert.equal(
+    await active.getAttribute('data-inspector'),
+    await tickets.nth(2).getAttribute('data-target'),
+  )
+  await filter.fill('no-such-task')
+  assert.equal(await active.count(), 0)
+  await filter.fill('')
+  assert.equal(await active.count(), 1)
   await open('a')
   const svg = page.locator('#graph svg'),
     first = svg.locator('g').first()

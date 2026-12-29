@@ -150,7 +150,8 @@ export function graph(
   return (
     '<details id="graph"><summary>Dependency graph · ' +
     links.length +
-    ' links</summary><p class="meta">Drag a box to move it. Select the prerequisite first. Then select the dependent task. Repeat the sequence to remove the link.</p><div class="graphTools"><button aria-label="Zoom out" data-tool="minus">−</button><button aria-label="Zoom in" data-tool="plus">+</button><button data-tool="reset">Reset layout</button><span role="status"></span></div><div class="canvas"><svg aria-label="Task graph"></svg></div><div hidden>' +
+    (links.length === 1 ? ' link' : ' links') +
+    '</summary><p class="meta">Drag a box to move it. Select the prerequisite first. Then select the dependent task. Repeat the sequence to remove the link.</p><div class="graphTools"><button aria-label="Zoom out" data-tool="minus">−</button><button aria-label="Zoom in" data-tool="plus">+</button><button data-tool="reset">Reset layout</button><span role="status"></span></div><div class="canvas"><svg aria-label="Task graph"></svg></div><div hidden>' +
     Array.from(ids)
       .map((id) => {
         const i = byId.get(id)!

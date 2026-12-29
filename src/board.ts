@@ -1,6 +1,6 @@
 import { graph, roadmap } from './roadmap'
 import { Store, Item, statuses } from './store'
-import { plan, Run, acceptanceText, evidenceText } from './tasks'
+import { plan, ready, criteria, Run, acceptanceText, evidenceText } from './tasks'
 import { esc, button } from './screen'
 
 export function snapshot(s: Store, root: Item) {
@@ -42,7 +42,18 @@ export function snapshot(s: Store, root: Item) {
     )
 
     .reduce((sum, a) => sum + Number(a.summary), 0)
-  return { byId, all, rows, runs, last, links, tokens, eta, done: completed.length, total }
+  return {
+    byId,
+    all,
+    rows,
+    runs,
+    last,
+    links,
+    tokens,
+    eta,
+    done: completed.length,
+    total,
+  }
 }
 export function report(s: Store, root: Item) {
   const { rows, runs, tokens, done, total } = snapshot(s, root)
@@ -100,7 +111,7 @@ export function report(s: Store, root: Item) {
   return lines.join('\n')
 }
 export function board(s: Store, root: Item) {
-  const { byId, rows, links, done, eta, tokens, runs } = snapshot(s, root)
+  const { byId, rows, links, done, eta, tokens, runs, last } = snapshot(s, root)
   const schedule = roadmap(s, root, Array.from(byId.values()))
   if (!rows.length) return schedule ? '<section class="pmboard">' + schedule + '</section>' : ''
   const title = (id: string) =>
@@ -149,46 +160,126 @@ export function board(s: Store, root: Item) {
         .join('') +
       '</details>'
     : ''
+  const waiting = new Set(
+    [...new Set(links.map((l) => l.task))].filter(
+      (id) => byId.get(id)?.status === 'pending' && !ready(s, id),
+    ),
+  )
   const lanes = [
-    ['Queue', 'pending'],
+    ['Waiting for prerequisites', 'waiting'],
+    ['Ready', 'pending'],
     ['In progress', 'running'],
-    ['Review', 'review'],
+    ['In review', 'review'],
     ['Blocked', 'blocked'],
     ['Failed', 'failed'],
-    ['Cancel', 'cancelled'],
-    ['Done', 'done'],
+    ['Canceled', 'cancelled'],
+    ['Complete', 'done'],
   ]
+  const selected =
+    root.kind === 'sprint' && rows.length <= 60
+      ? (rows.find((t) => t.status === 'running') ?? rows[0])
+      : undefined
+  const verified = new Set(
+    selected
+      ? s
+          .all<{ task: string; criterion: string }>(
+            'SELECT task,criterion FROM proofs WHERE task IN (SELECT value FROM json_each(?))',
+            JSON.stringify(rows.map((t) => t.id)),
+          )
+          .map((p) => JSON.stringify([p.task, p.criterion]))
+      : [],
+  )
+  const preview = selected
+    ? rows
+        .map((t) => {
+          const run = last.get(t.id)
+          const checks = criteria(t)
+            .map(
+              (c) =>
+                '<li><span class="proof">' +
+                (verified.has(JSON.stringify([t.id, c]))
+                  ? '✓<span class="sr">Verified</span>'
+                  : '○<span class="sr">Pending</span>') +
+                '</span>' +
+                esc(c) +
+                '</li>',
+            )
+            .join('')
+          const fields = (t.description || '')
+            .split('\n')
+            .filter((l) => /^(Decision|Expected files|Technical requirements) · /.test(l))
+          return (
+            '<div class="inspector" data-inspector="' +
+            esc(t.id) +
+            '"' +
+            (selected === t ? '' : ' hidden') +
+            '><div><h2>Acceptance criteria</h2><ul>' +
+            (checks || '<li>No criteria recorded.</li>') +
+            '</ul>' +
+            fields
+              .map(
+                (l, index) =>
+                  '<details id="field-' +
+                  esc(t.id) +
+                  '-' +
+                  index +
+                  '"><summary>' +
+                  esc(l.split(' · ')[0]) +
+                  '</summary>' +
+                  esc(l.slice(l.indexOf(' · ') + 3)) +
+                  '</details>',
+              )
+              .join('') +
+            '</div><div><h2>Activity</h2><p>' +
+            (run
+              ? esc(run.source) +
+                ' · ' +
+                esc(run.result || 'In progress') +
+                '<br>' +
+                esc(new Date(run.started).toLocaleString('en-GB'))
+              : 'No runs yet.') +
+            '</p>' +
+            button('locate', 'Open task', 'quiet', t.id) +
+            '</div></div>'
+          )
+        })
+        .join('')
+    : ''
   const columns = lanes
     .map(([label, ...keys]) => {
-      const cards = rows.filter((t) => keys.includes(t.status))
+      const cards = rows.filter((t) => keys.includes(waiting.has(t.id) ? 'waiting' : t.status))
       if (!cards.length) return ''
       return (
-        '<div><b><span>' +
+        '<div data-tone="' +
+        keys[0] +
+        '"><b><span>' +
         label +
-        '</span> · <span class="laneCount">' +
+        '</span><span class="laneCount">' +
         cards.length +
         '</span></b>' +
         cards
           .map((t) =>
-            button('locate', t.title, 'ticket ' + t.status, t.id).replace(
-              '</button>',
-              '<small>' +
-                statuses[t.status] +
-                ' · Runs ' +
-                (counts.get(t.id) ?? 0) +
-                '</small></button>',
-            ),
+            button('locate', t.title, 'ticket ' + t.status, t.id)
+              .replace(
+                '<button ',
+                selected ? '<button aria-pressed="' + (t === selected) + '" ' : '<button ',
+              )
+              .replace(
+                '</button>',
+                '<small>' +
+                  (waiting.has(t.id) ? 'Waiting' : statuses[t.status]) +
+                  '</small></button>',
+              ),
           )
           .join('') +
         '</div>'
       )
     })
     .join('')
-  const timeline = runs
-    .slice(0, 20)
+  const timeline = recent
     .map(
       (r) =>
-        '<li><time>' +
+        `<li class="timeRow" data-tone="${r.ended ? (r.result === 'failed' ? 'failed' : 'closed') : 'running'}"><svg width="100%" height="12" viewBox="0 0 1000 12" preserveAspectRatio="none" aria-hidden="true"><rect rx="5" x="${Math.min(994, ((r.started - from) * 1000) / (until - from))}" width="${Math.max(6, (((r.ended ?? until) - r.started) * 1000) / (until - from))}" height="12"/></svg><time>` +
         esc(new Date(r.started).toLocaleString('en-US')) +
         '</time> · ' +
         title(r.task) +
@@ -216,7 +307,7 @@ export function board(s: Store, root: Item) {
     done +
     '/' +
     rows.length +
-    '</h2><progress max="' +
+    '</h2><progress aria-label="Completed tasks" max="' +
     rows.length +
     '" value="' +
     done +
@@ -224,19 +315,21 @@ export function board(s: Store, root: Item) {
     [
       eta !== null && done < rows.length ? 'Estimated time left ' + eta + ' min' : '',
       tokens ? tokens.toLocaleString('en-US') + ' reported tokens' : '',
-      retries ? retries + ' tekrar' : '',
+      retries ? retries + ' retries' : '',
       failed ? failed + ' failed runs' : '',
     ]
       .filter(Boolean)
       .join(' · ') +
     '</p>' +
     focus +
+    '<input type="search" aria-label="Board filter" placeholder="Filter tasks…"><p class="noResults" role="status" hidden>No tasks match the filter.</p><div class="lanes">' +
+    columns +
+    '</div>' +
+    preview +
     schedule +
     graph(rows, byId, links) +
     chart +
-    '<input type="search" aria-label="Board filter" placeholder="Filter tasks…"><p class="noResults" role="status" hidden>No tasks match the filter.</p><div class="lanes">' +
-    columns +
-    '</div><details id="timeline"><summary>Timeline</summary><ol>' +
+    '<details id="timeline"><summary>Timeline</summary><ol>' +
     timeline +
     '</ol></details>' +
     (edges

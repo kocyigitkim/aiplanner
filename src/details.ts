@@ -99,7 +99,7 @@ function children(s: Store, i: Item) {
   const stats = i.kind === 'sprint' ? summarize(s, i) : undefined
   const summary = stats
     ? [
-        stats.blocked ? `${stats.blocked} engelli` : '',
+        stats.blocked ? `${stats.blocked} blocked` : '',
         stats.tests ? `${stats.passed}/${stats.tests} tests passed` : '',
       ]
         .filter(Boolean)
@@ -143,7 +143,7 @@ export function details(
   const design = setting(s, i.id, 'designBrief')
   const toolsBar = focusedRun
     ? ''
-    : '<nav class="studio">' +
+    : '<details id="tools"><summary>Project tools</summary><nav class="studio">' +
       button('navigator', 'Find task') +
       (trusted ? button('design', 'Design · ' + designMode(s, i.project)) : '') +
       (trusted ? button('generate', 'Generate plan') : '') +
@@ -151,7 +151,7 @@ export function details(
       (limits
         ? button(
             'budget',
-            limits.used.toLocaleString('en-US') + ' / ' + (limits.limit || '∞') + ' token',
+            limits.used.toLocaleString('en-US') + ' / ' + (limits.limit || '∞') + ' tokens',
           )
         : '') +
       (trusted && i.kind === 'sprint' ? button('parallel', 'Run in parallel') : '') +
@@ -161,7 +161,10 @@ export function details(
           ? button('worktree', 'Open task branch') +
             (i.status === 'done' && !setting(s, i.id, 'merged') ? button('merge', 'Merge') : '')
           : button('checkpoint', 'Git checkpoint')) +
-      '</nav>' +
+      '</nav></details>' +
+      (limits?.limit
+        ? `<div class="meter">Token budget <progress aria-label="Token budget" value="${Number(limits.used)}" max="${Number(limits.limit)}"></progress></div>`
+        : '') +
       (design
         ? '<details id="design"><summary>Approved design</summary><pre>' +
           esc(design) +
@@ -206,9 +209,9 @@ export function details(
       head +
       toolsBar +
       summary +
-      '<div class="workspace"><aside>' +
-      children(s, i) +
-      '</aside>' +
+      (i.kind === 'sprint'
+        ? '<div class="sprint">'
+        : '<div class="workspace"><aside>' + children(s, i) + '</aside>') +
       board(s, i) +
       '</div>'
     )
@@ -253,9 +256,9 @@ export function details(
       ? evidenceText(checks[0], proofs[checks[0]])
       : ''
   const list = checks
-    .map((c) => {
+    .map((c, index) => {
       const ok = Object.hasOwn(proofs, c)
-      return `<li>${mark(ok ? 'done' : 'pending')}<div><span class="sr">${ok ? 'Verified' : 'Pending'} </span>${esc(c)}${ok && !shared ? `<p class="meta">${esc(evidenceText(c, proofs[c]))}</p>` : ''}</div></li>`
+      return `<li>${mark(ok ? 'done' : 'pending')}<div><span class="sr">${ok ? 'Verified' : 'Pending'} </span>${esc(c)}${ok && !shared ? `<details id="evidence-${index}"><summary>Evidence</summary><p class="meta">${esc(evidenceText(c, proofs[c]))}</p></details>` : ''}</div></li>`
     })
     .join('')
   const outputBlock = output
@@ -273,6 +276,22 @@ export function details(
       suggested.map((x) => '<p>' + esc(x.name) + ' passed · ' + x.duration + ' ms</p>').join('') +
       '</section>'
     : ''
+  const changePreview =
+    trusted && !focusedRun && live?.diff && live.runId === runs[0]?.id
+      ? `<section class="changes"><h2>Changes</h2><pre tabindex="0">${live.diff
+          .slice(0, 6000)
+          .split('\n')
+          .slice(0, 32)
+          .map(
+            (line) =>
+              '<span class="' +
+              (line.startsWith('+') ? 'plus' : line.startsWith('-') ? 'minus' : 'context') +
+              '">' +
+              esc(line) +
+              '</span>',
+          )
+          .join('\n')}</pre>${button('diff', 'Show changes')}</section>`
+      : ''
   const criteriaBlock = checks.length
     ? `<section><h2>Acceptance criteria <span class="fraction">${verified}/${checks.length}</span></h2><ul>${list}</ul>${shared ? `<p class="meta">Shared evidence · ${esc(shared)}</p>` : ''}</section>`
     : !focusedRun
@@ -310,6 +329,7 @@ export function details(
     outputBlock +
     proposal +
     criteriaBlock +
+    changePreview +
     fileBlock +
     '</div><div>' +
     historyBlock +
