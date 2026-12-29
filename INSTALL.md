@@ -4,7 +4,7 @@
 
 Use VS Code 1.120.0 or later. You can make a local plan without an AI account.
 
-The installation images show VS Code on macOS. Some images show version 0.9.0. For an existing installation, see [Upgrade to version 0.10.5](#upgrade-to-version-0105).
+The screenshots show VS Code on macOS. Select an image to open a larger view. For an existing installation, see [Upgrade to version 0.10.5](#upgrade-to-version-0105).
 
 To open the Command Palette, press **Command + Shift + P** on macOS. On Windows or Linux, press **Ctrl + Shift + P**.
 
@@ -267,11 +267,14 @@ Open a project folder that you trust. You can inspect records without an AI acco
 2. In **Development Plan**, select a task in the correct project.
 3. Expand **Project Memory** below the plan.
 4. Expand **Task history**.
+
+![The Project Memory panel shows one task history record and the other record categories.](assets/memory-tree.jpg)
+
 5. Select a record. Make sure that the task title in **Memory details** is correct.
 
-![Project Memory below Development Plan in the Okuma Rafı window. The selected Sprint 11 record shows the objective, task rules, and acceptance criteria.](assets/project-memory.jpg)
+![The Sprint 11 record shows the objective, technical requirements, decision, reason, and alternative.](assets/project-memory.jpg)
 
-The number beside a category shows the number of records that match the current filters. A new project can have zero records. Start a planned task to record a new run. To use earlier runs, import the task history.
+The number beside each category shows how many records match the filters. A new project can have zero records. Start a planned task to record a new run. To use earlier runs, import the task history.
 
 ### Import history or scan files
 
@@ -332,7 +335,7 @@ To remove the search and state filters, run **Plan Manager: Clear memory filters
 6. Select **Report actions** to open a related file or task.
 7. Compare the current task rules with the proposed change. Select the regression tests that you must run.
 
-![The live Sprint 11 impact report identifies the same test file in the plan and the run. It also shows the two previous test results.](assets/impact-analysis.jpg)
+![The report shows Medium risk, the test file, and both test results.](assets/impact-analysis.jpg)
 
 ### Interpret the risk level
 
@@ -373,7 +376,7 @@ The extension saves the request separately. It does not edit the selected tasks.
 4. If all criteria are satisfied, select **Accept with evidence** on the task. Enter the result for each criterion.
 5. Open the record again. Check the task status and the saved evidence.
 
-![The completed Sprint 11 record shows the three acceptance criteria and the results of the Chrome tests.](assets/memory-evidence.jpg)
+![The Sprint 11 record shows three acceptance criteria and the results of the Chrome tests.](assets/memory-evidence.jpg)
 
 The **Forecast** in the record applies to the start of the run. **Impact Analysis** uses the information available when you open the report. The two risk levels can differ.
 

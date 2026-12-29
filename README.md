@@ -10,13 +10,15 @@ AIPlanner shows the project plan, task progress, and test results in VS Code. Yo
 
 ## Project Memory
 
-Why did the team add a separate test? Which files did the task affect? What evidence shows that the change works?
+Use a task record to check a decision, the files it affected, and the test results.
 
-Open **Plan Manager → Project Memory → Task history**. Select a record to open **Memory details**. The screenshots below show Sprint 11 of the Okuma Rafı project in VS Code. The team accepted all 22 tasks.
+Open **Plan Manager → Project Memory → Task history**. Select a record to open **Memory details**. The example below shows a completed task from Sprint 11 of Okuma Rafı.
 
-![VS Code shows the completed Sprint 11 task, the Project Memory tree, and the recorded decision to add a separate test.](assets/project-memory.jpg)
+Select a report image to open a larger view.
 
-The team had a specific requirement. When a reader clears the title search, the reading status must stay active. An existing test checked both filters during a book edit. It did not check this operation separately.
+![Memory details show the decision to add a separate test, the reason, and the alternative.](assets/project-memory.jpg)
+
+When a reader clears the title search, the reading status filter must stay active. An existing test checked both filters during a book edit. It did not check this operation separately.
 
 The team added `tests/filter-reset.test.cjs`. The task rules prohibited changes to the interface and to existing files. After the run, the team compared the file changes with the original plan.
 
