@@ -6,6 +6,14 @@
 
 [**VSIX indir · v0.9.0**](https://github.com/kocyigitkim/aiplanner/releases/download/v0.9.0/codex-plan-manager-0.9.0.vsix)　·　[Kurulum](#kurulum)　·　[Sürüm notları](https://github.com/kocyigitkim/aiplanner/releases)
 
+## Geliştirme Planı paneli
+
+Sol tarafta **proje → faz → sprint → görev** sırasını izleyin. Bir görev seçtiğinizde sağda o görevin adımları ve kabul kriterleri açılır.
+
+![Plan Manager sol panelinde Kitaplık fazı, Sprint 10 ve yedi görev. Sağda seçili Notlarda arama yap görevinin ayrıntıları.](assets/panel.jpg)
+
+Bu örnekte sprintin **7 görevinden 2’si** tamamlandı. Seçili görevdeki **%50** ise o görevin iki adımından birinin bittiğini gösteriyor.
+
 ## Bir görev nasıl ilerler?
 
 Okuma uygulamanıza arama eklediğinizi düşünün. Kullanıcı “izmir” yazdığında “İzmir” geçen notları bulmalı. Aramayı temizlediğinde bütün kayıtlar geri gelmeli. Bu iki davranışı görevin kabul kriterlerine yazın.
