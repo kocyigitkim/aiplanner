@@ -2,15 +2,20 @@
 
 Plan a sprint with Codex or Claude Code. Follow each task in VS Code. Compare the test results with the acceptance criteria before you accept the work.
 
-[Download v0.10.10](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.10/codex-plan-manager-0.10.10.vsix) · [Install](INSTALL.md) · [Upgrade](INSTALL.md#upgrade-to-version-01010) · [Set up Codex](INSTALL.md#codex-cli) · [Set up Claude Code](INSTALL.md#claude-code)
+[Download v0.10.11](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.11/codex-plan-manager-0.10.11.vsix) · [Install](INSTALL.md) · [Upgrade](INSTALL.md#upgrade-to-version-01011) · [Set up Codex](INSTALL.md#codex-cli) · [Set up Claude Code](INSTALL.md#claude-code)
 
 ![VS Code shows the Okuma Rafı project tree and the two completed tasks in Sprint 12.](assets/sprint.png)
 
 [New chats](#continue-work-in-a-new-chat) · [Task requirements](#check-the-task-requirements) · [Sprint 13](#example-from-sprint-13) · [Project Memory](#project-memory) · [Impact Analysis](#impact-analysis) · [Change requests](#change-requests)
 
+## Changes in version 0.10.11
+
+- If one MCP task is active, **Codex Activity** shows its progress when you open another sprint. The editor keeps your selection.
+- Plan Manager reads the test result from the MCP review request. The assistant can omit the duplicate result in the evidence. Plan Manager still checks each acceptance criterion.
+
 ## Continue work in a new chat
 
-Version 0.10.10 adds project instructions for Codex and Claude Code. Open the project folder in VS Code. In the Command Palette, select **Plan Manager: Set up new chats**.
+Open the project folder in VS Code. In the Command Palette, select **Plan Manager: Set up new chats**.
 
 ![The VS Code Command Palette shows Plan Manager: Set up new chats as the first result.](assets/set-up-new-chats.png)
 
