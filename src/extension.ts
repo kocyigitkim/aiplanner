@@ -1,4 +1,5 @@
 import { checkEnglish } from './english'
+import { chatSetup } from './chatSetup'
 import { structured } from './planScope'
 import { registerMemoryView } from './memoryView'
 import { Changes } from './events'
@@ -607,6 +608,7 @@ export function activate(context: v.ExtensionContext) {
   context.subscriptions.push(ide(store, onItem, roots, showDetails, refresh))
   manage(context, store, onItem, refresh)
   roots()
+  chatSetup(context, store, folders, bus, onItem)
   const memoryView = registerMemoryView(context, store, folders, view, changed.event)
   observe(context, store, onItem, refresh)
   const waiting = roots().flatMap((p) =>

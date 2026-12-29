@@ -1004,3 +1004,49 @@ test('design review rejects with history then accepts only a verified matrix', a
   await call('complete', a)
   assert.equal(get(a).status, 'done')
 })
+
+test('Offer setup for an empty trusted folder and keep the workspace clean until approval.', async (t) => {
+  const { api, store, workspace } = await fixture(t)
+  const dir = path.dirname(process.env.CODEX_HOME)
+  const { chatSetup } = require(path.join(dir, 'out/chatSetup'))
+  const empty = path.join(dir, 'empty')
+  fs.mkdirSync(empty)
+  const project = store.project(empty, 'New project')
+  const folders = new Map([[project.id, empty]])
+  const state = new Map()
+  let changed
+  const bus = {
+    subscribe: (fn) => {
+      changed = fn
+      return { dispose() {} }
+    },
+  }
+  const commands = {}
+  const messages = []
+  api.workspace.textDocuments = []
+  api.window.showInformationMessage = async (message) => {
+    messages.push(message)
+  }
+  chatSetup(
+    {
+      subscriptions: [],
+      workspaceState: { get: (k) => state.get(k), update: (k, v) => state.set(k, v) },
+    },
+    store,
+    folders,
+    bus,
+    (id, f) => (commands[id] = f),
+  )
+  assert.equal(messages.length, 0)
+  api.workspace.isTrusted = true
+  changed()
+  changed()
+  assert.equal(messages.length, 1)
+  await commands.chatSetup(project)
+  assert.deepEqual(fs.readdirSync(empty), [])
+  api.window.showInformationMessage = async (_, options) =>
+    options?.modal ? 'Add instructions' : undefined
+  await commands.chatSetup(project)
+  assert.deepEqual(fs.readdirSync(empty).sort(), ['AGENTS.md', 'CLAUDE.md'])
+  assert.deepEqual(fs.readdirSync(workspace), [])
+})

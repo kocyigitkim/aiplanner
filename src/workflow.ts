@@ -1,8 +1,8 @@
-import { checkEnglish } from './english'
+import { checkEnglish, englishInstructions } from './english'
 import { planningInstructions, taskDescription } from './planScope'
 import { planningData, planImpact } from './planInputs'
 import { Store, Item, key, transaction } from './store'
-import { plan, dependencies, active } from './tasks'
+import { plan, nextTask, dependencies, active } from './tasks'
 import { pause } from './queue'
 import { report } from './board'
 import { randomUUID } from 'node:crypto'
@@ -147,13 +147,20 @@ export function versions(s: Store, p: string) {
 }
 export function workflow(s: Store, p: string, name: string, a: any): unknown {
   const get = (id: string) => s.get(p, id)
-  get(p)
-  if (name === 'get_context')
+  const project = get(p)
+  if (name === 'get_context') {
+    const items = plan(s, p)
+    const running = items.filter((i) => i.kind === 'task' && i.status === 'running')
+    const next = running.length ? null : nextTask(s, items)
+    const summary = ({ id, parent, title }: Item) => ({ id, sprint: parent, title })
     return {
+      project: { id: project.id, title: project.title },
+      mode: mode(s, p),
+      language: englishInstructions,
+      continuation: { active: running.map(summary), next: next && summary(next) },
       planning: planningData(s, p),
       planningInstructions,
-      mode: mode(s, p),
-      plan: plan(s, p),
+      plan: items,
       dependencies: scope(s, p).links,
       chats: s.all(
         'SELECT task,session,turn,started,result,source FROM runs JOIN items ON items.id=runs.task WHERE items.project=? ORDER BY started DESC LIMIT 50',
@@ -161,6 +168,7 @@ export function workflow(s: Store, p: string, name: string, a: any): unknown {
       ),
       requests: s.all('SELECT sprint FROM pm_requests WHERE project=?', p),
     }
+  }
   if (name === 'plan_history') return versions(s, p)
   if (name === 'sprint_report') {
     const i = get(a.id)
@@ -266,7 +274,7 @@ export function workflow(s: Store, p: string, name: string, a: any): unknown {
 export const workflowSpecs: Record<string, [string[], string]> = {
   get_context: [
     [],
-    'Read project mode, plan, conversation bindings and dependencies before starting work.',
+    'Call this tool first to continue a plan. Check continuation.active and continuation.next. Use Plan Manager for task selection. Do not use a Markdown backlog.',
   ],
   set_mode: [
     ['mode'],

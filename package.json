@@ -258,6 +258,18 @@
         "category": "Plan Manager"
       },
       {
+        "command": "pm.chatSetup",
+        "title": "Set up new chats",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.connectClaude",
+        "title": "Connect Claude Code to this project",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
         "command": "pm.installMcp",
         "title": "Install MCP server",
         "category": "Plan Manager",
@@ -511,6 +523,14 @@
           "when": "isWorkspaceTrusted"
         },
         {
+          "command": "pm.chatSetup",
+          "when": "isWorkspaceTrusted"
+        },
+        {
+          "command": "pm.connectClaude",
+          "when": "isWorkspaceTrusted"
+        },
+        {
           "command": "pm.installMcp",
           "when": "isWorkspaceTrusted"
         },
@@ -650,6 +670,16 @@
           "command": "pm.unassigned",
           "when": "view == pm.tree",
           "group": "navigation@4"
+        },
+        {
+          "command": "pm.chatSetup",
+          "when": "view == pm.tree && isWorkspaceTrusted",
+          "group": "mcp"
+        },
+        {
+          "command": "pm.connectClaude",
+          "when": "view == pm.tree && isWorkspaceTrusted",
+          "group": "mcp"
         },
         {
           "command": "pm.installMcp",
