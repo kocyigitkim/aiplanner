@@ -4,9 +4,9 @@
 
 AIPlanner shows the project plan, task progress, and test results in VS Code. You can use Codex or Claude Code to do a task. You decide when to accept the result.
 
-[Download v0.9.0](https://github.com/kocyigitkim/aiplanner/releases/download/v0.9.0/codex-plan-manager-0.9.0.vsix) · [Installation guide](INSTALL.md) · [Codex CLI](INSTALL.md#codex-cli) · [Claude Code](INSTALL.md#claude-code)
+[Download v0.9.1](https://github.com/kocyigitkim/aiplanner/releases/download/v0.9.1/codex-plan-manager-0.9.1.vsix) · [Installation guide](INSTALL.md) · [Codex CLI](INSTALL.md#codex-cli) · [Claude Code](INSTALL.md#claude-code)
 
-**About the screenshots.** The task screens show an English preview in VS Code with sample data. Version 0.9.0 has Turkish labels. The [installation guide](INSTALL.md#command-ids) gives the command IDs for this version.
+The task screens show sample data in VS Code.
 
 ## Find the next task
 

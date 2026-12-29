@@ -4,15 +4,15 @@
 
 Use VS Code 1.120.0 or later. You can make a local plan without an AI account.
 
-The installation screenshots show VS Code on macOS. The Plan Manager controls show an English preview. Version 0.9.0 has Turkish labels. Use the [command IDs](#command-ids) to identify the controls.
+The installation images show VS Code on macOS. Some images show version 0.9.0. Install version 0.9.1.
 
 To open the Command Palette, press **Command + Shift + P** on macOS. On Windows or Linux, press **Ctrl + Shift + P**.
 
 ## 1. Get the VSIX file
 
-[Download codex-plan-manager-0.9.0.vsix](https://github.com/kocyigitkim/aiplanner/releases/download/v0.9.0/codex-plan-manager-0.9.0.vsix).
+[Download codex-plan-manager-0.9.1.vsix](https://github.com/kocyigitkim/aiplanner/releases/download/v0.9.1/codex-plan-manager-0.9.1.vsix).
 
-If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/tag/v0.9.0), select the VSIX file under **Assets**. Do not select a source code archive.
+If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/tag/v0.9.1), select the VSIX file under **Assets**. Do not select a source code archive.
 
 ![The VSIX file in the VS Code Explorer](assets/download.jpg)
 
@@ -36,7 +36,7 @@ If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/
 4. Open **Extensions**.
 5. Enter `@installed Codex Plan Manager` in the search box.
 6. Select **Codex Plan Manager**.
-7. Make sure that **Version** is **0.9.0** and **Source** is **VSIX**.
+7. Make sure that **Version** is **0.9.1** and **Source** is **VSIX**.
 
 ![The extension details show version 0.9.0 and the VSIX source](assets/version.jpg)
 
@@ -48,14 +48,14 @@ If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/
 
 You can also use the command with the ID `pm.open`.
 
-![The Open plan command in the English preview](assets/open.jpg)
+![The Open plan command in VS Code](assets/open.jpg)
 
 4. Move the pointer to the project name.
 5. Select **+** to add a phase.
 6. Select **+** on the phase to add a sprint.
 7. Select **+** on the sprint to add a task.
 
-![The project tree and the selected task in the English preview](assets/panel.jpg)
+![The project tree and the selected task in VS Code](assets/panel.jpg)
 
 ## Prepare the terminal
 
@@ -182,7 +182,7 @@ Do not share the sign-in code or your account details.
 
 AIPlanner starts an MCP connection for this terminal session. Claude can read the project plan. The MCP connection permits changes only to the selected task. Claude Code controls file access separately.
 
-![The task controls for Claude Code and Codex in the English preview](assets/launch.jpg)
+![The task controls for Claude Code and Codex in VS Code](assets/launch.jpg)
 
 ## Make your first AI plan
 
