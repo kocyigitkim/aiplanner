@@ -22,6 +22,15 @@ export function executable(name: string) {
     const file = join(dir, name)
     if (existsSync(file)) return file
   }
+  if (name === 'claude') {
+    const file = join(
+      homedir(),
+      '.local',
+      'bin',
+      process.platform === 'win32' ? 'claude.exe' : 'claude',
+    )
+    if (existsSync(file)) return file
+  }
   throw Error(name + ' PATH içinde bulunamadı.')
 }
 export function trusted() {

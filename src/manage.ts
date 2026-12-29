@@ -1,6 +1,4 @@
 import { claudeArgs } from './claude'
-import { active, ready } from './tasks'
-import { mode } from './workflow'
 import { defaults, designFindings, audit, signature, currentDesign } from './standards'
 import { designMode } from './design'
 import { setting, set } from './studio'
@@ -9,6 +7,7 @@ import { git, managedHead, cleanHead } from './git'
 import * as v from 'vscode'
 import { join } from 'node:path'
 import {
+  realpathSync,
   existsSync,
   lstatSync,
   readdirSync,
@@ -20,9 +19,9 @@ import {
 import { Store, Item, key, permitted } from './store'
 import { home, trusted, executable, Register } from './observe'
 import { configure } from './mcp'
-import { recordImport } from './workflow'
+import { recordImport, mode } from './workflow'
 import { parsePlan, importPlan } from './import'
-import { note, criteria, dependencies, finish, plan, start } from './tasks'
+import { active, ready, note, criteria, dependencies, finish, plan, start } from './tasks'
 export function prompt(i: Item) {
   return [i.title, 'Görev ' + i.id, i.description, 'Kabul kriterleri', i.criteria].join('\n')
 }
@@ -31,9 +30,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
     trusted()
     const i = s.get(item.project, item.id)
     const folder = v.workspace.workspaceFolders?.find(
-      (f) =>
-        f.uri.scheme === 'file' &&
-        key(require('node:fs').realpathSync.native(f.uri.fsPath)) === i.project,
+      (f) => f.uri.scheme === 'file' && key(realpathSync.native(f.uri.fsPath)) === i.project,
     )
     if (!folder || i.kind !== 'task') throw Error('Açık projeden bir görev seçin.')
     if (
