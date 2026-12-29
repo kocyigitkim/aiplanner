@@ -4,7 +4,7 @@
 
 **Codex ve Claude Code ile çalışan ekipler için VS Code içinde sprint yönetimi.** Bir özellik fikrini görevlere ayırın, hangi işin neyi beklediğini görün ve her görevi test sonuçlarıyla teslim alın.
 
-[**VSIX indir · v0.9.0**](https://github.com/kocyigitkim/aiplanner/releases/download/v0.9.0/codex-plan-manager-0.9.0.vsix)　·　[Kurulum](#kurulum)　·　[Sürüm notları](https://github.com/kocyigitkim/aiplanner/releases)
+[**VSIX indir · v0.9.0**](https://github.com/kocyigitkim/aiplanner/releases/download/v0.9.0/codex-plan-manager-0.9.0.vsix)　·　[Görselli kurulum rehberi](KURULUM.md)　·　[Sürüm notları](https://github.com/kocyigitkim/aiplanner/releases)
 
 ## Geliştirme Planı paneli
 
@@ -28,6 +28,8 @@ Okuma uygulamanıza arama eklediğinizi düşünün. Kullanıcı “izmir” yaz
 4. **Sonucu doğrulayın.** **Test çalıştır** ile projenizin VS Code test görevini seçin. **Kanıtla tamamla** ile her kriterin karşısına sonucu kaydedin. Örneğin “Arama temizlenince beş kayıt yeniden listelendi.”
 
 ## Kurulum
+
+[**Adım adım görselli kurulum rehberini açın →**](KURULUM.md)
 
 VS Code **1.120.0 veya üzeri** gerekir. Yerel plan oluşturmak, düzenlemek ve takip etmek için model hesabı gerekmez.
 
