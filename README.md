@@ -1,18 +1,38 @@
 # AIPlanner for VS Code
 
-Plan a sprint with Codex or Claude Code. Check the files, decisions, and test results for each task. You decide when to accept the work.
+Plan a sprint with Codex or Claude Code. Follow each task in VS Code. Compare the test results with the acceptance criteria before you accept the work.
 
-[Download v0.10.9](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.9/codex-plan-manager-0.10.9.vsix) · [Install](INSTALL.md) · [Upgrade](INSTALL.md#upgrade-to-version-0109) · [Set up Codex](INSTALL.md#codex-cli) · [Set up Claude Code](INSTALL.md#claude-code)
+[Download v0.10.10](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.10/codex-plan-manager-0.10.10.vsix) · [Install](INSTALL.md) · [Upgrade](INSTALL.md#upgrade-to-version-01010) · [Set up Codex](INSTALL.md#codex-cli) · [Set up Claude Code](INSTALL.md#claude-code)
 
 ![VS Code shows the Okuma Rafı project tree and the two completed tasks in Sprint 12.](assets/sprint.png)
 
-[Task requirements](#check-the-task-requirements) · [Project Memory](#project-memory) · [Impact Analysis](#impact-analysis) · [Change requests](#change-requests)
+[New chats](#continue-work-in-a-new-chat) · [Task requirements](#check-the-task-requirements) · [Project Memory](#project-memory) · [Impact Analysis](#impact-analysis) · [Change requests](#change-requests)
+
+## Continue work in a new chat
+
+Version 0.10.10 adds project instructions for Codex and Claude Code. [Set up new chats](INSTALL.md#set-up-new-chats) in the project folder. Then ask a question in your language.
+
+> Which task can I start next? Show the reason. Do not start the task.
+
+The instructions tell the assistant to read the current plan before it reads project files. Plan Manager supplies the project name, work mode, active tasks, and next available task.
+
+| Project state | Expected response |
+| --- | --- |
+| No plan | The assistant asks for the objective and limits. It prepares a plan for your approval. |
+| A task is ready | The assistant identifies the task and checks its prerequisites. |
+| A task is active | The assistant reports the current work and stops. |
+| No task is ready | The assistant reports the status. Check for incomplete prerequisites or tasks that need review. |
+| The connection fails | The assistant reports the problem and stops. It must not select work from a Markdown file. |
+
+The instructions apply to chats that load the project files. They do not restrict file access. You can still [import a Markdown plan](#import-a-plan) when you choose.
+
+The instructions specify ASD-STE100 Simplified Technical English for plans, decisions, progress reports, and evidence. Automatic checks detect some language errors and long sentences. Review technical terms and meaning before you approve the plan.
 
 ## Find a task in a sprint
 
 Open **Plan Manager → Development Plan**. Select a sprint. Use **Filter tasks** to find a task by name.
 
-In version 0.10.9, the sprint view has one task list. Select a row to see the acceptance criteria and the last run. Select **Open task** for the full record. In a sprint with more than 60 tasks, the row opens the task directly.
+Select a row to see the acceptance criteria and the last run. Select **Open task** for the full record. In a sprint with more than 60 tasks, the row opens the task directly.
 
 ![The selected task has two acceptance criteria. Activity shows the last run and the Open task button.](assets/task-preview.png)
 
@@ -22,7 +42,7 @@ The screenshots show Sprint 12 of Okuma Rafı in VS Code on macOS. The first tas
 
 In a trusted project, expand **Project tools**. Select **Generate plan**. Enter the objective and select a provider. Examine the proposed tasks before you approve the plan.
 
-For each AI task, the plan generator checks 11 fields and at least two different acceptance criteria. Use this table to check the content.
+For each AI task, the plan generator checks 17 fields and at least two different acceptance criteria. Use this table to check the content.
 
 | Question | Fields to check |
 | --- | --- |
@@ -31,14 +51,42 @@ For each AI task, the plan generator checks 11 fields and at least two different
 | What must stay the same? | **Task rules** and **Design criteria** |
 | What can the change affect? | **Expected files**, **Affected tasks**, and **Change requests** |
 | How will you check existing functions? | **Regression tests** |
+| Which actions must the agent do in sequence? | **Implementation steps** |
+| Which limits apply? | **Constraints** |
+| What must happen for each unusual input or failure? | **Edge cases** |
+| Which result is necessary for completion? | **Definition of done** |
+| How will you measure the result? | **Validation procedure** |
+| When and how can you restore the previous behavior? | **Rollback strategy** |
 
-Make sure that each test gives an operation and an expected result. A field can contain text without a usable test procedure. Check tasks that you add manually or import from Markdown. They can have fewer fields.
+### Example from Sprint 13
+
+The first task changed the search function in `raf.js`. The second task added two browser tests. The reviewer had to accept the first task before the second task could start.
+
+| New field | Example for the search change |
+| --- | --- |
+| Implementation steps | 1. Check how the search reads a prefix. 2. Change the prefix check in `renderRecords`. |
+| Constraints | Change only `raf.js`. Keep the interface and saved books unchanged. |
+| Edge cases | `kitap : cilt: iki` `->` Keep the second colon in the search text. |
+| Definition of done | The title and author filters accept spaces before the colon. |
+| Validation procedure | `node --test tests/search.test.cjs tests/search-spacing.test.cjs` `->` All six tests pass. |
+| Rollback strategy | Ordinary search gives a different result `->` Revert only the prefix change in `raf.js`. |
+
+The two new tests failed with the original search function. After the change, all 32 tests passed. The total includes the two new tests.
+
+### Check progress and results
+
+1. Check the proposed steps. Plan Manager adds a final step for regression tests and validation.
+2. Follow the approved steps in **Codex Activity**. The assistant must keep the step names and sequence.
+3. Check each observed result against the corresponding edge case, validation check, and acceptance criterion.
+4. If a result is missing, examine **Run history**. Correct the report before you accept the task.
+
+A rollback strategy describes a recovery action. It does not authorize that action. Older tasks and tasks from Markdown files can have fewer fields.
 
 Open a task. Expand **Requirements and decisions** below **Objective**. Compare the instructions with the acceptance criteria.
 
 ![The task view shows the objective, Requirements and decisions, evidence, and run history.](assets/task.png)
 
-For example, the first task in Sprint 12 specified one change to `searchText` in `raf.js`. Replace each group of spaces between words with one space. Keep the Turkish case rules and accents. Do not change the interface or the saved data.
+In this Sprint 12 example, the task changed how `searchText` processes spaces between words. The Turkish case rules, accents, interface, and saved data had to stay the same.
 
 ## Run a task
 
@@ -62,13 +110,17 @@ Use **Project Memory** to find the reason for a change and the evidence from a r
 - **History** shows the recorded requirements and evidence. If the requirements changed, compare the recorded rules with the current rules.
 - **Text report** opens a read-only copy in the editor.
 
+### Compare the report with the evidence
+
+For a task with all 17 fields, check the **Agent report** entries in the record. Compare the observations with the test output and the files from the same run. A later run can verify a file that an earlier run changed. Check both runs if the last run shows no file changes.
+
 ### Check each acceptance criterion
 
 Expand a criterion to read its evidence. The count **2/2** means that both criteria have evidence. It does not show the number of tests.
 
 ![Two criteria show the search results. Decision gives the reason for a separate test file and the alternative.](assets/memory-evidence.png)
 
-The team used a separate file, `tests/search-spacing.test.cjs`, for the two browser tests. This kept the test cases out of the shared test helpers.
+The Sprint 12 example uses a separate file, `tests/search-spacing.test.cjs`, for the two browser tests. This kept the test cases out of the shared test helpers.
 
 | Test | Result in Sprint 12 |
 | --- | --- |
@@ -111,7 +163,7 @@ The request does not apply the change. [Record a request and check the affected 
 
 ## Import a plan
 
-You can use a local plan without an AI account. To import a Markdown file, use this format.
+You can use a local plan without an AI account. Select **Import** to add tasks from a Markdown file. Use this format.
 
 ```markdown
 ## Phase 1 — Library
