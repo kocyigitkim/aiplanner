@@ -6,7 +6,7 @@
     "type": "git",
     "url": "https://github.com/kocyigitkim/aiplanner.git"
   },
-  "version": "0.10.11",
+  "version": "0.21.5",
   "publisher": "local",
   "private": true,
   "engines": {
@@ -32,7 +32,9 @@
     "languages": [
       {
         "id": "plan-manager-report",
-        "aliases": ["Plan Manager Report"]
+        "aliases": [
+          "Plan Manager Report"
+        ]
       }
     ],
     "configurationDefaults": {
@@ -237,6 +239,47 @@
         "enablement": "isWorkspaceTrusted"
       },
       {
+        "command": "pm.githubChecks",
+        "title": "Check a GitHub task revision",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.releasePreview",
+        "title": "Preview a GitHub release",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.githubLinks",
+        "title": "Read GitHub links",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.decisions",
+        "title": "Review pending decisions",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.delay",
+        "title": "Preview a schedule delay",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.transfer",
+        "title": "Review a task transfer",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.requirements",
+        "title": "Review project requirements",
+        "category": "Plan Manager",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
         "command": "pm.diagnose",
         "title": "Check hook connection",
         "category": "Plan Manager"
@@ -407,6 +450,11 @@
       {
         "command": "pm.memory",
         "title": "Project memory",
+        "category": "Plan Manager"
+      },
+      {
+        "command": "pm.tokenRates",
+        "title": "Set token rates for the project",
         "category": "Plan Manager"
       },
       {
@@ -650,6 +698,11 @@
           "command": "pm.clear",
           "when": "view == pm.tree",
           "group": "options"
+        },
+        {
+          "command": "pm.decisions",
+          "when": "view == pm.tree && isWorkspaceTrusted",
+          "group": "planning"
         },
         {
           "command": "pm.diagnose",
@@ -929,7 +982,7 @@
     ]
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node out/buildIdentity.js",
     "test": "npm run build && node --test test/*.test.cjs",
     "package": "npm run build && vsce package --no-dependencies --allow-missing-repository --skip-license --out codex-plan-manager.vsix",
     "test:host": "npm run package && node test/host.cjs",
