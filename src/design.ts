@@ -1,3 +1,5 @@
+import { skillPrompt } from './skillSelection'
+import { registry } from './designRegistry'
 import { checkEnglish } from './english'
 import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -59,27 +61,13 @@ export function guidance(
 }
 export function policy(s: Store, id: string) {
   const mode = designMode(s, id)
-  const schema = setting(s, id, 'system')
-  const tokens = schema ? JSON.parse(schema) : undefined
+  const { definition, revision } = registry(s, id)
+  const { references, ...tokens } = definition
   return [
     mode + ' · ' + rules[mode],
     setting(s, id, 'designRules'),
-    tokens
-      ? JSON.stringify({
-          colors: tokens.colors,
-          fonts: tokens.fonts,
-          spacing: tokens.spacing,
-          radius: tokens.radius,
-          icons: tokens.icons,
-          motion: tokens.motion,
-          protectedAreas: tokens.protectedAreas,
-          components: tokens.components.map((c: any) => ({
-            name: c.name,
-            variants: c.variants,
-            usage: c.usage,
-          })),
-        })
-      : '',
+    'Design system revision · ' + revision,
+    JSON.stringify(tokens),
   ]
     .filter(Boolean)
     .join('\n')
@@ -144,13 +132,88 @@ export function parseDesign(text: string) {
         : ''),
   }
 }
+// Keep approved and explicitly requested design work, even for test-only changes.
+export function needsDesign(s: Store, i: Item) {
+  if (setting(s, i.id, 'designBrief') || setting(s, i.id, 'sources')) return true
+  const scope = [i.title, i.criteria, i.description, setting(s, i.project, 'designRules')].join(
+    '\n',
+  )
+  if (
+    /\b(?:interface-design|impeccable|design skills?|accessibility|contrast|spacing|wireframe|redesign|typography|animation|responsive)\b|\.(?:s?css|less|html?|vue|svelte|tsx|jsx)\b/i.test(
+      scope,
+    )
+  )
+    return true
+  const actions = scope.replace(/^Alternative · .*$/gm, '')
+  if (
+    /\b(?:add|change|update|create|style|adjust|check|audit|verify)\b[^.\n]{0,80}\b(?:ui|interface|layout|styles?|colors?|buttons?|controls?|components?|appearance|theme|screen|panel)\b/i.test(
+      actions,
+    )
+  )
+    return true
+  const criteria = scope.match(/^Design criteria · (.*)$/m)?.[1] ?? ''
+  if (
+    /\b(?:no (?:ui|interface|visual|design|style) changes?|(?:keep|leave) [^.]{0,90}\b(?:labels?|styles?|controls?|layout|appearance|interface|ui|design|components?)\b[^.]{0,40}unchanged|no (?:ui|interface) work)\b/i.test(
+      criteria,
+    )
+  )
+    return false
+  // For incomplete plans, keep the project defaults unless the scope is clearly technical.
+  return !/\b(?:database migration|backend service|command.line tool|api endpoint|sql query)\b/i.test(
+    actions,
+  )
+}
+
 export function taskDesign(s: Store, i: Item) {
   const brief = setting(s, i.id, 'designBrief')
-  if (!brief && !setting(s, i.project, 'designRules') && !setting(s, i.project, 'designMode'))
-    return ''
   return (
     '\nApply these limits to interface changes. Ask before you proceed if the requirements conflict.\n' +
+    (needsDesign(s, i)
+      ? 'Use only the applicable sections of the approved design guides.\n'
+      : 'Skip optional design guides and scripts. Keep all required checks.\n') +
+    skillPrompt(s, i) +
     policy(s, i.project) +
+    (brief ? '\n' + evidenceInstructions(s, i) : '') +
     (brief ? '\nApproved design · ' + setting(s, i.id, 'designApproval') + '\n' + brief : '')
+  )
+}
+
+export type GuideSource = { name: Skill; version: string; hash: string }
+const criteriaBySkill: Record<Skill, string> = {
+  'interface-design':
+    'For `interface-design`, record one spacing measurement in pixels. Match the value to the approved design system.',
+  impeccable:
+    'For `impeccable`, record the text contrast for one control. Match the screen measurement and verify a ratio of at least 4.5.',
+}
+export function skillRequirements(sources: GuideSource[]) {
+  return sources.map(({ name, version, hash }) => ({
+    name,
+    version,
+    hash,
+    check: name === 'interface-design' ? 'spacing' : 'contrast',
+    criterion: criteriaBySkill[name],
+  }))
+}
+export function requireSkillCriteria(
+  rows: { ui?: boolean; criteria: string[] }[],
+  sources: GuideSource[],
+) {
+  const checks = skillRequirements(sources)
+  for (const row of rows)
+    if (row.ui) {
+      for (const { criterion } of checks)
+        if (!row.criteria.includes(criterion)) row.criteria.push(criterion)
+    }
+}
+function evidenceInstructions(s: Store, i: Item) {
+  const checks = skillRequirements(JSON.parse(setting(s, i.id, 'sources') || '[]'))
+  if (!checks.length) return ''
+  return (
+    [
+      'Use the approved design skill checks. Do not run skill scripts.',
+      'In the JSON design report, use screen for a stable screen ID. Include one skillChecks entry for each selected skill.',
+      'Copy name, hash and check. Add element, theme, width and the measured number in value. Use a theme and width from screens.',
+      JSON.stringify(checks),
+    ].join('\n') + '\n'
   )
 }
