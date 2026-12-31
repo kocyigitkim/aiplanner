@@ -1,57 +1,14 @@
-import { realpathSync, statSync, readFileSync } from 'node:fs'
-import { resolve, relative, isAbsolute, sep } from 'node:path'
+import { memoryText } from './memory'
+import { skillRequirements, GuideSource } from './design'
+import { decodeCapture, ImageSample } from './visualRegression'
+import { compliance } from './designCompliance'
+import { readFileSync, statSync } from 'node:fs'
+import { defaults, localFile } from './designRegistry'
+export { defaults, system, localFile } from './designRegistry'
 import { key, Store, Item } from './store'
 import { setting, set } from './studio'
 import { policy, selected, guidance } from './design'
 
-export const defaults = {
-  version: 1,
-  colors: ['var(--vscode-foreground)'],
-  fonts: ['var(--vscode-font-family)'],
-  spacing: [4, 8, 12, 16, 24],
-  radius: [4, 8],
-  icons: ['codicon'],
-  motion: ['prefers-reduced-motion'],
-  protectedAreas: [] as string[],
-  components: [] as { name: string; source: string; variants: string[]; usage: string }[],
-  references: [] as string[],
-}
-export function localFile(root: string, file: string) {
-  const base = realpathSync(root),
-    path = realpathSync(resolve(base, file)),
-    rel = relative(base, path)
-  if (isAbsolute(file) || isAbsolute(rel) || rel.startsWith('..' + sep) || !statSync(path).isFile())
-    throw Error('Select a local file in the project.')
-  return path
-}
-export function system(root: string, text: string) {
-  const data: typeof defaults = JSON.parse(text)
-  const valid = (x: unknown) => typeof x === 'string' && x.trim() && x.length <= 180
-  const strings = (x: string[]) => Array.isArray(x) && x.every(valid)
-  if (
-    text.length > 20000 ||
-    data.version !== 1 ||
-    !strings(data.colors) ||
-    !strings(data.fonts) ||
-    ![data.spacing, data.radius].every(
-      (a) => Array.isArray(a) && a.every((x) => Number.isFinite(x) && x >= 0 && x <= 512),
-    ) ||
-    ![data.icons, data.motion, data.protectedAreas].every(strings) ||
-    !strings(data.references) ||
-    !Array.isArray(data.components)
-  )
-    throw Error('Invalid design schema.')
-  for (const c of data.components) {
-    if (!valid(c.name) || !valid(c.usage) || !strings(c.variants)) throw Error('Invalid component.')
-    localFile(root, c.source)
-  }
-  for (const file of data.references) {
-    const path = localFile(root, file)
-    if (!/\.(png|jpe?g|webp)$/i.test(path) || statSync(path).size > 8000000)
-      throw Error('Select a local screenshot.')
-  }
-  return JSON.stringify(data)
-}
 export function sources(s: Store, p: string) {
   return selected(s, p).map((name) => {
     const guide = guidance([name])
@@ -96,8 +53,32 @@ export function visualCheck(s: Store, i: Item, run: string) {
     throw Error('The design changed. Start a new run.')
   if (setting(s, i.id, 'visual:' + run) !== signature(s, i))
     throw Error('Approve the design for this run first.')
+  const required = sources(s, i.project)
+  if (required.length) {
+    const audit = JSON.parse(setting(s, i.id, 'audit:' + run) || 'null')
+    if (
+      !audit?.skillChecks ||
+      required.some(
+        (g) => !audit.skillChecks.some((c: GuideSource) => c.name === g.name && c.hash === g.hash),
+      )
+    )
+      throw Error('Supply the approved design skill evidence for this run.')
+  }
+}
+export function validCapture(png: Buffer, width: number) {
+  return !!decodeCapture(png, width)
 }
 export function audit(root: string, file: string, mode: string) {
+  return inspectAudit(root, file, mode).hash
+}
+export function inspectAudit(
+  root: string,
+  file: string,
+  mode: string,
+  guides: GuideSource[] = [],
+  definition = defaults,
+) {
+  const samples: ImageSample[] = []
   const path = localFile(root, file)
   if (statSync(path).size > 100000) throw Error('The report is too large.')
   const raw = readFileSync(path, 'utf8'),
@@ -127,13 +108,24 @@ export function audit(root: string, file: string, mode: string) {
       )
         throw Error(theme + ' ' + width + ' · Missing or failed visual check.')
       const image = localFile(root, row.file)
-      if (!/\.png$/i.test(image)) throw Error('PNG gerekli.')
+      if (!/\.png$/i.test(image)) throw Error('Select a PNG image.')
       if (statSync(image).size > 8000000) throw Error('The image is too large.')
       const png = readFileSync(image)
-      if (!validCapture(png, width) || key(png.toString('base64')) !== row.hash)
-        throw Error('The image changed.')
+      const decoded = decodeCapture(png, width)
+      if (!decoded || key(png.toString('base64')) !== row.hash) throw Error('The image changed.')
+      samples.push({ theme, width, ...decoded })
     }
-  return key(raw)
+  if (
+    data.screen !== undefined &&
+    (typeof data.screen !== 'string' || !/^[a-zA-Z0-9_.-]{1,100}$/.test(data.screen))
+  )
+    throw Error('Use a short screen ID.')
+  return {
+    hash: key(raw),
+    samples,
+    skillChecks: verifySkillChecks(guides, definition, data),
+    screen: data.screen as string | undefined,
+  }
 }
 
 // Preserve only paths, flags and a digest, never diff contents.
@@ -147,7 +139,7 @@ export function designFindings(diff: string, definition: typeof defaults, mode: 
     .filter((line) => /^\+[^+]/.test(line))
     .join('\n')
   const issues: string[] = []
-  const blocked = visual.filter((f) =>
+  const blocked = files.filter((f) =>
     definition.protectedAreas.some((a) => f === a || f.startsWith(a + '/')),
   )
   if (blocked.length) issues.push('Protected area · ' + blocked.join(', '))
@@ -159,54 +151,50 @@ export function designFindings(diff: string, definition: typeof defaults, mode: 
     [...additions.matchAll(/#[a-f\d]{3,8}\b/gi)].some((m) => !definition.colors.includes(m[0]))
   )
     issues.push('Color outside the theme')
+  if (mode === 'Strict') issues.push(...compliance(diff, definition))
   const review = mode === 'Strict' || mode === 'Creative'
   return { hash: key(diff), files: visual, issues, review: review && visual.length > 0 }
 }
 
-import { crc32, inflateSync } from 'node:zlib'
-
-// The capture tool produces non-interlaced 8-bit RGB/RGBA screenshots.
-export function validCapture(png: Buffer, width: number) {
-  if (
-    png.length < 57 ||
-    png.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a' ||
-    png.readUInt32BE(8) !== 13 ||
-    png.toString('ascii', 12, 16) !== 'IHDR' ||
-    png.readUInt32BE(16) !== width
-  )
-    return false
-  const height = png.readUInt32BE(20),
-    channels = png[25] === 6 ? 4 : 3
-  if (
-    !height ||
-    height > 8192 ||
-    png[24] !== 8 ||
-    ![2, 6].includes(png[25]) ||
-    png[26] ||
-    png[27] ||
-    png[28]
-  )
-    return false
-  const blocks: Buffer[] = []
-  for (let at = 8; at + 12 <= png.length;) {
-    const end = at + 8 + png.readUInt32BE(at),
-      tag = png.toString('ascii', at + 4, at + 8)
-    if (end + 4 > png.length || crc32(png.subarray(at + 4, end)) !== png.readUInt32BE(end))
-      return false
-    if (tag === 'IDAT') blocks.push(png.subarray(at + 8, end))
-    if (tag === 'IEND') {
-      if (end + 4 !== png.length || end !== at + 8 || !blocks.length) return false
-      const stride = 1 + width * channels
-      try {
-        const bytes = inflateSync(Buffer.concat(blocks), { maxOutputLength: height * stride })
-        if (bytes.length !== height * stride) return false
-        for (let row = 0; row < height; row++) if (bytes[row * stride] > 4) return false
-        return true
-      } catch {
-        return false
-      }
+export function verifySkillChecks(
+  guides: GuideSource[],
+  definition: typeof defaults,
+  data: { skillChecks?: unknown; screens: { theme: string; width: number; contrast: number }[] },
+) {
+  if (!guides.length) return []
+  const rows = data.skillChecks
+  if (!Array.isArray(rows) || rows.length !== guides.length)
+    throw Error(
+      'Supply one skill check for each guide. Check ' + guides.map((g) => g.name).join(', ') + '.',
+    )
+  return skillRequirements(guides).map((guide) => {
+    const entry = rows.find((e) => e?.name === guide.name)
+    const screen = data.screens.find((r) => r.theme === entry?.theme && r.width === entry?.width)
+    if (
+      !entry ||
+      entry.hash !== guide.hash ||
+      entry.check !== guide.check ||
+      !screen ||
+      !Number.isFinite(entry.value) ||
+      typeof entry.element !== 'string' ||
+      !entry.element.trim()
+    )
+      throw Error('Check the guide and measurement for ' + guide.name + '.')
+    if (
+      guide.check === 'spacing'
+        ? !definition.spacing.includes(entry.value)
+        : entry.value !== screen.contrast || entry.value < 4.5
+    )
+      throw Error('The measurement does not match the approved check for ' + guide.name + '.')
+    const element = memoryText(entry.element.trim(), 120)
+    return {
+      name: guide.name,
+      hash: guide.hash,
+      check: guide.check,
+      element,
+      theme: screen.theme,
+      width: screen.width,
+      value: entry.value,
     }
-    at = end + 4
-  }
-  return false
+  })
 }

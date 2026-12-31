@@ -1,6 +1,14 @@
+import { pendingTransfer, confirmTransfer } from './ownership'
+import { evidenceLinks } from './review'
+import { key as criterionKey } from './store'
+import { requiredChecks, verifyEvidence } from './skillEvidence'
+import { recordDesign } from './designMemory'
+import { compareScreens, saveBaseline } from './visualRegression'
+import { registry } from './designRegistry'
+import { newFiles } from './designCompliance'
 import { checkEnglish } from './english'
 import { claudeArgs } from './claude'
-import { defaults, designFindings, audit, signature, currentDesign } from './standards'
+import { designFindings, inspectAudit, sources, signature, currentDesign } from './standards'
 import { designMode } from './design'
 import { setting, set } from './studio'
 import { git, managedHead, cleanHead } from './git'
@@ -17,7 +25,7 @@ import {
   writeFileSync,
   rmSync,
 } from 'node:fs'
-import { Store, Item, key, permitted } from './store'
+import { Store, Item, key, permitted, transaction } from './store'
 import { home, trusted, executable, Register } from './observe'
 import { configure } from './mcp'
 import { recordImport, mode } from './workflow'
@@ -27,6 +35,37 @@ export function prompt(i: Item) {
   return [i.title, 'Task ' + i.id, i.description, 'Acceptance criteria', i.criteria].join('\n')
 }
 export function manage(ctx: v.ExtensionContext, s: Store, register: Register, refresh: () => void) {
+  register('transfer', async (item) => {
+    trusted()
+    const list = plan(s, item.project)
+      .filter((t) => t.kind === 'task' && t.status === 'running')
+      .flatMap((t) => {
+        const x = pendingTransfer(s, t)
+        return x ? [{ label: t.title, description: x.session, detail: x.request, t, x }] : []
+      })
+    if (!list.length) return v.window.showInformationMessage('No session requested a transfer.')
+    const pick = await v.window.showQuickPick(list, { title: 'Select a transfer request' })
+    if (!pick) return
+    if (
+      (await v.window.showWarningMessage(
+        'Transfer this active task?',
+        {
+          modal: true,
+          detail: [
+            pick.label,
+            pick.description,
+            pick.detail,
+            'The previous session will lose write access to this run.',
+          ].join('\n'),
+        },
+        'Transfer',
+      )) !== 'Transfer'
+    )
+      return
+    trusted()
+    confirmTransfer(s, pick.t, pick.x.request)
+    refresh()
+  })
   register('claude', async (item) => {
     trusted()
     const i = s.get(item.project, item.id)
@@ -34,10 +73,11 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
       (f) => f.uri.scheme === 'file' && key(realpathSync.native(f.uri.fsPath)) === i.project,
     )
     if (!folder || i.kind !== 'task') throw Error('Select a task in an open project.')
+    const transfer = active(s, i)?.source === 'MCP' && i.status === 'running'
     if (
       mode(s, i.project) === 'Planning' ||
-      !['pending', 'failed', 'blocked', 'cancelled'].includes(i.status) ||
-      active(s, i) ||
+      (!transfer &&
+        (!['pending', 'failed', 'blocked', 'cancelled'].includes(i.status) || active(s, i))) ||
       !ready(s, i.id)
     )
       throw Error('The task is not ready.')
@@ -45,7 +85,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
     const cli = executable('claude')
     const args = claudeArgs(executable('node'), ctx.asAbsolutePath('out/mcp.js'), s.path, i.id)
     const answer = await v.window.showWarningMessage(
-      'Run with Claude Code?',
+      transfer ? 'Request a transfer to Claude Code?' : 'Run with Claude Code?',
       {
         modal: true,
         detail:
@@ -236,6 +276,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
     const target = path ? await git(root, 'branch', '--show-current') : ''
     const reviewed = path ? await managedHead(root, path, setting(s, i.id, 'branch')) : ''
     if (!criteria(i).length) throw Error('Add acceptance criteria first.')
+    let review: { verify: () => Promise<void>; stage: () => void; accept: () => void } | undefined
     if (setting(s, i.id, 'designBrief')) {
       currentDesign(s, i)
       const run = s.all<{ id: string }>(
@@ -244,12 +285,13 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
       )[0]
       if (!run) throw Error('No runs.')
       trusted()
-      const system = setting(s, i.project, 'system')
+      const system = registry(s, i.project).definition
       const mode = designMode(s, i.project)
       const prior = JSON.parse(setting(s, i.id, 'findings:' + run.id) || 'null')
       const collect = async () => {
         const dir = path || root
-        let diff = ''
+        let diff = '',
+          extra = ''
         try {
           diff = await git(
             dir,
@@ -260,20 +302,14 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
             '--',
             '.',
           )
-          const extra = await git(dir, 'ls-files', '--others', '--exclude-standard', '--', '.')
-          if (extra)
-            diff +=
-              '\n' +
-              extra
-                .split('\n')
-                .map((f) => '+++ b/' + f)
-                .join('\n')
+          extra = await git(dir, 'ls-files', '--others', '--exclude-standard', '-z', '--', '.')
         } catch {
           if (!prior)
-            throw Error('Cannot verify the design scope. Supply a Git diff or App Server record.')
+            throw Error('Cannot verify the design scope. Check the Git diff and the project files.')
           return prior
         }
-        const current = designFindings(diff, system ? JSON.parse(system) : defaults, mode)
+        if (extra) diff += '\n' + newFiles(dir, extra.split('\0').filter(Boolean))
+        const current = designFindings(diff, system, mode)
         if (prior) {
           current.issues.push(...prior.issues)
           current.files.push(...prior.files)
@@ -289,40 +325,124 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
         prompt: 'Path to the JSON design report relative to the project',
       })
       if (!file) return
-      const hash = audit(path || root, file, designMode(s, i.project))
+      const guides = sources(s, i.project)
+      const { hash, samples, screen, skillChecks } = inspectAudit(
+        path || root,
+        file,
+        mode,
+        guides,
+        system,
+      )
+      const comparison = compareScreens(s, i.project, screen ?? i.id, samples)
+      if (mode === 'Locked' && comparison.changes.some((c) => c.result === 'Changed'))
+        throw Error('The screen changed in Locked mode.')
+      const lines = comparison.changes.map((c) => c.theme + ' · ' + c.width + ' px · ' + c.result)
+      lines.push(
+        ...skillChecks.map(
+          (c) =>
+            c.name +
+            ' · ' +
+            c.element +
+            ' · ' +
+            c.theme +
+            ' · ' +
+            c.width +
+            ' px · ' +
+            c.check +
+            ' · ' +
+            c.value,
+        ),
+      )
       const choice = await v.window.showWarningMessage(
         'Accept all nine images and the changes?',
-        { modal: true, detail: [file, hash, ...(report?.files || [])].join(' · ') },
+        {
+          modal: true,
+          detail: [screen ?? i.title, ...lines, file, hash, ...report.files].join('\n'),
+        },
         'Accept',
         'Reject',
       )
       if (choice === 'Reject') {
         const reason = await v.window.showInputBox({ prompt: 'Reason for rejection' })
         if (reason?.trim()) {
-          set(s, i.id, 'visual:' + run.id, '')
-          note(s, run.id, reason, 'Design rejected')
+          currentDesign(s, i)
+          transaction(s.db, () => {
+            recordDesign(s, i, run.id, screen ?? i.id, 'rejected', reason)
+            set(s, i.id, 'visual:' + run.id, '')
+          })
           refresh()
         }
         return
       }
       if (choice !== 'Accept') return
-      currentDesign(s, i)
-      if (report.hash !== (await collect()).hash) throw Error('The design scope changed.')
-      if (hash !== audit(path || root, file, designMode(s, i.project)))
-        throw Error('The report changed.')
-      set(s, i.id, 'visual:' + run.id, signature(s, i))
-      set(s, i.id, 'audit:' + run.id, JSON.stringify({ file, hash }))
+      const reason = await v.window.showInputBox({
+        prompt: 'Reason for design acceptance',
+        placeHolder: 'Give the result that supports this decision.',
+      })
+      if (!reason?.trim()) return
+      review = {
+        verify: async () => {
+          currentDesign(s, i)
+          if (report.hash !== (await collect()).hash) throw Error('The design scope changed.')
+          if (hash !== inspectAudit(path || root, file, mode, guides, system).hash)
+            throw Error('The report changed.')
+        },
+        stage: () => {
+          const latest = s.all<{ id: string }>(
+            'SELECT id FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1',
+            i.id,
+          )[0]
+          if (latest?.id !== run.id) throw Error('The run changed. Review the task again.')
+          set(s, i.id, 'visual:' + run.id, signature(s, i))
+          set(
+            s,
+            i.id,
+            'audit:' + run.id,
+            JSON.stringify({ file, hash, skillChecks, changes: comparison.changes }),
+          )
+        },
+        accept: () => {
+          saveBaseline(s, i.project, comparison)
+          recordDesign(s, i, run.id, screen ?? i.id, 'accepted', reason)
+        },
+      }
     }
     const checks = s.all<{ name: string; duration: number }>(
       'SELECT name,duration FROM checks WHERE passed=1 AND run=(SELECT id FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1)',
       i.id,
     )
-    const draft = checks.map((c) => c.name + ' passed · ' + c.duration + ' ms').join(' · ')
+
+    const attempt = s.all<{ id: string }>(
+      'SELECT id FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1',
+      i.id,
+    )[0]
+    const links = attempt ? evidenceLinks(s, i, attempt.id) : []
+    const draft = links.length
+      ? ''
+      : checks.map((c) => c.name + ' passed · ' + c.duration + ' ms').join(' · ')
+    const extra: unknown[] = []
+    if (attempt && !setting(s, i.id, 'skillResults:' + attempt.id)) {
+      for (const c of requiredChecks(s, i.id, attempt.id)) {
+        const result = await v.window.showInputBox({ prompt: c.id + ' · ' + c.check })
+        if (!result) return
+        extra.push({ ...c, run: attempt.id, status: 'passed', result })
+      }
+    }
     const evidence: string[] = []
     for (const prompt of criteria(i)) {
       const text = await v.window.showInputBox({
         prompt,
-        value: draft,
+        value:
+          links.find((x) => x.criterion === criterionKey(i.id, prompt) && x.origin === 'Local')
+            ?.state === 'Locally verified'
+            ? links
+                .filter(
+                  (x) =>
+                    x.criterion === criterionKey(i.id, prompt) && x.state === 'Locally verified',
+                )
+                .map((x) => x.command + ' passed · ' + x.duration + ' ms')
+                .join(' · ')
+            : draft,
         placeHolder: 'Verification evidence',
       })
       if (text === undefined) return
@@ -331,13 +451,12 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
     }
     if (path && ((await cleanHead(path)) !== reviewed || (await cleanHead(root)) !== base))
       throw Error('The task branch changed during the review.')
-    if (
-      s.all(
-        "SELECT 1 FROM runs WHERE task=? AND source='MCP' AND id=(SELECT id FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1)",
-        i.id,
-        i.id,
-      ).length
-    ) {
+    const isMcp = s.all(
+      "SELECT 1 FROM runs WHERE task=? AND source='MCP' AND id=(SELECT id FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1)",
+      i.id,
+      i.id,
+    ).length
+    if (isMcp) {
       if (i.status !== 'review') throw Error('Wait for MCP to submit the review.')
       if (
         (await v.window.showWarningMessage(
@@ -347,8 +466,15 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
         )) !== 'Accept'
       )
         return
-      permitted(s, i.id, 'accept', () => finish(s, i, 'done', evidence))
-    } else finish(s, i, 'done', evidence)
+    }
+    await review?.verify()
+    transaction(s.db, () => {
+      if (extra.length) verifyEvidence(s, i.id, attempt.id, JSON.stringify({ skills: extra }))
+      review?.stage()
+      const accept = () => finish(s, i, 'done', evidence)
+      const result = isMcp ? permitted(s, i.id, 'accept', accept) : accept()
+      if (result.status === 'done') review?.accept()
+    })
     if (reviewed && s.get(i.project, i.id).status === 'done') {
       set(s, i.id, 'reviewTarget', target)
       const latest = s.all<{ id: string }>(

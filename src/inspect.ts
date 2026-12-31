@@ -1,12 +1,13 @@
+import { expectedFiles } from './memoryImpact'
 import { managedHead } from './git'
 import { setting } from './studio'
 import * as v from 'vscode'
 import { randomUUID } from 'node:crypto'
 import { activityLabel, Store, Item } from './store'
 import { Register, trusted } from './observe'
-import { Run } from './tasks'
+import { criteria, Run } from './tasks'
 import { Live } from './server'
-import { changes, check, clearHistory, prune, testRun } from './review'
+import { captureTest, TestLink, changes, check, clearHistory, prune, testRun } from './review'
 
 export function inspect(
   ctx: v.ExtensionContext,
@@ -82,7 +83,10 @@ export function inspect(
       refresh()
     }
   })
-  const pending = new Map<v.TaskExecution, { item: Item; run: Run; time: number; label: string }>()
+  const pending = new Map<
+    v.TaskExecution,
+    { item: Item; run: Run; time: number; label: string; link?: TestLink }
+  >()
   register('test', async (i) => {
     trusted()
     const run = testRun(s, i)
@@ -142,9 +146,38 @@ export function inspect(
       label += ' · ' + head
       if (testRun(s, s.get(i.project, i.id))?.id !== run.id) throw Error('The run changed.')
     }
+    let link: TestLink | undefined
+    const choices = criteria(i)
+    if (choices.length) {
+      const pick = await v.window.showQuickPick(
+        [
+          { label: 'Run without a criterion', criterion: '' },
+          ...choices.map((criterion) => ({ label: criterion, criterion })),
+        ],
+        { title: 'Link the test to an acceptance criterion' },
+      )
+      if (!pick) return
+      if (pick.criterion) {
+        const input = await v.window.showInputBox({
+          prompt: 'Enter the source and test paths. Separate project paths with commas.',
+          value: expectedFiles(i.description).join(', '),
+        })
+        if (!input?.trim()) return
+        link = captureTest(
+          s,
+          i,
+          run,
+          pick.criterion,
+          input.split(',').map((x) => x.trim()),
+          'VS Code task · ' + task.name,
+        )
+      }
+    }
+    trusted()
+    if (testRun(s, s.get(i.project, i.id))?.id !== run.id) throw Error('The run changed.')
     const time = Date.now()
     const exec = await v.tasks.executeTask(task)
-    pending.set(exec, { item: i, run, time, label })
+    pending.set(exec, { item: i, run, time, label, link })
   }
   ctx.subscriptions.push(
     v.tasks.onDidEndTask((e) => {
@@ -153,7 +186,7 @@ export function inspect(
         const p = pending.get(e.execution)
         if (!p) return
         pending.delete(e.execution)
-        check(s, p.run, p.label, undefined, Date.now() - p.time)
+        check(s, p.run, p.label, undefined, Date.now() - p.time, p.link)
         refresh()
       })
     }),
@@ -161,7 +194,7 @@ export function inspect(
       const p = pending.get(e.execution)
       if (!p) return
       pending.delete(e.execution)
-      check(s, p.run, p.label, e.exitCode, Date.now() - p.time)
+      check(s, p.run, p.label, e.exitCode, Date.now() - p.time, p.link)
       refresh()
       if (
         e.exitCode !== undefined &&

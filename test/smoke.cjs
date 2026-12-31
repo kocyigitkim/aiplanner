@@ -12,6 +12,10 @@ exports.run = async () => {
     assert.ok(ext.extensionPath.includes('/extensions/local.codex-plan-manager-'))
   const { store, view, memoryView, provider, refresh, openDiff, surfaces, codexVisible } =
     await ext.activate()
+  assert.ok((await v.commands.getCommands(true)).includes('pm.requirements'))
+  const { verifiedBuild } = require(path.join(ext.extensionPath, 'out/buildIdentity'))
+  assert.match(verifiedBuild(), /^[0-9a-f]{64}$/)
+  console.log('Requirement command and build ID OK', mode)
   await v.commands.executeCommand('pm.open')
   for (let i = 0; i < 50 && !view.visible; i++) await new Promise((r) => setTimeout(r, 100))
   assert.ok(view.visible)

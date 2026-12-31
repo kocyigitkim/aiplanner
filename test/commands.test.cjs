@@ -942,7 +942,13 @@ test('design review rejects with history then accepts only a verified matrix', a
     '-m',
     'base',
   )
-  set(store, a.project, 'designSkills', 'off')
+  const dir = path.join(process.env.CODEX_HOME, 'skills', 'interface-design')
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(
+    path.join(dir, 'SKILL.md'),
+    'name: interface-design\n## Controls\nCheck spacing.',
+  )
+  set(store, a.project, 'designSkills', 'interface-design')
   set(store, a.id, 'designBrief', 'demo')
   approve(store, a)
   await call('start', a)
@@ -987,14 +993,53 @@ test('design review rejects with history then accepts only a verified matrix', a
       })
     }
   const report = path.join(workspace, 'audit.json')
-  const write = (findings) => fs.writeFileSync(report, JSON.stringify({ screens, findings }))
+  const guide = require('../out/standards').sources(store, a.project)[0]
+  const write = (findings, hash = guide.hash) =>
+    fs.writeFileSync(
+      report,
+      JSON.stringify({
+        screens,
+        findings,
+        skillChecks: [
+          {
+            name: guide.name,
+            hash,
+            element: 'Save button',
+            theme: 'dark',
+            width: 320,
+            check: 'spacing',
+            value: 8,
+          },
+        ],
+      }),
+    )
   api.window.showInputBox = async ({ prompt }) =>
     prompt.includes('JSON') ? 'audit.json' : 'reason'
+  const style = path.join(workspace, 'panel.css')
+  fs.writeFileSync(style, '.item{padding:13px;}')
+  await assert.rejects(call('complete', a), /panel.css · Spacing/)
+  assert.notEqual(get(a).status, 'done')
+  fs.writeFileSync(style, '.item{padding:8px;}')
   write([{ severity: 'high' }])
   await assert.rejects(call('complete', a), /critical/)
+  write([], 'old')
+  await assert.rejects(call('complete', a), /interface-design/)
   write([])
-  api.window.showWarningMessage = async () => 'Reject'
+  const baseline = () => require('../out/studio').setting(store, a.project, 'baseline:' + key(a.id))
+  api.window.showWarningMessage = async (_, options) => {
+    assert.equal(options.detail.match(/No reference/g).length, 9)
+    return 'Reject'
+  }
   await call('complete', a)
+  assert.equal(baseline(), '')
+  api.window.showWarningMessage = async () => 'Accept'
+  api.window.showInputBox = async ({ prompt }) =>
+    prompt.includes('JSON') ? 'audit.json' : undefined
+  await call('complete', a)
+  assert.equal(baseline(), '')
+  assert.equal(store.all("SELECT id FROM activity WHERE source='Design review'").length, 1)
+  api.window.showInputBox = async ({ prompt }) =>
+    prompt.includes('JSON') ? 'audit.json' : 'The panel keeps the native layout.'
   assert.equal(
     store.all("select summary from activity where tool='Design rejected'")[0].summary,
     'reason',
@@ -1003,6 +1048,11 @@ test('design review rejects with history then accepts only a verified matrix', a
   api.window.showWarningMessage = async () => 'Accept'
   await call('complete', a)
   assert.equal(get(a).status, 'done')
+  assert.equal(JSON.parse(baseline()).length, 9)
+  assert.equal(
+    store.all("SELECT summary FROM activity WHERE tool='Design accepted'")[0].summary,
+    'The panel keeps the native layout.',
+  )
 })
 
 test('Offer setup for an empty trusted folder and keep the workspace clean until approval.', async (t) => {
@@ -1049,4 +1099,64 @@ test('Offer setup for an empty trusted folder and keep the workspace clean until
   await commands.chatSetup(project)
   assert.deepEqual(fs.readdirSync(empty).sort(), ['AGENTS.md', 'CLAUDE.md'])
   assert.deepEqual(fs.readdirSync(workspace), [])
+})
+
+test('PM-110 Discard the generated plan when the project closes', async (t) => {
+  const { api, a, store, call } = await fixture(t)
+  api.workspace.isTrusted = true
+  api.ProgressLocation = { Notification: 1 }
+  api.window.withProgress = (_, f) => f(null, {})
+  api.window.showInputBox = async () => 'Check a new API contract.'
+  api.window.showQuickPick = async (rows) =>
+    rows.find((x) => x.design === false) || {
+      generate: async () => {
+        api.workspace.workspaceFolders = []
+        return '[]'
+      },
+    }
+  await assert.rejects(call('generate', a), /project closed/)
+  assert.equal(store.all('select * from imports').length, 0)
+})
+
+test('PM-110 Preview and approve a local project guide without changing design rules', async (t) => {
+  const { api, store, a, call, workspace } = await fixture(t)
+  api.workspace.isTrusted = true
+  const { catalog } = require('../out/skillCatalog')
+  const { setting } = require('../out/studio')
+  const old = setting(store, a.project, 'designRules')
+  api.window.showQuickPick = async (rows) =>
+    rows[0].label === 'Locked'
+      ? rows[1]
+      : rows[0].label
+        ? []
+        : rows.find((x) => x === 'Review project skills')
+  api.window.showInputBox = async () => 'Do not save this edit.'
+  api.workspace.openTextDocument = async ({ content }) => {
+    const entries = JSON.parse(content)
+    const guide = entries.find((e) => e.name === 'mcp-builder')
+    const file = path.join(workspace, guide.path)
+    fs.mkdirSync(path.dirname(file), { recursive: true })
+    fs.writeFileSync(file, '---\nname: mcp-builder\n---\n## Scope\nCheck the result.')
+    Object.assign(guide, {
+      enabled: true,
+      license: 'MIT',
+      commit: 'a'.repeat(40),
+      sections: ['Scope'],
+    })
+    return { getText: () => JSON.stringify(entries) }
+  }
+  api.window.showTextDocument = async () => {}
+  api.window.showInformationMessage = async () => 'Preview'
+  api.window.showWarningMessage = async (_, options) => {
+    assert.match(options.detail, /Check the result/)
+    return 'Save'
+  }
+  await call('design', a)
+  assert.deepEqual(
+    catalog(store, a.project)
+      .filter((x) => x.enabled)
+      .map((x) => x.name),
+    ['mcp-builder'],
+  )
+  assert.equal(setting(store, a.project, 'designRules'), old)
 })

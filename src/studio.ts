@@ -1,3 +1,4 @@
+import { addRequirement } from './requirements'
 import { scopeLines, ScopeFields, validateRows } from './planScope'
 import { Item, Store, transaction } from './store'
 import { dependencies, plan } from './tasks'
@@ -14,20 +15,21 @@ export function set(s: Store, id: string, k: string, value: string) {
 export function budget(s: Store, i: Item) {
   const limit = Number(setting(s, i.id, 'tokens'))
   const used = s.all<{ n: number }>(
-    `SELECT coalesce(sum(cast(a.summary as integer)),0) n FROM items t JOIN runs r ON r.task=t.id JOIN activity a ON a.run=r.id AND a.tool='Tokens' WHERE t.project=? AND ${i.kind === 'task' ? 't.id=?' : 't.parent=?'}`,
+    `SELECT coalesce(sum(cast(a.summary as integer)),0) n FROM items t JOIN runs r ON r.task=t.id JOIN activity a ON a.run=r.id AND a.tool='Tokens' WHERE t.project=? AND ${i.kind === 'task' ? 't.id=?' : i.kind === 'project' ? 't.project=?' : 't.parent=?'}`,
     i.project,
     i.id,
   )[0].n
   return { limit, used }
 }
 export function guard(s: Store, i: Item) {
-  for (const t of [i, s.get(i.project, i.parent!)]) {
+  for (const t of [i, s.get(i.project, i.parent!), s.get(i.project, i.project)]) {
     if (!setting(s, t.id, 'tokens')) continue
     const { limit, used } = budget(s, t)
     if (limit && used >= limit) throw Error(t.title + ' has no remaining token budget.')
   }
 }
 export type Draft = Partial<ScopeFields> & {
+  openQuestions?: string[]
   objective?: string
   technical?: string
   ui?: boolean
@@ -54,6 +56,13 @@ export function parseDraft(text: string): Draft[] {
     rows.some(
       (r, n) =>
         !r ||
+        (r.openQuestions !== undefined &&
+          (!Array.isArray(r.openQuestions) ||
+            r.openQuestions.length > 10 ||
+            r.openQuestions.some(
+              (q: unknown) =>
+                typeof q !== 'string' || !q.trim() || q.length > 500 || /[\r\n]/.test(q),
+            ))) ||
         ![r.phase, r.sprint, r.title, r.tests].every(valid) ||
         !Array.isArray(r.criteria) ||
         !r.criteria.length ||
@@ -104,6 +113,17 @@ export function applyDraft(
           r.minutes +
           ' min',
         r.criteria.join('|'),
+      )
+      r.openQuestions?.forEach((statement, index) =>
+        addRequirement(s, p.id, {
+          id: 'REQ-' + task.id + '-' + index,
+          statement,
+          owner: 'Project owner',
+          status: 'Needs clarification',
+          source: 'Plan preview',
+          impact: 'Critical',
+          tasks: [task.id],
+        }),
       )
       if (brief && r.ui) set(s, task.id, 'designBrief', brief)
       tasks.push(task)

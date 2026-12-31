@@ -1,4 +1,8 @@
-import { graph, roadmap } from './roadmap'
+import { parseRates, usageSummary } from './usage'
+import { setting } from './studio'
+import { outcomeReport } from './skillEvidence'
+import { criticalPath } from './criticalPath'
+import { graph, roadmap, delayScenario } from './roadmap'
 import { Store, Item, statuses } from './store'
 import { plan, ready, criteria, Run, acceptanceText, evidenceText } from './tasks'
 import { esc, button } from './screen'
@@ -25,15 +29,14 @@ export function snapshot(s: Store, root: Item) {
     .filter((r): r is Run => !!r?.ended)
     .map((r) => r.ended! - r.started)
   const total = durations.reduce((n, m) => n + m, 0)
-  const eta = durations.length
-    ? Math.ceil(((total / durations.length) * (rows.length - completed.length)) / 60000)
-    : null
+  const fallback = durations.length ? Math.max(1, Math.ceil(total / durations.length / 60000)) : 30
   const links = s.all<{ task: string; prerequisite: string }>(
     'SELECT d.* FROM dependencies d JOIN items i ON i.id=d.task WHERE i.project=? AND i.id IN (SELECT value FROM json_each(?))',
     root.project,
     ids,
   )
 
+  const schedulePlan = criticalPath(rows, links, fallback)
   const tokens = s
     .all<{ task: string; summary: string }>(
       "SELECT r.task,a.summary FROM activity a JOIN runs r ON r.id=a.run JOIN items i ON i.id=r.task WHERE i.project=? AND i.id IN (SELECT value FROM json_each(?)) AND a.tool='Tokens'",
@@ -50,13 +53,19 @@ export function snapshot(s: Store, root: Item) {
     last,
     links,
     tokens,
-    eta,
+    eta: schedulePlan.minutes,
+    schedulePlan,
+    fallback,
+    observed: durations.length,
     done: completed.length,
     total,
   }
 }
-export function report(s: Store, root: Item) {
-  const { rows, runs, tokens, done, total } = snapshot(s, root)
+export function report(s: Store, root: Item, delay?: { id: string; minutes: number }) {
+  const { rows, runs, tokens, done, total, schedulePlan, fallback, observed, links } = snapshot(
+    s,
+    root,
+  )
   const lines = [
     root.title,
     done +
@@ -67,6 +76,49 @@ export function report(s: Store, root: Item) {
       ' min · ' +
       (tokens ? tokens + ' reported tokens' : 'No token data'),
   ]
+  if (delay) {
+    const change = delayScenario(rows, links, fallback, observed, delay)
+    lines.push(
+      '',
+      'Delay preview · ' + change.title + ' · ' + delay.minutes + ' min',
+      'Finish before delay · ' + change.before,
+      'Finish after delay · ' + change.after,
+      'Change · +' + change.difference + ' min · Available slack · ' + change.slack + ' min',
+      'Confidence · ' + change.confidence + ' · Observed durations · ' + change.coverage + '%',
+      'Tasks with a fallback estimate · ' + change.fallbackCount,
+      'Changed finish times · ' + (change.affected.join(', ') || 'None'),
+      'Other independent tasks · ' + (change.parallel.join(', ') || 'None'),
+      'The forecast assumes continuous work and parallel tasks. The plan has not changed.',
+    )
+  }
+  if (schedulePlan.minutes === null)
+    lines.push(
+      'Dependency cycle · ' +
+        schedulePlan.cycle.map((id) => schedulePlan.nodes.get(id)!.title).join(', '),
+    )
+  else if (schedulePlan.nodes.size) {
+    lines.push(
+      '',
+      'Critical tasks · ' +
+        schedulePlan.critical.map((id) => schedulePlan.nodes.get(id)!.title).join(', '),
+      'Remaining time · ' +
+        schedulePlan.minutes +
+        ' min · Fallback estimate · ' +
+        fallback +
+        ' min',
+    )
+    for (const t of schedulePlan.nodes.values())
+      lines.push(
+        [
+          t.title,
+          t.estimated ? 'Estimated' : 'Planned',
+          t.minutes + ' min',
+          'Finish +' + t.finish + ' min',
+          'Slack ' + t.slack + ' min',
+          t.downstream + ' downstream tasks',
+        ].join(' · '),
+      )
+  }
   const groups = new Map<string, Run[]>()
   for (const r of runs) {
     if (!groups.has(r.task)) groups.set(r.task, [])
@@ -108,6 +160,28 @@ export function report(s: Store, root: Item) {
       if (files.length) lines.push('Files · ' + [...new Set(files)].join(', '))
     }
   }
+  const usage = usageSummary(s, runs, parseRates(setting(s, root.project, 'tokenRates')))
+  lines.push(
+    '',
+    'Reported token use · ' +
+      usage.measured +
+      '/' +
+      usage.all +
+      ' runs · Missing reports · ' +
+      (usage.all - usage.measured),
+  )
+  for (const [name, g] of usage.groups)
+    lines.push(
+      name +
+        ' · Runs · ' +
+        g.count +
+        ' · Tokens · ' +
+        g.tokens +
+        ' · Estimated cost · ' +
+        (g.cost === undefined ? 'Unavailable' : 'USD ' + g.cost.toFixed(6)),
+    )
+  const outcomes = outcomeReport(s, runs)
+  if (outcomes.length) lines.push('', 'Skill outcomes', ...outcomes)
   return lines.join('\n')
 }
 export function board(s: Store, root: Item) {
@@ -317,7 +391,11 @@ export function board(s: Store, root: Item) {
     done +
     '"></progress><p class="meta">' +
     [
-      eta !== null && done < rows.length ? 'Estimated time left ' + eta + ' min' : '',
+      eta === null
+        ? 'Dependency cycle'
+        : done < rows.length
+          ? 'Estimated time left ' + eta + ' min'
+          : '',
       tokens ? tokens.toLocaleString('en-US') + ' reported tokens' : '',
       retries ? retries + ' retries' : '',
       failed ? failed + ' failed runs' : '',

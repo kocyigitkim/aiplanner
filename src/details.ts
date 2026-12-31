@@ -1,9 +1,9 @@
 import { designMode, selected } from './design'
 import { budget, setting } from './studio'
 import { board } from './board'
-import { summarize } from './review'
+import { summarize, evidenceLinks } from './review'
 import { active, proof, criteria, evidenceText, acceptanceText } from './tasks'
-import { activityLabel, Item, Store, statuses, tree } from './store'
+import { key, activityLabel, Item, Store, statuses, tree } from './store'
 import { button, esc, heading, icon } from './screen'
 import { planText } from './planTool'
 import type { Live } from './server'
@@ -256,6 +256,7 @@ export function details(
     })
     .join('')
   const output = !focusedRun && live && live.runId === runs[0]?.id && (live.connected || live.text)
+  const links = evidenceLinks(s, i, focusedRun ?? runs[0]?.id)
   const checks = criteria(i),
     proofs = proof(s, i, focusedRun)
   const verified = checks.filter((c) => Object.hasOwn(proofs, c)).length
@@ -268,7 +269,25 @@ export function details(
   const list = checks
     .map((c, index) => {
       const ok = Object.hasOwn(proofs, c)
-      return `<li>${mark(ok ? 'done' : 'pending')}<div><span class="sr">${ok ? 'Verified' : 'Pending'} </span>${esc(c)}${ok && !shared ? `<details id="evidence-${index}"><summary>Evidence</summary><p class="meta">${esc(evidenceText(c, proofs[c]))}</p></details>` : ''}</div></li>`
+      const linked = links.filter((row) => row.criterion === key(i.id, c))
+      const sources = linked.map((row) =>
+        [
+          row.state,
+          row.command,
+          ...row.inputs.map((x) =>
+            x.currentPath && x.currentPath !== x.path ? x.path + ' → ' + x.currentPath : x.path,
+          ),
+          row.outdated ? 'Run the test again.' : '',
+          row.command ? 'Exit ' + (row.exitCode ?? 'unknown') + ' · ' + row.duration + ' ms' : '',
+          'Run ' + row.run.slice(0, 8),
+          'Digest ' + row.digest.slice(0, 12),
+        ]
+          .filter(Boolean)
+          .join(' · '),
+      )
+      if (ok && !linked.some((row) => row.origin === 'Approval')) sources.push('Reported')
+      const trace = sources.map((x) => '<p class="meta">' + esc(x) + '</p>').join('')
+      return `<li>${mark(ok ? 'done' : 'pending')}<div><span class="sr">${ok ? 'Verified' : 'Pending'} </span>${esc(c)}${trace}${ok && !shared ? `<details id="evidence-${index}"><summary>Evidence</summary><p class="meta">${esc(evidenceText(c, proofs[c]))}</p></details>` : ''}</div></li>`
     })
     .join('')
   const outputBlock = output

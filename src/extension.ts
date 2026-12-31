@@ -1,3 +1,7 @@
+import { githubReport } from './githubCommands'
+import { reviewRequirements } from './workspace'
+import { reviewVersion } from './modes'
+import { decisions, resolveDecision } from './decisions'
 import { checkEnglish } from './english'
 import { chatSetup } from './chatSetup'
 import { structured } from './planScope'
@@ -566,6 +570,25 @@ export function activate(context: v.ExtensionContext) {
     }),
   )
   workspace(store, onItem, showDetails, refresh)
+  onItem('githubChecks', (i) => githubReport(context, store, i, 'checks'))
+  onItem('releasePreview', (i) => githubReport(context, store, i, 'release'))
+  onItem('githubLinks', (i) => githubReport(context, store, i))
+  onItem('decisions', async (i) => {
+    if (!v.workspace.isTrusted) throw Error('Open a trusted project.')
+    const rows = decisions(store, i.project)
+    if (!rows.length) return v.window.showInformationMessage('No decisions are pending.')
+    const selection = await v.window.showQuickPick(rows, {
+      title: 'Pending decisions · ' + store.get(i.project, i.project).title,
+      matchOnDescription: true,
+      matchOnDetail: true,
+    })
+    if (!selection || !v.workspace.isTrusted) return
+    const row = resolveDecision(store, i.project, selection)
+    if (row.command === 'requirements')
+      return reviewRequirements(store, row.item, refresh, row.source)
+    if (row.command === 'versions') return reviewVersion(store, row.item, refresh, row.source)
+    return v.commands.executeCommand('pm.' + row.command, row.item)
+  })
   modesUI(context, store, onItem, roots, refresh, showDetails)
   const live = execute(context, store, onItem, refresh, showDetails, stream)
   context.subscriptions.push(

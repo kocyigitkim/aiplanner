@@ -1,3 +1,9 @@
+import { parseRates } from './usage'
+import { decideRequirement, questions, requirements } from './requirements'
+import { realpathSync } from 'node:fs'
+import { taskSelection, snapshotOf } from './skillSelection'
+import { catalog, prepare, saveCatalog } from './skillCatalog'
+import { saveDefinition } from './designRegistry'
 import { planningInstructions, scopeLines, validateRows } from './planScope'
 import { planInput, planImpact } from './planInputs'
 import { contextFor } from './memoryContext'
@@ -8,6 +14,7 @@ import {
   skillNames,
   policy,
   guidance,
+  requireSkillCriteria,
   parseDesign,
   designPrompt,
 } from './design'
@@ -31,6 +38,7 @@ export function workspace(
 ) {
   const root = (i: Item) =>
     s.all<{ root: string }>('SELECT root FROM projects WHERE id=?', i.project)[0].root
+  register('requirements', (i) => reviewRequirements(s, i, refresh))
   register('navigator', async (i) => {
     const rows = plan(s, i.project)
     const pick = await v.window.showQuickPick(
@@ -64,11 +72,35 @@ export function workspace(
       refresh(i.project)
     }
   })
+  register('tokenRates', async (i) => {
+    const text = await v.window.showInputBox({
+      value: setting(s, i.project, 'tokenRates') || '{}',
+      prompt:
+        'Enter USD rates per million tokens. Input includes cached tokens. Use {} to clear the rates.',
+      placeHolder: '{"Codex/model":{"input":0,"cached":0,"output":0}}',
+      validateInput: (value) => {
+        try {
+          parseRates(value)
+          return undefined
+        } catch {
+          return 'Enter a provider/model key and numeric input, cached and output rates.'
+        }
+      },
+    })
+    if (text !== undefined) {
+      set(s, i.project, 'tokenRates', JSON.stringify(parseRates(text)))
+      refresh(i.project)
+    }
+  })
   register('budget', async (i) => {
-    if (!['sprint', 'task'].includes(i.kind)) throw Error('Select a task or sprint.')
+    if (!['project', 'sprint', 'task'].includes(i.kind))
+      throw Error('Select a project, sprint or task.')
     const value = await v.window.showInputBox({
       value: setting(s, i.id, 'tokens') || '0',
-      prompt: 'Reported token limit for new App Server runs. Use 0 for no limit.',
+      prompt:
+        'Set the ' +
+        i.kind +
+        ' token limit for new App Server and MCP runs. Missing reports do not count. Use 0 for no limit.',
       validateInput: (x) => (/^\d{1,12}$/.test(x) ? null : 'Enter a positive integer or 0.'),
     })
     if (value !== undefined) {
@@ -125,10 +157,47 @@ export function workspace(
         'Keep current system',
         'Edit system',
         ...(setting(s, i.project, 'previousSystem') ? ['Load previous system'] : []),
+        'Review project skills',
       ],
       { title: 'Design system' },
     )
     if (!edit) return
+    if (edit === 'Review project skills') {
+      const doc = await v.workspace.openTextDocument({
+        language: 'json',
+        content: JSON.stringify(catalog(s, i.project), null, 2),
+      })
+      await v.window.showTextDocument(doc, { preview: false })
+      if (
+        (await v.window.showInformationMessage(
+          'Specify the reviewed commit, license and section names. Enable the entries to use.',
+          'Preview',
+        )) !== 'Preview' ||
+        doc.isClosed
+      )
+        return
+      const rows = prepare(root(i), doc.getText())
+      const preview = JSON.stringify(rows)
+      if (
+        (await v.window.showWarningMessage(
+          'Allow both providers to read these sections?',
+          {
+            modal: true,
+            detail:
+              rows.map((r) => r.id + ' · ' + r.digest + '\n' + r.text).join('\n') ||
+              'Disable optional skills.',
+          },
+          'Save',
+        )) !== 'Save' ||
+        doc.isClosed
+      )
+        return
+      trusted()
+      checkProject(i)
+      saveCatalog(s, i.project, doc.getText(), preview)
+      refresh(i.project)
+      return
+    }
     let schema = old
     if (edit === 'Edit system') {
       const doc = await v.workspace.openTextDocument({
@@ -148,16 +217,24 @@ export function workspace(
     } else if (edit === 'Load previous system')
       schema = system(root(i), setting(s, i.project, 'previousSystem'))
     transaction(s.db, () => {
-      if (old !== schema) {
-        set(s, i.project, 'previousSystem', old || JSON.stringify(defaults))
-        set(s, i.project, 'system', schema)
-      }
+      if (old !== schema) saveDefinition(s, i.project, schema, old)
       set(s, i.project, 'designMode', mode.label)
       set(s, i.project, 'designSkills', skills.map((x) => x.label).join(',') || 'off')
       set(s, i.project, 'designRules', limits.trim())
     })
     refresh(i.project)
   })
+  function checkProject(i: Item) {
+    trusted()
+    if (
+      !v.workspace.workspaceFolders?.some(
+        (folder) =>
+          folder.uri.scheme === 'file' &&
+          realpathSync.native(folder.uri.fsPath) === realpathSync.native(root(i)),
+      )
+    )
+      throw Error('The project closed. Open the project again.')
+  }
   register('generate', async (i) => {
     trusted()
     const request = await v.window.showInputBox({
@@ -187,12 +264,14 @@ export function workspace(
     if (!choice) return
     if (choice.design && setting(s, i.project, 'system'))
       system(root(i), setting(s, i.project, 'system'))
-    const fingerprint = choice.design ? key(sources(s, i.project)) : ''
+    const guides = choice.design ? sources(s, i.project) : []
+    const fingerprint = key(guides)
     const baseline = policy(s, i.project)
     const provider = await v.window.showQuickPick(providers(root(i)))
     if (!provider) return
-    const inputs = planInput(s, i.project)
-    const memoryContext = contextFor(s, i, request)
+    checkProject(i)
+    const inputs = planInput(s, i.project, request, guides)
+    const memoryContext = contextFor(s, i, request, false)
     const prompt = choice.design
       ? designPrompt(s, i.project, request, guidance(names))
       : 'Do not change files. Make a project plan in English. Return only a JSON array. Use at most 100 tasks. Use zero-based indexes of earlier tasks in after. Include all 17 task fields in each row. The following example shows only the base fields. [ {"phase":"Phase 1","sprint":"Sprint 1","title":"Task","criteria":["measurable behavior","regression check"],"minutes":30,"after":[]}]. Project note ' +
@@ -211,6 +290,7 @@ export function workspace(
             prompt +
             '\n' +
             planningInstructions +
+            '\nCheck the source of each requirement. Put unresolved critical questions in openQuestions as a list of English strings on each affected row. Use an empty list if the task has no open question. Do not infer a user decision.' +
             '\nProject data · ' +
             inputs +
             memoryContext,
@@ -219,11 +299,29 @@ export function workspace(
         return token.isCancellationRequested ? '' : text
       },
     )
+    checkProject(i)
     if (!raw) return
     let { rows, brief, components } = choice.design
       ? parseDesign(raw)
       : { rows: parseDraft(raw), brief: '', components: [] }
     for (;;) {
+      if (brief) requireSkillCriteria(rows, guides)
+      validateRows(rows)
+      const resolveGuides = () =>
+        rows.map((r) =>
+          taskSelection(s, {
+            project: i.project,
+            title: r.title,
+            description: scopeLines(r).join('\n'),
+          }),
+        )
+      const selections = resolveGuides()
+      selections.forEach((selection, index) => {
+        for (const guide of selection.selected.filter((g) => g.required)) {
+          const criterion = 'Record one result for `' + guide.id + '`. ' + guide.check
+          if (!rows[index].criteria.includes(criterion)) rows[index].criteria.push(criterion)
+        }
+      })
       validateRows(rows)
       const analyzeTask = planImpact(s, i.project)
       const matches = duplicates(s, i.project, rows)
@@ -247,6 +345,11 @@ export function workspace(
                 r.minutes +
                 ' min',
               ...(choice.design ? [r.ui ? 'Interface task' : 'Technical task'] : []),
+              ...selections[n].selected.map(
+                (g) => 'Guide · ' + g.id + ' · ' + g.reason + ' · ' + g.check,
+              ),
+              ...selections[n].excluded.map((g) => 'Excluded · ' + g.id + ' · ' + g.reason),
+              ...(r.openQuestions ?? []).map((q) => 'Resolve before start · ' + q),
               ...r.criteria.map((c) => '  □ ' + c),
               ...scopeLines(r),
               ...analyzeTask({
@@ -318,10 +421,12 @@ export function workspace(
         continue
       }
       trusted()
+      checkProject(i)
       const p = s.get(i.project, i.project)
       if (
         preview.isClosed ||
-        inputs !== planInput(s, i.project) ||
+        key(selections) !== key(resolveGuides()) ||
+        inputs !== planInput(s, i.project, request, guides) ||
         preview.getText().replace(/\r\n/g, '\n') !== detail.replace(/\r\n/g, '\n') ||
         (choice.design && fingerprint !== key(sources(s, i.project))) ||
         baseline !== policy(s, i.project) ||
@@ -341,6 +446,16 @@ export function workspace(
           () => applyDraft(s, p, rows, brief, action === 'Skip matches' ? matches : []),
           digest,
         )
+        if (setting(s, p.id, 'skillCatalog'))
+          tasks.forEach((t, j) => {
+            if (!(action === 'Skip matches' && matches[j]))
+              set(
+                s,
+                t.id,
+                'approvedGuides',
+                key(snapshotOf(selections[j]).filter((x) => x.required)),
+              )
+          })
         if (brief)
           tasks.forEach((t, j) => {
             if (rows[j].ui && !(action === 'Skip matches' && matches[j])) approve(s, t)
@@ -427,4 +542,65 @@ export function workspace(
     set(s, i.id, 'merged', info.head)
     refresh(i.project)
   })
+}
+
+export async function reviewRequirements(
+  s: Store,
+  i: Item,
+  refresh: (p: string) => void,
+  source?: string,
+) {
+  const rows = requirements(s, i.project)
+  if (!rows.length) return v.window.showInformationMessage('This project has no requirements.')
+  const groups = questions(s, i.project)
+  const choices = groups.map((q) => ({
+    label: q.statement,
+    description: q.blocked.length + ' blocked',
+    refs: q.refs,
+    reopen: false,
+  }))
+  for (const r of rows.filter((r) => r.status === 'Confirmed' || r.status === 'Detected'))
+    choices.push({
+      label: r.statement,
+      description: r.status,
+      refs: [{ id: r.id, revision: r.revision }],
+      reopen: true,
+    })
+  const pick = source
+    ? choices.find((x) => key(x.refs) === source)
+    : await v.window.showQuickPick(choices, { title: 'Review project requirements' })
+  if (!pick) return
+  const detail = pick.refs
+    .map((ref) => {
+      const r = rows.find((x) => x.id === ref.id)!
+      return [
+        r.id,
+        'Revision ' + r.revision,
+        r.owner,
+        r.source,
+        r.impact,
+        r.answer,
+        ...r.tasks.map((id) => s.get(i.project, id).title),
+      ]
+        .filter(Boolean)
+        .join(' · ')
+    })
+    .join('\n')
+  const answer = pick.reopen
+    ? undefined
+    : await v.window.showInputBox({ title: pick.label, prompt: 'Enter the decision in English.' })
+  if (!pick.reopen && !answer?.trim()) return
+  const action = pick.reopen ? 'Reopen' : 'Confirm'
+  if (
+    (await v.window.showWarningMessage(
+      pick.label,
+      { modal: true, detail: detail + (answer ? '\n' + answer : '') },
+      action,
+    )) !== action
+  )
+    return
+  transaction(s.db, () => {
+    for (const ref of pick.refs) decideRequirement(s, i.project, ref.id, ref.revision, answer)
+  })
+  refresh(i.project)
 }
