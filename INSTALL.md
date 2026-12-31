@@ -1,18 +1,18 @@
-[AIPlanner](README.md) · [Upgrade](#upgrade-to-version-01011) · [New chats](#set-up-new-chats) · [Codex CLI](#codex-cli) · [Claude Code](#claude-code) · [Command IDs](#command-ids)
+[AIPlanner](README.md) · [Upgrade](#upgrade-to-version-0215) · [New chats](#set-up-new-chats) · [Codex CLI](#codex-cli) · [Claude Code](#claude-code) · [Command IDs](#command-ids)
 
 # Install AIPlanner for VS Code
 
 Use VS Code 1.120.0 or later. You can make a local plan without an AI account.
 
-The screenshots show VS Code on macOS. Select an image to open a larger view. For an existing installation, see [Upgrade to version 0.10.11](#upgrade-to-version-01011).
+The screenshots show VS Code on macOS. Select an image to open a larger view. For an existing installation, see [Upgrade to version 0.21.5](#upgrade-to-version-0215).
 
 To open the Command Palette, press **Command + Shift + P** on macOS. On Windows or Linux, press **Ctrl + Shift + P**.
 
 ## 1. Get the VSIX file
 
-[Download codex-plan-manager-0.10.11.vsix](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.11/codex-plan-manager-0.10.11.vsix).
+[Download codex-plan-manager-0.21.5.vsix](https://github.com/kocyigitkim/aiplanner/releases/download/v0.21.5/codex-plan-manager-0.21.5.vsix).
 
-If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/tag/v0.10.11), select the VSIX file under **Assets**. Do not select a source code archive.
+If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/tag/v0.21.5), select the VSIX file under **Assets**. Do not select a source code archive.
 
 ## 2. Install the extension
 
@@ -34,7 +34,7 @@ If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/
 4. Open **Extensions**.
 5. Enter `@installed Codex Plan Manager` in the search box.
 6. Select **Codex Plan Manager**.
-7. Make sure that **Version** is **0.10.11** and **Source** is **VSIX**.
+7. Make sure that **Version** is **0.21.5** and **Source** is **VSIX**.
 
 ## 4. Open the project plan
 
@@ -251,6 +251,36 @@ For Claude Code, you can also run **Plan Manager: Connect Claude Code to this pr
 | The assistant selects a task from a Markdown file. | Stop the run. Check the project folder, instruction files, and MCP connection. Start a new chat. |
 | The server is unavailable. | Check the server path and the project folder. Keep the current plan unchanged. |
 
+### Check new chats after an upgrade
+
+1. Open the project folder in VS Code.
+2. Run **Plan Manager: Check hook connection**.
+3. Check the CLI version and the MCP result for each provider. If a check fails, follow the instruction for that provider.
+4. Start a new chat. Check the selected task before you permit file changes.
+
+The check uses a temporary database for the MCP response. It does not change your connection settings. A successful check does not confirm your sign-in status.
+
+#### Check compact progress
+
+Run **Plan Manager: Set up new chats** to update the project instructions. Start a new chat.
+For a task with approved steps, the assistant can request the task, memory and impact in one `get_context` call.
+
+With compact progress, `start_task` opens the first step. The assistant reports each implementation step by number.
+After the tests pass, `submit_review` records the last step and sends the evidence for review.
+Open **Run history** to check the sequence. Each step must have a separate record. A person must accept the task.
+
+#### Test two new chats in a development copy
+
+This optional test uses your Codex and Claude Code accounts. Both providers can charge for usage. The test uses two temporary projects. Each project has a different task and a conflicting `PLAN.md` file.
+
+1. Sign in to both CLIs.
+2. Open the AIPlanner source folder. Run `npm ci` and then `npm run build`.
+3. In a macOS terminal, run `PM_LIVE_CHATS=1 node --test test/chatUpgrade.test.cjs`.
+4. Check that each session calls `get_context` first. Check that the session IDs, task IDs and run IDs differ.
+5. Check the two criterion results for each task. The final status must be `review`.
+
+If a provider has no active account, sign in before you repeat the check. If a task is active, do not start a second run. The test removes its temporary projects after the check. It does not accept a task.
+
 ### Check the language of project records
 
 Use ASD-STE100 Simplified Technical English for task details, steps, decisions, test results, and evidence. You can discuss the work in your language. Put exact test data, commands, and existing labels in backticks.
@@ -348,14 +378,14 @@ tools.analyze_impact.approval_mode = "approve"
 
 Start a new Codex session. Keep approval for other tools unchanged.
 
-## Upgrade to version 0.10.11
+## Upgrade to version 0.21.5
 
 1. Save your files. Wait for active tasks to stop.
 2. [Download the VSIX file](#1-get-the-vsix-file).
-3. Run **Extensions: Install from VSIX...**. Select **codex-plan-manager-0.10.11.vsix**.
+3. Run **Extensions: Install from VSIX...**. Select **codex-plan-manager-0.21.5.vsix**.
 4. Run **Developer: Reload Window**. [Check the installed version](#3-check-the-installation).
 5. Open an existing sprint. Compare the task count and the acceptance criteria with the previous plan.
-6. For each chat tool, [check the MCP connection](#connect-your-tool). Check that the server path contains `local.codex-plan-manager-0.10.11`.
+6. For each chat tool, [check the MCP connection](#connect-your-tool). Check that the server path contains `local.codex-plan-manager-0.21.5`.
 7. Run **Plan Manager: Set up new chats** in the project folder. [Check the first request](#check-the-first-request).
 
 Existing tasks keep their original requirements. Generate a new plan to use all 17 fields.
@@ -526,3 +556,40 @@ The **Forecast** in the record applies to the start of the run. **Impact Analysi
 The extension keeps the previous folder under `.aiplanner`. A restore keeps unrelated records. The memory backup does not contain the complete plan database or the project source files.
 
 [Return to AIPlanner](README.md)
+
+## Select project skills
+
+Use this procedure with a build that includes Phase 20. The project catalog is off until you approve entries.
+The existing design settings for Interface Design and Impeccable stay separate.
+
+1. Open a trusted project. Select the project in Plan Manager.
+2. Open **Design settings**. Continue to **Design system**. Select **Review project skills**.
+3. Find the source ID and its local path in the JSON editor.
+4. Check the source, commit and license. Compare the local file with the reviewed revision.
+5. Put the reviewed `SKILL.md` file at the exact relative path in the entry. Do not use a symbolic link.
+6. Enter the full 40-character commit ID and the license. Keep both provider names.
+7. In `sections`, list the exact level-two headings without the `## ` prefix. Use at most 1,800 characters of text per guide.
+8. Set `enabled` to `true`. Set `preferred` to `true` to prefer a guide in a group.
+9. Set `required` to `true` only if the task must have evidence for that guide.
+10. Select **Preview**. Check every section for private data and unwanted instructions.
+11. Select **Save** only if you permit the selected provider to receive the text.
+
+The catalog records the commit and license that you supply. It does not verify the upstream repository.
+Plan Manager checks the local file digest on each selection. It does not install packages or run guide scripts.
+A selection can include two optional guides and the required checks. Project rules take priority.
+A new project can use an explicit objective. In a mixed repository, include the target file path in the objective.
+
+### Check the results
+
+Review the guide IDs, reasons and exclusions in the plan preview.
+For each required guide, include one entry in the `skills` array of the review JSON.
+Copy `id`, `hash` and `check` from the task. Use the current run ID in `run`.
+Give a specific observation in `result`. Set `status` to `passed` only after the check passes.
+After acceptance, open **Project Memory** and select **Test knowledge**.
+
+### Recover the previous behavior
+
+If a file changes, review the new content and commit before you approve the entry again.
+If the required selection changes, review the affected plan again before starting a new run.
+To disable selection, set all catalog entries to `enabled: false`. Select **Preview**, then **Save**.
+This action keeps the local files. It does not change the design settings.

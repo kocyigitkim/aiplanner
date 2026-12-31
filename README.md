@@ -2,16 +2,19 @@
 
 Plan a sprint with Codex or Claude Code. Follow each task in VS Code. Compare the test results with the acceptance criteria before you accept the work.
 
-[Download v0.10.11](https://github.com/kocyigitkim/aiplanner/releases/download/v0.10.11/codex-plan-manager-0.10.11.vsix) · [Install](INSTALL.md) · [Upgrade](INSTALL.md#upgrade-to-version-01011) · [Set up Codex](INSTALL.md#codex-cli) · [Set up Claude Code](INSTALL.md#claude-code)
+[Download v0.21.5](https://github.com/kocyigitkim/aiplanner/releases/download/v0.21.5/codex-plan-manager-0.21.5.vsix) · [Install](INSTALL.md) · [Upgrade](INSTALL.md#upgrade-to-version-0215) · [Set up Codex](INSTALL.md#codex-cli) · [Set up Claude Code](INSTALL.md#claude-code)
 
 ![VS Code shows the Okuma Rafı project tree and the two completed tasks in Sprint 12.](assets/sprint.png)
 
 [New chats](#continue-work-in-a-new-chat) · [Task requirements](#check-the-task-requirements) · [Sprint 13](#example-from-sprint-13) · [Project Memory](#project-memory) · [Impact Analysis](#impact-analysis) · [Change requests](#change-requests)
 
-## Changes in version 0.10.11
+## Changes in version 0.21.5
 
-- If one MCP task is active, **Codex Activity** shows its progress when you open another sprint. The editor keeps your selection.
-- Plan Manager reads the test result from the MCP review request. The assistant can omit the duplicate result in the evidence. Plan Manager still checks each acceptance criterion.
+- Start a task and read up to eight named functions from one expected file in the same MCP request.
+- Reuse complete source excerpts until the file changes. Plan Manager limits optional excerpts and keeps required checks.
+- Review project requirements, pending decisions and task transfers in VS Code.
+- Check a GitHub revision and preview release notes before publication.
+- Keep each progress report and submit test evidence for human review.
 
 ## Continue work in a new chat
 
@@ -122,6 +125,28 @@ The agent receives instructions to stop if the task requires a change of scope. 
 ![The task view shows the evidence for the two browser tests beside the run history.](assets/task.png)
 
 </details>
+
+### Tool selection for MCP tasks
+
+Plan Manager keeps the project design limits for every task. It omits optional design guides when the task preserves the interface or has a clear backend scope. Approved design briefs and explicit visual checks take priority. Required catalog checks remain in the task.
+
+Read `task.toolPlan` in the work response from `get_context`. The same plan is available in `get_task` with `bundle` set to `work`. The plan guides the agent. It does not change access permissions.
+
+- For a small task, group local file reads. Read the test output directly. A small task has at most two implementation steps and three proposed files. Its risk is low or medium. The final validation step does not count. Use the same local tools for three implementation steps if only one file is outside the test paths and step three specifies tests in a named test file. Keep the file and risk limits. Report all three steps.
+- For larger tasks, high risk or unknown scope, group up to eight function names from one JavaScript or TypeScript file in the `symbol` field of `get_file_context`. Separate the names with commas. Check missing or truncated code in the local file.
+- For these larger tasks, use `test_evidence` in the test script for successful TAP output from 1,024 to 1,000,000 bytes. Keep the full output if a test fails. Use local commands if the tools are unavailable.
+
+Read each function once. Request missing lines if an excerpt is incomplete. For a new request, send `sourceDigest` only if you still have the source. The server checks the file again. It can reuse a complete batch for a subset of the same functions. If the file changes, the server returns a new excerpt.
+
+The source budget is 2,048, 4,096 or 8,192 UTF-8 bytes per request. Risk and file count determine the limit. All functions and adjacent headers share this budget. Local reads use the limit as a target. Expand the read if a check needs more code. The limit does not apply to required guides, acceptance criteria or test failures.
+
+For a large task, read local helpers and named functions together after you verify the run ID. A batch can include the next function header to locate an edit. Requested functions have priority over headers.
+
+For a small task, a client with script support can combine the start and the first read. For compact progress, set `path` to one expected JavaScript or TypeScript file. Set `symbol` to one to eight function names separated by commas. Both fields are optional as a pair. Check the run ID and compact mode first. Reuse the returned `sourceContext`. Check incomplete excerpts locally. A file read error cancels a new start. Use a second script for the known edits. Wait for each patch to succeed. Send its progress report immediately. Check the completed step and the next step. Run all required tests only after the last confirmation. Inspect the results before you submit evidence separately. Never repeat a confirmed step.
+
+For larger tasks with low or medium risk, a script can run three or more known edits in sequence. Check each edit. Wait for Plan Manager to confirm its progress record before the next edit. Stop on an error or a new decision. Use separate calls if the client cannot check each result. Use separate edits for high or unknown risk.
+
+After all progress checks pass, run all required tests together. Keep the full output for failures. Submit evidence separately for human review.
 
 ## Project Memory
 
