@@ -36,7 +36,7 @@ test('atomic plan, preview, merge, history, cycles and undo', (t) => {
   const draft = preview(ops)
   assert.equal(run('get_plan').length, 1)
   run('apply_plan', { id: draft.id })
-  assert.equal(run('get_context').dependencies.length, 1)
+  assert.equal(run('get_context', { detail: 'full' }).dependencies.length, 1)
   assert.equal(preview(ops).changes[0].startsWith('='), true)
   assert.throws(() => preview([...ops, { op: 'depends', id: '@a', ids: ['@b'] }]))
   assert.equal(run('get_plan').length, 5)
@@ -57,9 +57,9 @@ test('planning, queued approval, stale scope and movement', (t) => {
   assert.throws(() => run('apply_plan', { id: old.id }))
   run('set_mode', { mode: 'Autopilot' })
   run('sprint_control', { id: b.id, action: 'start' })
-  assert.equal(run('get_context').requests.length, 1)
+  assert.equal(run('get_context', { detail: 'full' }).requests.length, 1)
   run('sprint_control', { id: b.id, action: 'pause' })
-  assert.equal(run('get_context').requests.length, 0)
+  assert.equal(run('get_context', { detail: 'full' }).requests.length, 0)
   assert.match(run('sprint_report', { id: b.id }), /0\/2/)
 })
 
@@ -72,7 +72,7 @@ test('Read the work mode from version 0.9.0 without changing the saved value', (
     ['Otomatik pilot', 'Autopilot'],
   ]) {
     s.run('INSERT OR REPLACE INTO pm_modes VALUES(?,?)', p.id, saved)
-    assert.equal(run('get_context').mode, label)
+    assert.equal(run('get_context', { detail: 'full' }).mode, label)
     assert.equal(s.all('SELECT mode FROM pm_modes WHERE project=?', p.id)[0].mode, saved)
   }
 })
@@ -90,7 +90,7 @@ test('New task scopes must be complete and changes invalidate the preview and re
   set(s, p.id, 'designRules', 'Keep native components.')
   assert.throws(() => run('apply_plan', { id: draft.id }), /changed/)
   run('apply_plan', { id: preview(ops).id })
-  const task = run('get_context').plan.find((t) => t.title === 'T')
+  const task = run('get_context', { detail: 'full' }).plan.find((t) => t.title === 'T')
   const id = task.id
   assert.match(run('get_task', { id }).description, /Task rules · Do not send/)
   run('analyze_impact', { id })
@@ -153,7 +153,7 @@ test('A numeric sprint from Codex gets a label before preview', () => {
 test('A structured task cannot report completion or review without passing tests', (t) => {
   const { s, run, ops, preview } = setup(t)
   run('apply_plan', { id: preview(ops).id })
-  const id = run('get_context').plan.find((x) => x.title === 'T').id
+  const id = run('get_context', { detail: 'full' }).plan.find((x) => x.title === 'T').id
   run('get_task', { id })
   run('analyze_impact', { id })
   const args = { id, run: run('start_task', { id }).id }

@@ -1,3 +1,4 @@
+import { addRequirement, questions, records } from './requirements'
 import { checkEnglish, englishInstructions } from './english'
 import { planningInstructions, taskDescription } from './planScope'
 import { planningData, planImpact } from './planInputs'
@@ -37,7 +38,7 @@ function scope(s: Store, p: string) {
     'SELECT d.* FROM dependencies d JOIN items i ON i.id=d.task WHERE i.project=? ORDER BY task,prerequisite',
     p,
   )
-  return { items, links }
+  return { items, links, requirements: records(s, p) }
 }
 type Scope = ReturnType<typeof scope>
 function apply(s: Store, p: string, ops: any[]) {
@@ -53,6 +54,26 @@ function apply(s: Store, p: string, ops: any[]) {
       if (o[field] !== undefined && (typeof o[field] !== 'string' || o[field].length > 10000))
         throw Error('Invalid field ' + field)
     if (o.title !== undefined && !o.title.trim()) throw Error('Enter a title.')
+    if (o.op === 'requirement') {
+      if (!Array.isArray(o.tasks) || !o.tasks.length) throw Error('Link the requirement to a task.')
+      const targets: Item[] = o.tasks.map(get)
+      if (targets.some((t) => active(s, t) || t.status === 'done'))
+        throw Error('Select an unfinished task without an active run.')
+      const r = addRequirement(s, p, { ...o, tasks: targets.map((t) => t.id) })
+      out.push(
+        'Requirement · ' +
+          [
+            r.id,
+            r.statement,
+            r.status,
+            r.source,
+            r.owner,
+            r.impact,
+            ...targets.map((t) => t.title),
+          ].join(' · '),
+      )
+      continue
+    }
     if (o.op === 'add') {
       const parent = get(o.parent ?? p)
       const title = o.title?.trim()
@@ -128,6 +149,15 @@ function apply(s: Store, p: string, ops: any[]) {
       )
     } else throw Error('Unknown operation')
   }
+  for (const q of questions(s, p)) {
+    if (q.blocked.length)
+      out.push(
+        'Resolve before start · ' +
+          q.statement +
+          ' · ' +
+          q.blocked.map((id) => get(id).title).join(', '),
+      )
+  }
   return out
 }
 export function currentPreview(s: Store, p: string) {
@@ -152,14 +182,29 @@ export function workflow(s: Store, p: string, name: string, a: any): unknown {
     const items = plan(s, p)
     const running = items.filter((i) => i.kind === 'task' && i.status === 'running')
     const next = running.length ? null : nextTask(s, items)
+    const focus = running[0] ?? next
     const summary = ({ id, parent, title }: Item) => ({ id, sprint: parent, title })
-    return {
+    const common = {
       project: { id: project.id, title: project.title },
       mode: mode(s, p),
       language: englishInstructions,
       continuation: { active: running.map(summary), next: next && summary(next) },
-      planning: planningData(s, p),
-      planningInstructions,
+    }
+    if (a.detail !== undefined && !['compact', 'full'].includes(a.detail))
+      throw Error('Select compact or full context.')
+    if (a.detail !== 'full' && !a.query?.trim())
+      return {
+        ...common,
+        openQuestions: questions(s, p).length,
+        notice: 'Read the selected task before work. Use detail full for the plan and questions.',
+      }
+    return {
+      ...common,
+      planning: planningData(s, p, a.query || (focus ? focus.title + ' ' + focus.description : '')),
+      questions: questions(s, p),
+      planningInstructions:
+        planningInstructions +
+        ' Check requirement sources. Use the requirement operation for critical assumptions and open questions. Do not confirm a decision.',
       plan: items,
       dependencies: scope(s, p).links,
       chats: s.all(
@@ -247,6 +292,9 @@ export function workflow(s: Store, p: string, name: string, a: any): unknown {
     )
       throw Error('Stop all runs before you undo a change. The scope must be the same.')
     const old: Scope & { digest?: string } = JSON.parse(row.prior)
+    for (const r of prior.requirements)
+      if (!old.requirements?.some((x) => x.id === r.id))
+        s.run('DELETE FROM preferences WHERE item=? AND name=?', p, 'requirement:' + r.id)
     if (old.digest) s.run('DELETE FROM imports WHERE project=? AND hash=?', p, old.digest)
     for (const item of prior.items) {
       const was = old.items.find((t) => t.id === item.id)
@@ -274,7 +322,7 @@ export function workflow(s: Store, p: string, name: string, a: any): unknown {
 export const workflowSpecs: Record<string, [string[], string]> = {
   get_context: [
     [],
-    'Call this tool first to continue a plan. Check continuation.active and continuation.next. Use Plan Manager for task selection. Do not use a Markdown backlog.',
+    'Call this tool first to continue a plan. Check continuation.active and continuation.next. Use Plan Manager for task selection. Do not use a Markdown backlog. Use detail full for all records. For a new plan, put the proposed file paths and function names in query to get verified lessons.',
   ],
   set_mode: [
     ['mode'],
@@ -283,7 +331,7 @@ export const workflowSpecs: Record<string, [string[], string]> = {
   preview_plan: [
     ['operations'],
     planningInstructions +
-      ' Put all fields in the scope object for each new task. Use criteria separated by |. Supply operations as a JSON array. Use op add with title, parent and an optional @ref in ref. Use IDs or earlier references. Use op edit with id and the fields to change. Supply a complete scope to replace task requirements. Use op move with id and target. Use op depends with id and an ids array. Show changes before applying.',
+      ' Put all fields in the scope object for each new task. Use criteria separated by |. Supply operations as a JSON array. Use op add with title, parent and an optional @ref in ref. Use IDs or earlier references. Use op edit with id and the fields to change. Supply a complete scope to replace task requirements. Use op move with id and target. Use op depends with id and an ids array. Use op requirement after the related tasks. Supply id, statement, owner, source, impact (Critical or Normal), status (Detected, Assumption or Needs clarification) and tasks (IDs or references). Use a project file path as the detected source. Show changes before applying.',
   ],
   apply_plan: [['id'], 'Apply preview id only after user approval.'],
   undo_plan: [['id'], 'Restore previous scope of an applied version on explicit request.'],
@@ -321,4 +369,40 @@ export function recordImport<T>(
       )
     return result
   })
+}
+
+export function taskPage(
+  s: Store,
+  p: string,
+  a: { sprint?: string; offset?: string; limit?: string },
+) {
+  const offset = Number(a.offset ?? 0),
+    limit = Number(a.limit ?? 10)
+  if (
+    !Number.isSafeInteger(offset) ||
+    offset < 0 ||
+    !Number.isInteger(limit) ||
+    limit < 1 ||
+    limit > 50
+  )
+    throw Error('Enter a nonnegative offset and a limit from 1 to 50.')
+  if (a.sprint !== undefined && s.get(p, a.sprint).kind !== 'sprint')
+    throw Error('Select a sprint.')
+  const tasks = plan(s, p).filter((t) => t.kind === 'task' && (!a.sprint || t.parent === a.sprint))
+  const items = tasks
+    .slice(offset, offset + limit)
+    .map(({ id, parent, title, status, version }) => ({
+      id,
+      sprint: parent,
+      title,
+      status,
+      version,
+      prerequisites: s
+        .all<{ prerequisite: string }>(
+          'SELECT prerequisite FROM dependencies WHERE task=? ORDER BY prerequisite',
+          id,
+        )
+        .map((r) => r.prerequisite),
+    }))
+  return { items, nextOffset: offset + limit < tasks.length ? String(offset + limit) : null }
 }

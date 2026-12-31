@@ -79,18 +79,7 @@ export function modesUI(
       { title: 'Scope changes' },
     )
     if (!row) return
-    const action = row.x.state === 'draft' ? 'Apply' : row.x.state === 'applied' ? 'Undo' : ''
-    const detail = JSON.parse(row.x.changes).join('\n')
-    if (!action) {
-      await v.window.showInformationMessage(detail)
-      return
-    }
-    if (
-      (await v.window.showWarningMessage(action + '?', { modal: true, detail }, action)) === action
-    ) {
-      workflow(s, i.project, action === 'Apply' ? 'apply_plan' : 'undo_plan', { id: row.x.id })
-      refresh()
-    }
+    return reviewVersion(s, i, refresh, row.x.id)
   })
   register('threads', async (i) => {
     const rows = s.all<{
@@ -143,4 +132,22 @@ export function modesUI(
     }
   }, 1000)
   ctx.subscriptions.push({ dispose: () => clearInterval(timer) })
+}
+
+export async function reviewVersion(s: Store, i: Item, refresh: () => void, id: string) {
+  const x = versions(s, i.project).find((v) => v.id === id)
+  if (!x) throw Error('Refresh the plan versions.')
+  const row = { x }
+  const action = row.x.state === 'draft' ? 'Apply' : row.x.state === 'applied' ? 'Undo' : ''
+  const detail = JSON.parse(row.x.changes).join('\n')
+  if (!action) {
+    await v.window.showInformationMessage(detail)
+    return
+  }
+  if (
+    (await v.window.showWarningMessage(action + '?', { modal: true, detail }, action)) === action
+  ) {
+    workflow(s, i.project, action === 'Apply' ? 'apply_plan' : 'undo_plan', { id: row.x.id })
+    refresh()
+  }
 }

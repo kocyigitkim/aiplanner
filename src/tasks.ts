@@ -1,9 +1,12 @@
+import { blockedByQuestion } from './requirements'
+import { verifyEvidence } from './skillEvidence'
+import { verifySelection } from './skillSelection'
 import { approvedSteps, reviewResults } from './planScope'
 import { executionKey } from './planInputs'
-import { forecast } from './memoryImpact'
-import { setting, set } from './studio'
+import { forecast, finishImpact } from './memoryImpact'
+import { guard, setting, set } from './studio'
 import { currentDesign, visualCheck } from './standards'
-import { Store, Item, Status, tree, transaction } from './store'
+import { key, Store, Item, Status, tree, transaction } from './store'
 import { randomUUID } from 'node:crypto'
 
 export type Run = {
@@ -40,10 +43,13 @@ export function nextTask(s: Store, items: Item[]) {
   return items.find((i) => i.kind === 'task' && i.status === 'pending' && ready(s, i.id)) ?? null
 }
 export function ready(s: Store, id: string) {
-  return !s.all(
-    "SELECT 1 FROM dependencies d JOIN items i ON i.id=d.prerequisite WHERE d.task=? AND (i.status!='done' OR (EXISTS(SELECT 1 FROM preferences WHERE item=i.id AND name='branch') AND NOT EXISTS(SELECT 1 FROM preferences WHERE item=i.id AND name='merged')))",
-    id,
-  ).length
+  return (
+    !blockedByQuestion(s, id) &&
+    !s.all(
+      "SELECT 1 FROM dependencies d JOIN items i ON i.id=d.prerequisite WHERE d.task=? AND (i.status!='done' OR (EXISTS(SELECT 1 FROM preferences WHERE item=i.id AND name='branch') AND NOT EXISTS(SELECT 1 FROM preferences WHERE item=i.id AND name='merged')))",
+      id,
+    ).length
+  )
 }
 export function dependencies(s: Store, i: Item, ids: string[]) {
   transaction(s.db, () => {
@@ -74,6 +80,7 @@ export function start(
   turn: string | null = null,
 ) {
   return transaction(s.db, () => {
+    const guides = verifySelection(s, i)
     const prior = active(s, i)
     if (prior) {
       if (
@@ -98,6 +105,7 @@ export function start(
       ).length
     )
       throw Error('Another run uses this session and turn.')
+    if (source === 'App Server' || source === 'MCP') guard(s, i)
     const steps = approvedSteps(i)
     currentDesign(s, i)
     s.edit(i, { status: 'running' })
@@ -112,6 +120,7 @@ export function start(
       Date.now(),
     )
     const run = active(s, i)!
+    if (guides.length) set(s, i.id, 'guides:' + run.id, JSON.stringify(guides))
     const scope = executionKey(s, s.get(i.project, i.id))
     if (steps) set(s, i.id, 'quality:' + run.id, 'required')
     if (scope) set(s, i.id, 'plan:' + run.id, scope)
@@ -236,11 +245,22 @@ export function finish(
         }
       }
     }
+    if (run && status === 'review' && review) {
+      try {
+        for (const row of verifyEvidence(s, i.id, run.id, review.report))
+          note(s, run.id, row.id + ' · ' + row.result, 'Skill check')
+      } catch (error) {
+        if (run.source === 'MCP') throw error
+        status = 'blocked'
+        note(s, run.id, (error as Error).message, 'Skill check')
+      }
+    }
     if (reason && run) note(s, run.id, reason)
     if (status === 'done') {
       if (!ready(s, i.id)) throw Error('A prerequisite is missing.')
       if (run.ended && i.status !== 'review') throw Error('Start a new run.')
       visualCheck(s, i, run.id)
+      verifyEvidence(s, i.id, run.id)
       const required = criteria(i)
       required.forEach((c, n) => {
         if (evidence[n]?.trim()) {
@@ -261,7 +281,17 @@ export function finish(
         s.all('SELECT 1 FROM checks WHERE run=? AND passed=0', run.id).length
       )
         status = 'review'
+      if (status === 'done')
+        for (const c of required) {
+          s.run(
+            "INSERT INTO pm_evidence(run,criterion,origin,inputs,digest) VALUES(?,?,'Approval','[]',?)",
+            run.id,
+            key(i.id, c),
+            key(recorded[c]),
+          )
+        }
     }
+    if (run && !run.ended) finishImpact(s, i, run.id)
     if (run && (!run.ended || i.status === 'review'))
       s.run(
         'UPDATE runs SET ended=coalesce(ended,?),result=? WHERE id=?',

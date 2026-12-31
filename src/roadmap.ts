@@ -174,3 +174,44 @@ export function graph(
     '</div></details>'
   )
 }
+
+import { criticalPath } from './criticalPath'
+
+export function delayScenario(
+  rows: Item[],
+  links: { task: string; prerequisite: string }[],
+  fallback: number,
+  observed: number,
+  delay: { id: string; minutes: number },
+  now = Date.now(),
+) {
+  const base = criticalPath(rows, links, fallback)
+  const after = criticalPath(rows, links, fallback, delay)
+  if (base.minutes === null || after.minutes === null)
+    throw Error('Resolve the dependency cycle before you preview a delay.')
+  const affected = [...after.nodes.values()].filter(
+    (t) => t.finish !== base.nodes.get(t.id)!.finish,
+  )
+  const parallel = [...after.nodes.values()].filter(
+    (t) =>
+      t.id !== delay.id &&
+      t.start === 0 &&
+      !t.parents.length &&
+      rows.some((r) => r.id === t.id && r.status === 'pending'),
+  )
+  const coverage = observed / Math.max(1, rows.length)
+  const fallbackCount = [...base.nodes.values()].filter((t) => t.estimated).length
+  const confidenceScore = Math.min(coverage, 1 - fallbackCount / base.nodes.size)
+  return {
+    before: new Date(now + base.minutes * 60000).toISOString(),
+    after: new Date(now + after.minutes * 60000).toISOString(),
+    difference: after.minutes - base.minutes,
+    slack: base.nodes.get(delay.id)!.slack,
+    title: base.nodes.get(delay.id)!.title,
+    affected: affected.map((t) => t.title),
+    parallel: parallel.map((t) => t.title),
+    coverage: Math.round(100 * coverage),
+    fallbackCount,
+    confidence: confidenceScore >= 0.75 ? 'High' : confidenceScore >= 0.35 ? 'Medium' : 'Low',
+  }
+}

@@ -24,8 +24,32 @@ export function testRun(s: Store, i: Item) {
     .all<Run>('SELECT * FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1', i.id)
     .find((r) => !r.ended || i.status === 'review')
 }
-export function check(s: Store, r: Run, label: string, code: number | undefined, duration: number) {
+export function check(
+  s: Store,
+  r: Run,
+  label: string,
+  code: number | undefined,
+  duration: number,
+  link?: TestLink,
+) {
   transaction(s.db, () => {
+    if (link) {
+      if (
+        link.run !== r.id ||
+        !s.all('SELECT 1 FROM runs WHERE task=? AND id=?', r.task, r.id).length
+      )
+        throw Error('The test belongs to another run.')
+      s.run(
+        "INSERT INTO pm_evidence(run,criterion,origin,command,exitCode,duration,inputs,digest) VALUES(?,?,'Local',?,?,?,?,?)",
+        r.id,
+        key(r.task, link.criterion),
+        link.command,
+        code ?? null,
+        duration,
+        JSON.stringify(link.inputs),
+        key(link.inputs.map(({ path, hash }) => [path, hash])),
+      )
+    }
     if (!s.all('SELECT 1 FROM runs WHERE id=? AND task=?', r.id, r.task).length) return
     s.run('INSERT INTO checks VALUES(?,?,?,?)', r.id, label, code === 0 ? 1 : 0, duration)
     note(
@@ -116,4 +140,67 @@ export function prune(s: Store, limit: number) {
       'DELETE FROM cursors WHERE rowid NOT IN (SELECT rowid FROM cursors ORDER BY rowid DESC LIMIT 100)',
     )
   })
+}
+
+import { key } from './store'
+import { criteria } from './tasks'
+import { memoryPath, memoryText } from './memory'
+import { projectRoot } from './memoryGit'
+import { setting } from './studio'
+import { proofInput, inputIndex, ProofInput } from './memoryEvidence'
+
+type Input = ProofInput
+export type TestLink = { run: string; criterion: string; inputs: Input[]; command: string }
+export function captureTest(
+  s: Store,
+  i: Item,
+  r: Run,
+  criterion: string,
+  files: string[],
+  command: string,
+): TestLink {
+  if (i.id !== r.task || testRun(s, i)?.id !== r.id || !criteria(i).includes(criterion))
+    throw Error('Select a current run and criterion.')
+  if (!files.length || files.length > 40) throw Error('Select 1 to 40 input files.')
+  const root = setting(s, i.id, 'path') || projectRoot(s, i.project)
+  const inputs = [...new Set(files.map(memoryPath))].sort().map((path) => proofInput(root, path))
+  return { run: r.id, criterion, inputs, command: memoryText(command, 300) }
+}
+
+type EvidenceRow = {
+  id: number
+  run: string
+  criterion: string
+  origin: 'Approval' | 'Local' | 'CI'
+  command: string | null
+  exitCode: number | null
+  duration: number | null
+  inputs: string
+  digest: string
+}
+export function evidenceLinks(s: Store, i: Item, run?: string) {
+  if (!s.all("SELECT 1 FROM sqlite_master WHERE name='pm_evidence'").length) return []
+  const inspect = inputIndex(setting(s, i.id, 'path') || projectRoot(s, i.project))
+  return s
+    .all<EvidenceRow>(
+      'SELECT e.* FROM pm_evidence e JOIN runs r ON e.run=r.id WHERE r.task=? AND (? IS NULL OR r.id=?) ORDER BY e.id DESC',
+      i.id,
+      run ?? null,
+      run ?? null,
+    )
+    .map((row) => {
+      const inputs = (JSON.parse(row.inputs) as Input[]).map(inspect)
+      const state =
+        row.origin === 'Approval'
+          ? 'Approved'
+          : row.exitCode === null
+            ? 'Interrupted'
+            : row.exitCode !== 0
+              ? 'Failed'
+              : row.origin === 'Local'
+                ? 'Locally verified'
+                : 'CI verified'
+      const outdated = inputs.some((x) => x.outdated)
+      return { ...row, inputs, state: outdated ? 'Outdated' : state, outdated }
+    })
 }

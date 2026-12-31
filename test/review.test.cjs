@@ -46,9 +46,11 @@ test('real two-process race creates only one MCP run', async (t) => {
       )
     })
   const [a, b] = await Promise.all([launch(), launch()])
-  assert.ok(!a.isError || !b.isError)
-  if (!a.isError && !b.isError) assert.deepEqual(a, b)
-  else assert.match((a.isError ? a : b).content[0].text, /get_context|version|chang/i)
+  assert.equal([a, b].filter((x) => !x.isError).length, 1)
+  assert.match(
+    (a.isError ? a : b).content[0].text,
+    /get_context|version|chang|Another session owns this run/i,
+  )
   assert.equal(s.all('SELECT * FROM runs').length, 1)
 })
 test('test evidence, history isolation, sprint summary, diff replacement, privacy and pruning', (t) => {

@@ -154,6 +154,11 @@ export class Store {
     try {
       this.db.exec('PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON; PRAGMA journal_mode=WAL')
       migrate(this.db)
+      this.db.exec(`CREATE TABLE IF NOT EXISTS pm_evidence(
+        id INTEGER PRIMARY KEY, run TEXT NOT NULL REFERENCES runs(id) ON DELETE CASCADE,
+        criterion TEXT NOT NULL, origin TEXT NOT NULL CHECK(origin IN ('Local','CI','Approval')),
+        command TEXT, exitCode INTEGER, duration INTEGER, inputs TEXT NOT NULL, digest TEXT NOT NULL);
+        CREATE INDEX IF NOT EXISTS pm_evidence_link ON pm_evidence(run,criterion);`)
     } catch (e) {
       this.db.close()
       throw e
