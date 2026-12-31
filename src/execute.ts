@@ -1,8 +1,9 @@
+import { registry } from './designRegistry'
 import { appServerInstructions, approvedSteps, taskEvidenceInstructions } from './planScope'
 import { contextFor } from './memoryContext'
 import { impactContext } from './memoryContext'
 import { linkLifecycle } from './activity'
-import { defaults, designFindings } from './standards'
+import { designFindings } from './standards'
 import { designMode, taskDesign } from './design'
 import { alternative, rejectedModel, plannerModel } from './model'
 import { reserve, guard, setting, set } from './studio'
@@ -15,7 +16,7 @@ import { Server, Live, record } from './server'
 import { Register, executable, trusted } from './observe'
 import { active, start, finish, Run, plan, note } from './tasks'
 import { prompt } from './manage'
-import { queue, save, next, Queue, pause, decide, Decision } from './queue'
+import { claimRun, queue, save, next, Queue, pause, decide, Decision } from './queue'
 
 export function execute(
   ctx: v.ExtensionContext,
@@ -37,7 +38,7 @@ export function execute(
     pause(s, sprint)
     if (!closed) refresh()
   }
-  function connect(i: Item, run: Run) {
+  function connect(i: Item, run: Run, claim: ReturnType<typeof claimRun>) {
     trusted()
     const cwd =
       setting(s, i.id, 'path') ||
@@ -52,6 +53,7 @@ export function execute(
       v.workspace.getConfiguration?.('planManager').get<number>('approvalTimeoutSeconds', 0) ?? 0
     const live = new Live()
     live.runId = run.id
+    live.setPlan(claim.steps)
     live.connecting = true
     if (data.size >= 10) data.delete(data.keys().next().value!)
     data.set(i.id, live)
@@ -69,10 +71,9 @@ export function execute(
         if (!record(s, run, live, method, p)) return
         if (method === 'turn/completed') {
           if (setting(s, i.id, 'designBrief') && live.diff) {
-            const rules = setting(s, i.project, 'system')
             const report = designFindings(
               live.diff,
-              rules ? JSON.parse(rules) : defaults,
+              registry(s, i.project).definition,
               designMode(s, i.project),
             )
             set(s, i.id, 'findings:' + run.id, JSON.stringify(report))
@@ -170,6 +171,7 @@ export function execute(
         }
       },
       () => {
+        claim.release()
         live.connected = false
         live.connecting = false
         if (closed || sessions.get(i.id) !== server) return
@@ -224,7 +226,13 @@ export function execute(
     pending = true
     let server: Server | undefined
     try {
-      server = connect(i, run)
+      const claim = claimRun(s, s.get(i.project, i.id), run)
+      try {
+        server = connect(i, run, claim)
+      } catch (error) {
+        claim.release()
+        throw error
+      }
       show(i)
       refresh()
       await server.init()
@@ -245,6 +253,8 @@ export function execute(
         run.session,
         prompt(i) +
           taskDesign(s, i) +
+          '\nCurrent run ID · ' +
+          run.id +
           '\n' +
           appServerInstructions +
           '\n' +
@@ -347,15 +357,29 @@ export function execute(
         JSON.stringify(errors),
     })
   })
-  register('reconnect', async (i) => {
+  async function reconnect(i: Item) {
+    trusted()
     const run = active(s, i)
-    if (preparing || run?.source !== 'App Server' || !run.session || sessions.size)
+    if (
+      pending ||
+      playing ||
+      preparing ||
+      run?.source !== 'App Server' ||
+      !run.session ||
+      sessions.size
+    )
       throw Error('Select a disconnected run.')
-    const server = connect(i, run)
+    const claim = claimRun(s, i, run)
+    let server: Server | undefined
     try {
+      server = connect(i, run, claim)
       refresh()
       await server.init()
       const { thread } = await server.read(run.session)
+      if (closed || sessions.get(i.id) !== server || thread.id !== run.session)
+        throw Error('The session changed. Check the current run.')
+      trusted()
+      claim.check()
       const turn = run.turn
         ? thread.turns.find((x: any) => x.id === run.turn)
         : thread.turns.length === 1
@@ -373,6 +397,13 @@ export function execute(
           turnId: run.turn,
           item,
         })
+      // A partial thread response must not hide confirmed steps.
+      const completed = (plan: Live['plan']) => plan.filter((step) => step.status === 'done').length
+      if (
+        claim.steps.length &&
+        (!live.plan.length || completed(live.plan) < completed(claim.steps))
+      )
+        live.setPlan(claim.steps)
       live.connecting = false
       if (turn.status === 'inProgress') {
         await server.thread(run.session, turn.id)
@@ -399,10 +430,12 @@ export function execute(
       }
       refresh()
     } catch (e) {
-      server.close()
+      if (server) server.close()
+      else claim.release()
       throw e
     }
-  })
+  }
+  register('reconnect', reconnect)
   for (const steer of [true, false])
     register(steer ? 'steer' : 'interrupt', async (i) => {
       trusted()
@@ -445,9 +478,16 @@ export function execute(
       q.state = 'paused'
     }
     const tasks = q.tasks.map((id) => s.get(i.project, id))
-    const uncertain = tasks.find((t) => active(s, t))
-    if (uncertain) throw Error('Reconnect or stop the open run first · ' + uncertain.title)
     if (tasks.some((t) => t.parent !== i.id || t.archived)) throw Error('The queue scope changed.')
+    const open = tasks.filter((t) => active(s, t))
+    if (open.length) {
+      if (open.length !== 1 || active(s, open[0])?.source !== 'App Server')
+        throw Error('Check the active provider session before you resume the queue.')
+      // Restore the existing run only. Keep the queue paused for review.
+      return reconnect(open[0])
+    }
+    if (tasks.some((t) => t.status === 'review'))
+      throw Error('Review the task before you resume the queue.')
     const failed = tasks.find((t) => ['failed', 'blocked', 'cancelled'].includes(t.status))
     if (failed) {
       const choice = await v.window.showQuickPick(['Try again', 'Skip', 'Cancel queue'], {

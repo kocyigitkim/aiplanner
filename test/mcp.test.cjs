@@ -44,10 +44,13 @@ test('MCP CLI registration, stdio tools and explicit prompt binding', (t) => {
     .split('\n')
     .map(JSON.parse)
   const names = out[1].result.tools.map((x) => x.name)
-  assert.equal(new Set(names).size, 28)
+  assert.equal(names.filter((name) => name === 'test_evidence').length, 1)
+  assert.equal(new Set(names).size, 31)
   assert.ok(!names.includes('complete_task'))
   for (const name of [
     'get_task',
+    'save_handoff',
+    'request_handoff',
     'report_progress',
     'submit_review',
     'analyze_impact',
