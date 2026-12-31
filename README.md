@@ -10,11 +10,31 @@ Plan a sprint with Codex or Claude Code. Follow each task in VS Code. Compare th
 
 ## Changes in version 0.21.5
 
-- Start a task and read up to eight named functions from one expected file in the same MCP request.
-- Reuse complete source excerpts until the file changes. Plan Manager limits optional excerpts and keeps required checks.
-- Review project requirements, pending decisions and task transfers in VS Code.
-- Check a GitHub revision and preview release notes before publication.
-- Keep each progress report and submit test evidence for human review.
+[Check the installation](INSTALL.md#3-check-the-installation) · [Select project skills](INSTALL.md#select-project-skills) · [Read source code at task start](#tool-selection-for-mcp-tasks)
+
+### Find the decision that blocks a task
+
+Open **Plan Manager: Review pending decisions**. Each question shows the tasks that it affects. A critical question blocks the linked tasks until you confirm an answer.
+
+![The Pending decisions list shows two questions for the Reading List project. The first question affects two tasks.](assets/v0.21.5/decisions.png)
+
+In this sample plan, the team must decide what an empty search returns. [Review the requirement](INSTALL.md#review-a-requirement) before you start the filter task.
+
+### Check the effect of a delay
+
+Run **Plan Manager: Preview a schedule delay**. Select an unfinished task. Enter the delay in minutes. The preview keeps the plan unchanged.
+
+![The delay report shows a 20-minute change, zero available slack and three changed finish times.](assets/v0.21.5/delay.png)
+
+The filter task has no spare time. A 20-minute delay moves the finish time of the filter, count and browser test tasks. The forecast has low confidence because the sample has no recorded durations. [Try the preview](INSTALL.md#preview-a-delay).
+
+### Check a GitHub release
+
+Use **Plan Manager: Preview a GitHub release** to find commits without a task link. The command displays a report. It does not publish a release.
+
+![The VS Code release preview shows ten commits between two AIPlanner revisions. None has a link to a task in the sample plan.](assets/v0.21.5/release.png)
+
+This example compares [v0.10.11 with v0.21.5](https://github.com/kocyigitkim/aiplanner/compare/v0.10.11...v0.21.5) against the Reading List sample plan. All ten commits lack a task link in that plan. [Check your own repository](INSTALL.md#check-github-revisions).
 
 ## Continue work in a new chat
 
@@ -129,6 +149,12 @@ The agent receives instructions to stop if the task requires a change of scope. 
 ### Tool selection for MCP tasks
 
 Plan Manager keeps the project design limits for every task. It omits optional design guides when the task preserves the interface or has a clear backend scope. Approved design briefs and explicit visual checks take priority. Required catalog checks remain in the task.
+
+With compact progress, `start_task` can return source code in the same response as the run ID. The VS Code editor below shows one function from a real `sourceContext.functions` response. The full response contained four functions.
+
+![The JSON excerpt shows bookQuotes on lines 251 to 254 and its call to validQuote. The excerpt is complete.](assets/v0.21.5/source.png)
+
+Check `incomplete` and `truncated` before you reuse the code. If either value is `true`, read the missing code in the file. The `source` field still identifies the run as `MCP`.
 
 Read `task.toolPlan` in the work response from `get_context`. The same plan is available in `get_task` with `bundle` set to `work`. The plan guides the agent. It does not change access permissions.
 
