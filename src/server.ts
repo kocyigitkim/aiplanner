@@ -1,3 +1,4 @@
+import { saveUsage, recordModelCall, readUsage } from './usage'
 import { spawn, ChildProcessWithoutNullStreams } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { Store, key } from './store'
@@ -11,6 +12,7 @@ export class Server {
   private proc: ChildProcessWithoutNullStreams
   readonly stopped: Promise<void>
   private seq = 0
+  private reportedModel?: string
   private pending = new Map<number, Pending>()
   private closed = false
   private approvals = new Set<AbortController>()
@@ -46,6 +48,8 @@ export class Server {
     if (m.id == null) {
       const scope = this.scope
       if (scope && m.params?.threadId === scope.threadId) {
+        if (m.method === 'thread/tokenUsage/updated')
+          m.params.model ??= m.params.tokenUsage?.model ?? this.reportedModel
         if (m.method === 'turn/started') scope.turnId ??= m.params.turn?.id
         if (m.method === 'turn/completed' && scope.turnId === m.params.turn?.id)
           this.scope = undefined
@@ -184,6 +188,7 @@ export class Server {
           ...(model ? { model } : {}),
           dynamicTools: [planTool],
         })
+    this.reportedModel = result.model ?? result.thread.model
     return result.thread.id as string
   }
   read(threadId: string, includeTurns = true) {
@@ -306,15 +311,16 @@ export function record(s: Store, run: Run, live: Live, method: string, p: Params
     )
   }
   if (method === 'thread/tokenUsage/updated') {
-    const count = p.tokenUsage?.total?.totalTokens
-    if (Number.isSafeInteger(count) && count >= 0)
-      s.run(
-        "INSERT INTO activity(id,project,run,source,tool,started,summary) SELECT ?,i.project,r.id,r.source,'Tokens',?,? FROM runs r JOIN items i ON i.id=r.task WHERE r.id=? ON CONFLICT(id) DO UPDATE SET summary=excluded.summary",
-        key(run.id, 'token-total'),
-        Date.now(),
-        String(count),
-        run.id,
-      )
+    const usage = p.tokenUsage?.total
+    if (Number.isSafeInteger(usage?.totalTokens) && usage.totalTokens >= 0) {
+      if ((readUsage(s, run.id)?.totalTokens ?? 0) <= usage.totalTokens)
+        recordModelCall(s, run, usage.totalTokens, p.tokenUsage.last)
+      try {
+        saveUsage(s, run, { ...usage, provider: 'Codex', model: p.model ?? usage.model })
+      } catch {
+        saveUsage(s, run, { provider: 'Codex', totalTokens: usage.totalTokens })
+      }
+    }
   }
   if (method === 'item/started' || method === 'item/completed') {
     const item = p.item,

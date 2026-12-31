@@ -1,3 +1,4 @@
+import { verifiedBuild } from './buildIdentity'
 import * as v from 'vscode'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -8,6 +9,7 @@ import { activityLabel, Store, Item, statuses } from './store'
 import { preview, events, readLog } from './hooks'
 import { ingest, assign, importSteps, Step } from './activity'
 import { Server } from './server'
+import { connections, versionNumber } from './diagnostics'
 
 export const home = process.env.CODEX_HOME || join(homedir(), '.codex')
 export function executable(name: string) {
@@ -37,6 +39,8 @@ export function trusted() {
   if (!v.workspace.isTrusted) throw Error('Open a trusted workspace.')
 }
 export type Register = (id: string, fn: (i: Item) => unknown) => void
+const hostId = verifiedBuild()
+
 export function observe(
   ctx: v.ExtensionContext,
   s: Store,
@@ -73,7 +77,23 @@ export function observe(
       )
     })
   register('diagnose', async (i) => {
-    const p = preview(home, script, executable('node'), false)
+    const cwd = s.all<{ root: string }>('SELECT root FROM projects WHERE id=?', i.project)[0].root
+    const providers = connections({
+      root: cwd,
+      project: i.project,
+      database: s.path,
+      script: ctx.asAbsolutePath('out/mcp.js'),
+      version: ctx.extension.packageJSON.version,
+      hostId,
+      command: executable,
+      trusted: () => v.workspace.isTrusted,
+    })
+    let p: ReturnType<typeof preview> | undefined
+    try {
+      p = preview(home, script, executable('node'), false)
+    } catch {
+      // The provider checks can still run if the hook file is invalid.
+    }
     const last = s.all<{ t: number }>(
       "SELECT max(coalesce(ended,started)) t FROM activity WHERE source='Hook' AND project=?",
       i.project,
@@ -81,37 +101,40 @@ export function observe(
     const version = async (name: string) => {
       try {
         const mac = name === 'macOS'
-        if (!mac && !v.workspace.isTrusted) return 'bilinmiyor'
+        if (!mac && !v.workspace.isTrusted) return 'Unknown'
         return (
-          await promisify(execFile)(
-            mac ? '/usr/bin/sw_vers' : executable(name),
-            mac ? ['-productVersion'] : ['--version'],
-            { timeout: 3000 },
-          )
-        ).stdout
-          .trim()
-          .slice(0, 80)
+          versionNumber(
+            (
+              await promisify(execFile)(
+                mac ? '/usr/bin/sw_vers' : executable(name),
+                mac ? ['-productVersion'] : ['--version'],
+                { timeout: 3000 },
+              )
+            ).stdout,
+          ) ?? 'Unknown'
+        )
       } catch {
-        return 'bilinmiyor'
+        return 'Unknown'
       }
     }
-    const [os, node, cli] = await Promise.all([
+    const versions = Promise.all([
       process.platform === 'darwin'
         ? version('macOS').then((x) => 'macOS ' + x)
         : process.platform + ' ' + release(),
       version('node'),
-      version('codex'),
     ])
     let summary = 'The CLI check requires a trusted workspace.'
-    const lines = [
-      'Script ' + (p.script ? 'matches' : 'missing or different'),
-      'hooks.json · ' + p.count + '/' + events.length,
-    ]
-    if (v.workspace.isTrusted) {
+    const lines = p
+      ? [
+          'Hook script ' + (p.script ? 'matches' : 'missing or different'),
+          'hooks.json · ' + p.count + '/' + events.length,
+        ]
+      : ['Check Node.js and the hook file.']
+    if (v.workspace.isTrusted && !p) summary = 'Cannot read the hook configuration.'
+    if (v.workspace.isTrusted && p) {
       let server: Server | undefined
+      let timer: NodeJS.Timeout | undefined
       try {
-        const cwd = s.all<{ root: string }>('SELECT root FROM projects WHERE id=?', i.project)[0]
-          .root
         server = new Server(
           executable('codex'),
           cwd,
@@ -119,6 +142,7 @@ export function observe(
           async () => false,
           () => {},
         )
+        timer = setTimeout(() => server?.close(), 8000)
         await server.init()
         const state = await server.hookStatus(p.command)
         const missing = events.filter(
@@ -149,12 +173,15 @@ export function observe(
       } catch {
         summary = 'Cannot read the Codex CLI trust status.'
       } finally {
+        clearTimeout(timer)
         server?.close()
       }
     }
+    const [os, node] = await versions
+    lines.unshift(...(await providers))
     lines.push(
       'Last project event · ' + (last ? new Date(last).toLocaleString('en-US') : 'none'),
-      [os, 'VS Code ' + v.version, 'Node ' + node, 'CLI ' + cli].join(' · '),
+      [os, 'VS Code ' + v.version, 'Node ' + node].join(' · '),
     )
     await v.window.showInformationMessage(summary, { modal: true, detail: lines.join('\n') })
   })

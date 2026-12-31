@@ -3,3 +3,5 @@
 !media/*
 !README.md
 !package.json
+
+!out/build.json

@@ -47,6 +47,13 @@ test('Claude CLI binds MCP writes to one task and leaves acceptance to the user'
       .trim()
       .split('\n')
       .map((x) => JSON.parse(x).result)
+  const scopedReads = send([
+    ['get_context', { work: b.id }],
+    ['get_context', { work: 'next' }],
+    ['get_context', { work: a.id }],
+  ])
+  assert.ok(scopedReads[0].isError && scopedReads[1].isError)
+  assert.equal(JSON.parse(scopedReads[2].content[0].text).task.id, a.id)
   const [list, ctx, read, wrong, start] = send([
     ['list'],
     ['get_context'],
@@ -56,7 +63,8 @@ test('Claude CLI binds MCP writes to one task and leaves acceptance to the user'
   ])
   assert.equal(wrong.isError, true)
   assert.ok(!ctx.isError && !read.isError)
-  assert.equal(list.tools.length, 14)
+  assert.equal(list.tools.length, 16)
+  assert.ok(list.tools.some((t) => t.name === 'save_handoff'))
   assert.ok(list.tools.some((t) => t.name === 'submit_memory'))
   assert.ok(list.tools.some((t) => t.name === 'analyze_impact'))
   const run = JSON.parse(start.content[0].text).id

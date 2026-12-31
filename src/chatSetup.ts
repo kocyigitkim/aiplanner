@@ -2,7 +2,8 @@ import * as v from 'vscode'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { chatFiles, writeChatFiles } from './chatGuidance'
-import { executable, trusted, Register } from './observe'
+import { executable, home, trusted, Register } from './observe'
+import { upgradeClaude, upgradeCodex } from './mcpUpgrade'
 import { Store } from './store'
 import { Changes } from './events'
 
@@ -108,9 +109,59 @@ export function chatSetup(
       'Claude Code has a local MCP connection. Open a new chat in the project folder.',
     )
   })
+  let checked = false
+  let disposed = false
+  ctx.subscriptions.push({
+    dispose: () => {
+      disposed = true
+    },
+  })
+  const checkedRoots = new Set<string>()
+  const options = () => ({
+    home,
+    script: ctx.asAbsolutePath('out/mcp.js'),
+    database: store.path,
+    command: executable,
+    canWrite: (file: string) =>
+      !disposed &&
+      v.workspace.isTrusted &&
+      folders.size > 0 &&
+      !v.workspace.textDocuments.some((doc) => doc.isDirty && doc.uri.fsPath === file),
+  })
   function offer() {
     if (!v.workspace.isTrusted) return
+    const installed = ctx.extension?.id === 'local.codex-plan-manager'
+    if (!checked && folders.size && installed) {
+      checked = true
+      void upgradeCodex(options()).then(
+        (changed) => {
+          if (changed && !disposed)
+            void v.window.showInformationMessage(
+              'Plan Manager updated the Codex MCP path. Open a new chat to use the new version.',
+            )
+        },
+        () => {
+          if (!disposed)
+            void v.window.showWarningMessage(
+              'Plan Manager could not update the Codex MCP path. Check the connection before you start a new task.',
+            )
+        },
+      )
+    }
     for (const [id, path] of folders) {
+      if (installed && !checkedRoots.has(path)) {
+        checkedRoots.add(path)
+        try {
+          if (upgradeClaude(options(), path))
+            void v.window.showInformationMessage(
+              'Plan Manager updated the local Claude Code MCP path. Open a new chat to use the new version.',
+            )
+        } catch {
+          void v.window.showWarningMessage(
+            'Plan Manager could not update the Claude Code MCP path. Check the local connection.',
+          )
+        }
+      }
       if (seen.has(id) || ctx.workspaceState.get(key(id))) continue
       if (active(id)) continue
       seen.add(id)
