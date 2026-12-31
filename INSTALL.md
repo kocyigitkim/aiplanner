@@ -36,6 +36,10 @@ If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/
 6. Select **Codex Plan Manager**.
 7. Make sure that **Version** is **0.21.5** and **Source** is **VSIX**.
 
+![The Codex Plan Manager installation details show version 0.21.5 and VSIX as the source.](assets/v0.21.5/installed.png)
+
+If the version is incorrect, [repeat the upgrade](#upgrade-to-version-0215). After you open a project, [check the new commands](#check-the-new-commands) and [select project skills](#select-project-skills).
+
 ## 4. Open the project plan
 
 1. Select **File → Open Folder...**.
@@ -335,12 +339,73 @@ In the second task of Sprint 13, **2/2** refers to the two acceptance criteria. 
 
 If the App Server blocks the task, open **Run history**. Check the validation message. For example, four edge cases require four results, even if two tests cover them. Correct the cause before you run the task again.
 
+## Check the new commands
+
+Open a trusted project folder. Use the Command Palette for each procedure. The screenshots use a sample project named **Reading List**.
+
+### Review a requirement
+
+1. Run **Plan Manager: Review project requirements**.
+2. Find a question that blocks work. The number beside the question shows how many tasks it blocks.
+3. Check the source of each **Detected** requirement before you rely on it.
+
+![The first requirement blocks two tasks. The second blocks none. The third comes from a project file.](assets/v0.21.5/requirements.png)
+
+4. Select the question. Enter an answer in English. Use the answer below only if it matches your project.
+
+![The answer to the empty search question is “Show all notes and quotes in the original order.”](assets/v0.21.5/answer.png)
+
+5. Press **Enter**. Check the requirement, revision and linked tasks in the confirmation dialog.
+6. Select **Confirm** only if the answer is correct. To defer the decision, cancel the dialog.
+7. Run **Plan Manager: Review pending decisions**. Check that the confirmed question is no longer pending.
+
+If the project has no requirements, Plan Manager displays a message. You can still preview a delay for an unfinished task.
+
+### Preview a delay
+
+1. Run **Plan Manager: Preview a schedule delay**.
+2. Select an unfinished task. In this example, select **Filter notes and quotes**.
+
+![The delay preview lists four pending tasks. Filter notes and quotes is selected.](assets/v0.21.5/delay-list.png)
+
+3. Enter `20` for a delay of 20 minutes. Press **Enter**.
+4. Compare **Finish before delay** with **Finish after delay**. Check **Available slack** and **Changed finish times**.
+5. Compare the result with the [sample delay report](README.md#check-the-effect-of-a-delay). Other plans can give different results.
+
+### Check GitHub revisions
+
+1. Open the Command Palette. Enter `Plan Manager: GitHub`.
+2. Select the command for your check.
+
+![VS Code lists the commands to check a revision, preview a release and read GitHub links.](assets/v0.21.5/github.png)
+
+| To check | Select | Input |
+| --- | --- | --- |
+| Links to project tasks | **Read GitHub links** | Repository name |
+| Checks for one revision | **Check a GitHub task revision** | A linked revision or a full commit ID |
+| Changes between two revisions | **Preview a GitHub release** | A base tag or commit ID and the full target commit ID |
+
+3. Enter the repository name in the form `owner/name`. For a public repository, you can leave the token field empty.
+4. If access requires a token, enter a read-only token in the password field. Keep tokens out of project files.
+5. For a release preview, enter the base tag. Then enter the full target commit ID.
+6. Check the linked tasks, unlinked commits and GitHub checks. [See the example report](README.md#check-a-github-release).
+
+For the public example, use `kocyigitkim/aiplanner`, `v0.10.11` and `0d6e05cf9fbae71ef4048ab4671638fd78f13d88`. Task links depend on the open plan. If GitHub reports a request limit, wait before you retry.
+
 ## Command IDs
 
 For a command with a different label, open **Keyboard Shortcuts** in VS Code. Enter the ID in the search box. For example, enter `@command:pm.open` to find the command label.
 
 | Function | Command ID |
 | --- | --- |
+| Review project requirements | `pm.requirements` |
+| Review pending decisions | `pm.decisions` |
+| Review a task transfer | `pm.transfer` |
+| Preview a schedule delay | `pm.delay` |
+| Read GitHub links | `pm.githubLinks` |
+| Check a GitHub task revision | `pm.githubChecks` |
+| Preview a GitHub release | `pm.releasePreview` |
+| Open design settings | `pm.design` |
 | Open the plan | `pm.open` |
 | Add a phase, sprint, or task | `pm.add` |
 | Generate a plan | `pm.generate` |
@@ -555,16 +620,20 @@ The **Forecast** in the record applies to the start of the run. **Impact Analysi
 
 The extension keeps the previous folder under `.aiplanner`. A restore keeps unrelated records. The memory backup does not contain the complete plan database or the project source files.
 
-[Return to AIPlanner](README.md)
-
 ## Select project skills
 
-Use this procedure with a build that includes Phase 20. The project catalog is off until you approve entries.
+The project catalog is off until you approve entries.
 The existing design settings for Interface Design and Impeccable stay separate.
 
 1. Open a trusted project. Select the project in Plan Manager.
-2. Open **Design settings**. Continue to **Design system**. Select **Review project skills**.
-3. Find the source ID and its local path in the JSON editor.
+2. Run **Plan Manager: Design settings**. Check the design mode, planning guides and design limits. In **Design system**, select **Review project skills**.
+
+![The Design system menu shows Review project skills below Keep current system and Edit system.](assets/v0.21.5/catalog.png)
+
+3. Find the source ID and its local path in the JSON editor. The example shows a disabled entry. Its commit and license fields are empty.
+
+![The VS Code editor shows the design-taste-frontend catalog entry. The enabled and required values are false.](assets/v0.21.5/skill.png)
+
 4. Check the source, commit and license. Compare the local file with the reviewed revision.
 5. Put the reviewed `SKILL.md` file at the exact relative path in the entry. Do not use a symbolic link.
 6. Enter the full 40-character commit ID and the license. Keep both provider names.
@@ -593,3 +662,5 @@ If a file changes, review the new content and commit before you approve the entr
 If the required selection changes, review the affected plan again before starting a new run.
 To disable selection, set all catalog entries to `enabled: false`. Select **Preview**, then **Save**.
 This action keeps the local files. It does not change the design settings.
+
+[Return to AIPlanner](README.md)
