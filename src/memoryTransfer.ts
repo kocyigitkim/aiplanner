@@ -1,3 +1,4 @@
+import { RevisionIndex } from './memoryIndex'
 import { Store, key, transaction } from './store'
 import { MemoryRecord, parseMemory, memoryText } from './memory'
 import { MemoryFiles } from './memoryFiles'
@@ -49,6 +50,7 @@ export function importHistory(s: Store, p: string, files: MemoryFiles) {
   return syncMemory(s, p, files)
 }
 export async function componentRecords(root: string, p: string, cancel: () => boolean) {
+  const revisions = new RevisionIndex(root)
   const paths = tracked(root)
   const graph = scan(root, paths, cancel)
   const rows: MemoryRecord[] = []
@@ -65,6 +67,7 @@ export async function componentRecords(root: string, p: string, cancel: () => bo
         category: 'Components',
         revision: 1,
         summary: path,
+        revisions: revisions.capture([path, ...imports]),
         files: [path, ...imports].map((path) => ({ path, operation: 'read' })),
         evidence: [
           'Tracked file · ' + path,

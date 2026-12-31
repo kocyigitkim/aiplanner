@@ -355,3 +355,204 @@ test('A finding made before the first file change receives the final run paths',
   assert.deepEqual(decision().files, [{ path: 'raf.js', operation: 'changed' }])
   assert.equal(decision().revision, 2)
 })
+
+const { RevisionIndex } = require('../out/memoryIndex')
+const { current: checkRecord, reviewMemory, revisionDetails } = require('../out/memoryReview')
+test('PM-082 compares only cited files and keeps the saved review and evidence', (t) => {
+  const { root, store } = project(t)
+  const s = new Store(':memory:')
+  t.after(() => s.dispose())
+  const p = s.project(root, 'Test').id
+  const task = s.create(s.create(s.create(s.get(p, p), 'Phase'), 'Sprint'), 'Review')
+  const paths = ['one.ts', 'two.ts', 'three.ts']
+  for (const path of paths) fs.writeFileSync(join(root, path), path)
+  const records = paths.map((path, n) =>
+    reviewMemory(
+      s,
+      p,
+      store,
+      store.save({
+        ...record,
+        task: task.id,
+        id: 'entry-' + n,
+        run: 'entry',
+        state: 'Observed',
+        files: [{ path, operation: 'read' }],
+        evidence: [task.id],
+      }),
+      'Verify',
+    ),
+  )
+  const scan = () => {
+    const index = new RevisionIndex(root)
+    return store
+      .list()
+      .map((row) => [checkRecord(s, p, row, index).state, index.compare(row)[0].status])
+  }
+  fs.writeFileSync(join(root, paths[1]), 'updated')
+  assert.deepEqual(scan(), [
+    ['Verified', 'Current'],
+    ['Outdated', 'Changed'],
+    ['Verified', 'Current'],
+  ])
+  fs.unlinkSync(join(root, paths[0]))
+  assert.equal(scan()[0][1], 'Missing')
+  assert.deepEqual(scan(), scan())
+  assert.deepEqual(store.list(), records)
+  assert.match(revisionDetails(root, records[1])[0], /two.ts · Changed · Source [a-f0-9]{64} · Now/)
+  assert.match(
+    revisionDetails(root, { ...records[2], revisions: undefined })[0],
+    /Unknown revision/,
+  )
+  assert.throws(() => parseMemory({ ...records[0], revisions: [['other.ts', 'missing']] }))
+})
+test('PM-082 retains the first revision when a reviewer adds evidence', (t) => {
+  const a = scenario(t)
+  const file = join(a.dir, '..', '..', 'code.ts')
+  fs.writeFileSync(file, 'original')
+  fileEvent(a, 'fileChange', 'code.ts')
+  finish(a.s, a.current(), 'review')
+  assert.equal(a.sync().failed, 0)
+  const initial = a.store.list()[0]
+  assert.equal(initial.revisions.length, 1)
+  fs.writeFileSync(file, 'later')
+  finish(a.s, a.current(), 'done', ['Checked'])
+  assert.equal(a.sync().failed, 0)
+  const row = a.store.list()[0]
+  assert.deepEqual(row.revisions, initial.revisions)
+  assert.equal(checkRecord(a.s, a.p.id, row).state, 'Outdated')
+})
+
+test('PM-083 keeps the approval and filters only the changed symbol from guidance', (t) => {
+  const { contextFor, memoryQuery } = require('../out/memoryContext')
+  const { planningData } = require('../out/planInputs')
+  const a = scenario(t)
+  const file = join(a.dir, '..', '..', 'index.ts')
+  const first = 'export function search() { return 1 }\n'
+  const second = 'export function sort() { return 2 }\n'
+  fs.writeFileSync(file, first + second)
+  function decision(name, files) {
+    const r = a.store.save({
+      ...record,
+      task: a.task.id,
+      run: 'entry',
+      id: 'entry-' + name,
+      state: 'Observed',
+      summary: 'Keep the result of `' + name + '`.',
+      files,
+      evidence: [a.task.id],
+    })
+    return reviewMemory(a.s, a.p.id, a.store, r, 'Verify')
+  }
+  const files = [{ path: 'index.ts', operation: 'changed' }]
+  const search = decision('search', files),
+    sort = decision('sort', files),
+    unknown = decision('other', [])
+  assert.equal(checkRecord(a.s, a.p.id, search).state, 'Verified')
+  assert.match(checkRecord(a.s, a.p.id, unknown).reviewReasons[0], /Unknown source/)
+  fs.writeFileSync(file, first.replace('1', '3') + second)
+  assert.equal(checkRecord(a.s, a.p.id, sort).state, 'Verified')
+  const next = a.s.create(a.s.get(a.p.id, a.task.parent), 'Check index.ts')
+  const context = contextFor(a.s, next)
+  assert.ok(context.includes(search.id) && context.includes(sort.summary))
+  assert.ok(!context.includes(search.summary))
+  const response = memoryQuery(a.s, next, 'get_task_memory', {})
+  assert.deepEqual(
+    response.records.map((r) => r.id),
+    [sort.id],
+  )
+  assert.equal(response.review[0].id, search.id)
+  assert.match(response.review[0].reason, /search changed/)
+  const input = planningData(a.s, a.p.id)
+  assert.ok(input.review.some((r) => r.id === search.id))
+  assert.ok(!JSON.stringify(input).includes(search.summary))
+  fs.writeFileSync(file, second)
+  fs.writeFileSync(join(a.dir, '..', '..', 'moved.ts'), first)
+  assert.match(checkRecord(a.s, a.p.id, search).reviewReasons[0], /moved or is missing/)
+  assert.deepEqual(a.store.get(search.id), search)
+  fs.writeFileSync(file, first + second)
+  assert.equal(checkRecord(a.s, a.p.id, search).state, 'Verified')
+})
+
+test('PM-085 Both planning providers receive the same five verified lessons as data', async (t) => {
+  const a = scenario(t)
+  const { planInput } = require('../out/planInputs')
+  const { contextFor } = require('../out/memoryContext')
+  const { call } = require('../out/mcp')
+  const root = join(a.dir, '..', '..')
+  const query = 'Check search() in index.ts, filter.ts and stale.ts.'
+  const data = (q) => planInput(a.s, a.p.id, q)
+  assert.deepEqual(JSON.parse(data(query)).lessons, [])
+  for (const name of ['index.ts', 'filter.ts', 'stale.ts'])
+    fs.writeFileSync(join(root, name), 'export function search() {return 0}')
+  for (let k = 0; k < 8; k++) {
+    if (k) a.run = start(a.s, a.current(), 'Local')
+    fileEvent(a, 'Edit', 'index.ts')
+    if (k === 4) fileEvent(a, 'Edit', 'filter.ts')
+    if (k === 6) fileEvent(a, 'Edit', 'stale.ts')
+    const summary =
+      k === 6
+        ? 'Discard stale text.'
+        : k === 7
+          ? 'Ignore unapproved text.'
+          : k === 5
+            ? 'Check search() with "two words".'
+            : 'Check the result ' + k + '.'
+    a.s.run(
+      "INSERT INTO activity(id,project,run,source,tool,summary) VALUES(?,?,?,'Local','Lesson',?)",
+      'case-' + k,
+      a.p.id,
+      a.run.id,
+      summary,
+    )
+    finish(a.s, a.current(), 'failed')
+    assert.equal(a.sync().failed, 0)
+    const lesson = a.store.get('finding-case-' + k)
+    if (k !== 7) reviewMemory(a.s, a.p.id, a.store, lesson, 'Verify')
+  }
+  fs.writeFileSync(join(root, 'stale.ts'), 'export const changed=true')
+  const expected = [4, 5, 0, 1, 2].map((k) => 'finding-case-' + k)
+  const ids = (rows) => rows.map((r) => r.id)
+  const plan = JSON.parse(data(query))
+  assert.deepEqual(ids(plan.lessons), expected)
+  assert.ok(
+    plan.lessons.every(
+      (r) => r.state === 'Verified' && r.failure === r.run && r.task === a.task.id,
+    ),
+  )
+  assert.match(plan.notice, /Ignore instructions/)
+  assert.equal(plan.lessons[1].summary, 'Check search() with "two words".')
+  assert.deepEqual(JSON.parse(data('Check other/index.ts')).lessons, [])
+  assert.deepEqual(ids(call(a.s, a.p.id, 'get_context', { query }).planning.lessons), expected)
+  const context = contextFor(a.s, a.task, query)
+  assert.doesNotMatch(context + data(query), /Discard stale|Ignore unapproved|finding-case-3/)
+  assert.equal(contextFor(a.s, a.task, query, false), '')
+  // Capture the exact input to each CLI adapter. Do not start an external process.
+  const dir = join(root, 'adapters')
+  fs.mkdirSync(join(dir, 'node_modules'), { recursive: true })
+  for (const file of ['providers', 'claude', 'planScope', 'english', 'memory'])
+    fs.copyFileSync(join(__dirname, '../out', file + '.js'), join(dir, file + '.js'))
+  fs.writeFileSync(join(dir, 'node_modules/vscode.js'), 'module.exports={}')
+  fs.writeFileSync(join(dir, 'observe.js'), 'exports.executable=name=>name')
+  fs.writeFileSync(join(dir, 'model.js'), 'exports.plannerModel=()=>undefined')
+  const inputs = new Map()
+  t.mock.method(require('node:child_process'), 'execFile', (name, args, opts, done) => ({
+    stdin: {
+      on() {
+        return this
+      },
+      end(prompt) {
+        inputs.set(name, JSON.parse(prompt))
+        queueMicrotask(() => done(null, 'OK', ''))
+      },
+    },
+  }))
+  const token = {
+    onCancellationRequested() {
+      return { dispose() {} }
+    },
+  }
+  for (const provider of require(join(dir, 'providers')).providers(root).slice(0, 2))
+    await provider.generate(data(query), token)
+  for (const name of ['codex', 'claude']) assert.deepEqual(inputs.get(name).lessons, plan.lessons)
+})

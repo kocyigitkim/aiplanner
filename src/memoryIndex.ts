@@ -1,3 +1,4 @@
+import { fingerprint } from './memoryGit'
 import { DatabaseSync } from 'node:sqlite'
 import { MemoryRecord, parseMemory } from './memory'
 
@@ -68,5 +69,32 @@ export class MemoryIndex {
   }
   dispose() {
     this.db.close()
+  }
+}
+
+// Use one file read per path in a scan. Start a new cache for the next scan.
+export class RevisionIndex {
+  private readonly cache = new Map<string, string>()
+  constructor(readonly root: string) {}
+  get(path: string) {
+    if (!this.cache.has(path)) this.cache.set(path, fingerprint(this.root, path))
+    return this.cache.get(path)!
+  }
+  capture(paths: Iterable<string>): [string, string][] {
+    return [...new Set(paths)].sort().map((path) => [path, this.get(path)])
+  }
+  compare(record: MemoryRecord) {
+    const originals = new Map(record.revisions)
+    return this.capture(record.files.map((f) => f.path)).map(([path, value]) => {
+      const source = originals.get(path)
+      const status = !source
+        ? 'Unknown'
+        : source === value
+          ? 'Current'
+          : value === 'missing'
+            ? 'Missing'
+            : 'Changed'
+      return { path, source, value, status }
+    })
   }
 }

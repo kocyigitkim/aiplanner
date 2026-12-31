@@ -1,6 +1,7 @@
-import { gitChanges, projectRoot, fingerprint } from './memoryGit'
+import { skillRecords } from './skillEvidence'
+import { designRecords } from './designMemory'
 import { setting } from './studio'
-import { Forecast, unexpected, expectedFiles } from './memoryImpact'
+import { FinalImpact, Forecast, unexpected, expectedFiles } from './memoryImpact'
 import { observedFiles, runEvidence } from './memoryEvidence'
 import { isDeepStrictEqual } from 'node:util'
 import { Store, statuses, Status } from './store'
@@ -19,6 +20,7 @@ export function registerCapture(s: Store) {
     ['file', "INSERT ON activity WHEN NEW.files!='[]'"],
     ['update', "UPDATE OF files,run ON activity WHEN NEW.files!='[]'"],
     ['finding', "INSERT ON activity WHEN NEW.tool IN ('Decision','Lesson')"],
+    ['design', "INSERT ON activity WHEN NEW.source='Design review'"],
     ['test', 'INSERT ON checks'],
     ['proof', 'INSERT ON proofs'],
   ]) {
@@ -31,11 +33,12 @@ export function syncMemory(s: Store, project: string, files: MemoryFiles) {
   const events = s.all<{
     id: string
     task: string
+    started: number
     generation: number
     result: Status | null
     title: string
   }>(
-    'SELECT r.id,r.task,r.result,q.generation,t.title FROM pm_memory_pending q JOIN runs r ON r.id=q.run JOIN items t ON t.id=r.task WHERE t.project=? ORDER BY r.started',
+    'SELECT r.id,r.task,r.started,r.result,q.generation,t.title FROM pm_memory_pending q JOIN runs r ON r.id=q.run JOIN items t ON t.id=r.task WHERE t.project=? ORDER BY r.started',
     project,
   )
   let failed = 0
@@ -49,6 +52,7 @@ export function syncMemory(s: Store, project: string, files: MemoryFiles) {
         version: 1,
         id,
         run: e.id,
+        recorded: prev?.recorded ?? e.started,
         task: e.task,
         revision: prev?.revision ?? 1,
         state: 'Observed',
@@ -62,21 +66,17 @@ export function syncMemory(s: Store, project: string, files: MemoryFiles) {
       const saved = setting(s, e.task, 'forecast:' + e.id)
       if (saved && e.result) {
         const forecast: Forecast = JSON.parse(saved)
-        const root = setting(s, e.task, 'path') || projectRoot(s, project)
-        const diff = forecast.base
-          ? gitChanges(root, forecast.base)
-          : { files: [], evidence: ['Git evidence unavailable'] }
-        if (!forecast.base && forecast.local) {
-          for (const [path, before] of forecast.local) {
-            const after = fingerprint(root, path)
-            if (before !== after)
-              row.files.push({
-                path,
-                operation:
-                  before === 'missing' ? 'created' : after === 'missing' ? 'deleted' : 'changed',
-              })
-          }
-        }
+        const final = setting(s, e.task, 'final:' + e.id)
+        const diff: FinalImpact = final
+          ? JSON.parse(final)
+          : {
+              files: [],
+              revisions: [],
+              evidence: ['Git evidence unavailable'],
+              comparison: ['Comparison unavailable. No final diff was saved.'],
+            }
+        row.comparison = diff.comparison
+        if (diff.revisions.length) row.revisions = diff.revisions
         row.files = [
           ...new Map(
             [...row.files, ...diff.files].map((f) => [f.path + ' ' + f.operation, f]),
@@ -99,6 +99,7 @@ export function syncMemory(s: Store, project: string, files: MemoryFiles) {
           ).map((p) => 'Outside scope · ' + p),
         )
       }
+      if (!row.revisions && prev?.revisions) row.revisions = prev.revisions
       if (prev && (prev.run !== e.id || prev.task !== e.task || prev.state !== 'Observed'))
         throw Error('Review the saved record.')
       if (!prev) files.save(row)
@@ -116,9 +117,15 @@ export function syncMemory(s: Store, project: string, files: MemoryFiles) {
           existing.run === row.run &&
           existing.state === 'Inferred' &&
           existing.summary === finding.summary &&
-          !isDeepStrictEqual(existing.files, row.files)
+          (!isDeepStrictEqual(existing.files, row.files) ||
+            !isDeepStrictEqual(existing.revisions, row.revisions))
         ) {
-          files.save({ ...existing, files: row.files, revision: existing.revision + 1 })
+          files.save({
+            ...existing,
+            files: row.files,
+            revisions: row.revisions,
+            revision: existing.revision + 1,
+          })
         } else if (!existing)
           files.save({
             ...row,
@@ -129,6 +136,13 @@ export function syncMemory(s: Store, project: string, files: MemoryFiles) {
             state: 'Inferred',
             evidence: [e.id, finding.id],
           })
+      }
+      if (e.result === 'done')
+        for (const record of skillRecords(s, e.task, e.id)) {
+          if (!files.get(record.id)) files.save(record)
+        }
+      for (const decision of designRecords(s, project, e.id)) {
+        if (!files.get(decision.id)) files.save(decision)
       }
       s.run('DELETE FROM pm_memory_pending WHERE run=? AND generation=?', e.id, e.generation)
     } catch {

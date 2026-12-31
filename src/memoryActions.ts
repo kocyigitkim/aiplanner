@@ -1,13 +1,20 @@
 import { memoryReport } from './memoryReport'
-import { reportRequirements, trace, taskSnapshot, affected, requestLines } from './memoryTrace'
+import {
+  validity,
+  reportRequirements,
+  trace,
+  taskSnapshot,
+  affected,
+  requestLines,
+} from './memoryTrace'
 import * as v from 'vscode'
 import { Store, Item } from './store'
 import { MemoryRecord, fields, parseMemory } from './memory'
 import { localFile, projectRoot } from './memoryGit'
-import { impact } from './memoryImpact'
+import { expectedFiles, impact } from './memoryImpact'
 import { inspectSymbols } from './memorySymbols'
 import { MemoryFiles } from './memoryFiles'
-import { reviewMemory } from './memoryReview'
+import { reviewMemory, revisionDetails } from './memoryReview'
 import { links } from './memoryGraph'
 import { randomUUID } from 'node:crypto'
 
@@ -302,11 +309,18 @@ export function memoryActions(
         task: i.id,
         run: 'entry',
         revision: 1,
+        recorded: Date.now(),
         state: 'Observed',
         category,
         summary,
         request,
-        files: [],
+        files:
+          category === 'Decisions'
+            ? expectedFiles('Expected files · ' + summary.split('\n')[0]).map((path) => ({
+                path,
+                operation: 'read',
+              }))
+            : [],
         evidence: [i.id, new Date().toISOString()],
         snapshot: taskSnapshot(s, i, rows()),
       }),
@@ -364,7 +378,13 @@ export function memoryActions(
           value: id,
         })),
     ]
-    const tests = report.tests.map((t) => t.check + ' · ' + t.source.slice(0, 12))
+    const tests = [
+      ...report.outdated.map(
+        (row) =>
+          'Outdated · ' + row.criterion + ' · ' + row.paths.join(', ') + ' · Run the test again.',
+      ),
+      ...report.tests.map((t) => t.check + ' · ' + t.source.slice(0, 12)),
+    ]
     await show(
       p,
       'Impact Analysis',
@@ -372,7 +392,25 @@ export function memoryActions(
       [
         ['Proposed and observed files', report.proposed.filter((p) => report.observed.includes(p))],
         ['Proposed files', report.proposed.filter((p) => !report.observed.includes(p))],
+        ['Git comparison for task files', report.comparison ?? []],
         ['Observed files', report.observed.filter((p) => !report.proposed.includes(p))],
+        [
+          'File change preview',
+          [
+            ...report.architecture.nodes.map((n) =>
+              [
+                n.depth === 0 ? 'Source' : n.depth === 1 ? 'Direct' : 'Indirect',
+                n.path,
+                n.link,
+                n.via,
+              ]
+                .filter(Boolean)
+                .join(' · '),
+            ),
+            ...(report.architecture.truncated ? ['This preview shows the first 100 files.'] : []),
+            ...report.architecture.checks,
+          ],
+        ],
         ['Dependency paths', report.chains.filter((c) => c.length > 1).map((c) => c.join(' → '))],
         ['Related tasks', report.tasks.map((id) => titles.get(id) ?? id)],
         ['Regression tests', tests.length ? tests : ['No related tests.']],
@@ -476,7 +514,12 @@ export function memoryActions(
             : reportRequirements(info?.requirements ?? []),
         ],
         ['Decisions', info?.decisions ?? []],
-        ['Files and symbols', details],
+        ['Source history', row.category === 'Task history' ? [] : validity(row, rows())],
+        [
+          'Files and symbols',
+          [...(row.reviewReasons ?? []), ...details, ...revisionDetails(projectRoot(s, p), row)],
+        ],
+        ['Git comparison for task files', row.comparison ?? []],
         ['Outside the planned scope', outside.map((e) => e.slice('Outside scope · '.length))],
         ['Evidence', display],
         ['Related tasks', tasks.filter((t) => t.id !== row.task).map((t) => t.title)],

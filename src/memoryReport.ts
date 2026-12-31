@@ -51,9 +51,12 @@ function sequence(d: ReportData) {
   }
   const stage = (label: string, values: string[]) => {
     const first = values[0] || 'No entries.'
-    const note = label === 'Evidence' && values.length
-      ? 'Select History to see the evidence.'
-      : first.length > 100 ? first.slice(0, 97) + '…' : first
+    const note =
+      label === 'Evidence' && values.length
+        ? 'Select History to see the evidence.'
+        : first.length > 100
+          ? first.slice(0, 97) + '…'
+          : first
     return [label, values.length, note] as const
   }
   return {
@@ -147,7 +150,7 @@ export function memoryReport(d: ReportData) {
       ? `<section class=impactMap><h2>Task impact map</h2><div class=branches><strong>${esc(heading)}</strong><div>${d.related.map((t, i) => action('task' + i, t)).join('')}</div></div></section>`
       : ''
   const mode = field('Design limits')?.split(' · ')[0]
-  return `<!doctype html><html lang=en><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'"><meta name=viewport content="width=device-width,initial-scale=1"><style nonce="${nonce}">${asset('css')}${readFileSync(join(__dirname,'../media/compact.css'),'utf8')}</style><body><main>
+  return `<!doctype html><html lang=en><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'"><meta name=viewport content="width=device-width,initial-scale=1"><style nonce="${nonce}">${asset('css')}${readFileSync(join(__dirname, '../media/compact.css'), 'utf8')}</style><body><main>
  <div class=crumb><b>▱ ${d.category ? 'Project Memory' : 'Impact Analysis'}</b> ${[
    d.sprint,
    d.category,
@@ -161,7 +164,7 @@ export function memoryReport(d: ReportData) {
  <section><div class=row><h2><span>⑂</span>${flow.name}</h2><button id=replay>↻ Replay</button></div>
  <div class=flow>${flow.steps.map(([label, n, note]) => `<button class=stage data-note="${esc(note)}">${flow.books ? `<span class=books>${'<i></i>'.repeat(n)}</span>` : `<strong>${n}</strong>`}${label}${flow.books ? `<small>${n} book${n === 1 ? '' : 's'}</small>` : ''}</button>`).join('<span class=track></span>')}</div><p class=caption aria-live=polite></p></section>
  ${map}
- ${!d.category ? card('Risk factors', d.summary.slice(2)) + blocks(/Proposed and observed files|Proposed files|Observed files/) + blocks(/Change requests|Dependency paths|Regression tests/) : ''}
+ ${!d.category ? card('Risk factors', d.summary.slice(2)) + blocks(/Proposed and observed files|Proposed files|Observed files|Git comparison/) + blocks(/Change requests|Dependency paths|Regression tests|File change preview/) : ''}
  ${
    criteria.length
      ? `<section><div class=row><h2>Acceptance criteria</h2><b class=tag>${count} / ${criteria.length}</b></div><progress aria-label="Criteria with evidence" value=${count} max=${criteria.length}></progress>
@@ -169,7 +172,7 @@ export function memoryReport(d: ReportData) {
      : ''
  }
  ${field('Decision') ? `<section class=copy><h2><span>⑂</span>Decision</h2>${['Decision', 'Reason', 'Alternative'].map((k) => (field(k) ? '<p><b>' + (k === 'Decision' ? '' : k) + '</b>' + esc(field(k)!) + '</p>' : '')).join('')}</section>` : ''}
- ${blocks(d.category ? /Decisions|Change requests|Outside the planned scope/ : /Decisions/)}
+ ${blocks(d.category ? /Decisions|Change requests|Outside the planned scope|Source history/ : /Decisions/)}
  ${!criteria.length ? card('Summary', d.summary) : ''}
  </div><div class=stack hidden><section><h2>Files</h2>${files || 'No files.'}</section>${card('Expected files', field('Expected files') ? [field('Expected files')!] : [])}${blocks(/files|Files|paths|scope/)}</div>
  <div class=stack hidden>${card('Report details', d.summary)}${blocks(/./)}</div></div>

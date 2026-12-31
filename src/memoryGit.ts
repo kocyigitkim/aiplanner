@@ -52,6 +52,7 @@ export function snapshot(root: string): Snapshot | undefined {
       '--no-ext-diff',
       '--no-textconv',
       '--name-only',
+      '--no-renames',
       '-z',
       head,
       '--',
@@ -65,13 +66,21 @@ export function snapshot(root: string): Snapshot | undefined {
 export function gitChanges(root: string, base: Snapshot) {
   const files: MemoryRecord['files'] = [],
     evidence: string[] = []
-  if (!/^[a-f0-9]{40,64}$/.test(base.head)) return { files, evidence }
+  const renames: [string, string][] = []
+  const unavailable = {
+    files: [],
+    evidence: ['Git evidence unavailable'],
+    renames: [],
+    available: false,
+  }
+  if (!/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(base.head)) return unavailable
   const skip = new Set(base.dirty)
   const add = (path: string, operation: MemoryRecord['files'][number]['operation']) => {
     if (cleanPath(path) && !skip.has(path)) files.push({ path, operation })
   }
   try {
     const head = gitText(root, 'rev-parse', '--verify', 'HEAD').trim()
+    gitText(root, 'merge-base', '--is-ancestor', base.head, head)
     const parts = gitText(
       root,
       'diff',
@@ -88,19 +97,26 @@ export function gitChanges(root: string, base: Snapshot) {
         path = parts[i++]
       if (type === 'R') {
         const target = parts[i++]
-        if (!skip.has(path) && !skip.has(target)) {
+        if (cleanPath(path) && cleanPath(target) && !skip.has(path) && !skip.has(target)) {
+          renames.push([path, target])
           add(path, 'renamed')
           add(target, 'renamed')
         }
       } else add(path, type === 'D' ? 'deleted' : type === 'A' ? 'created' : 'changed')
     }
-    for (const p of gitText(root, 'ls-files', '--others', '--exclude-standard', '-z').split('\0'))
-      add(p, 'created')
+    const untracked = new Set(
+      gitText(root, 'ls-files', '--others', '--exclude-standard', '-z').split('\0'),
+    )
+    for (const p of untracked) add(p, 'created')
+    const moves = unstagedMoves(root, base.head, files, untracked)
+    const moved = new Set(moves.flat())
+    for (const f of files) if (moved.has(f.path)) f.operation = 'renamed'
+    renames.push(...moves)
     evidence.push('Git base · ' + base.head, 'Git head · ' + head)
   } catch {
-    evidence.push('Git evidence unavailable')
+    return unavailable
   }
-  return { files, evidence }
+  return { files, evidence, renames, available: true }
 }
 export function changedLines(root: string, head: string, path: string) {
   if (!/^[0-9a-f]{40,64}$/.test(head)) return []
@@ -127,4 +143,52 @@ export function symbolNames(
   return symbols
     .filter((s) => ranges.some(([a, b]) => s.start <= b && s.end >= a))
     .map((s) => s.name)
+}
+
+// Git diff cannot pair an untracked file with a deletion. Compare the content
+// without changing the index. Keep duplicate or large candidates separate.
+function unstagedMoves(
+  root: string,
+  head: string,
+  files: MemoryRecord['files'],
+  untracked: Set<string>,
+) {
+  const removed = files.filter((f) => f.operation === 'deleted')
+  const added = files.filter((f) => f.operation === 'created' && untracked.has(f.path))
+  const pairs: [string, string][] = []
+  if (!removed.length || !added.length || removed.length + added.length > 256) return pairs
+  try {
+    let bytes = 0
+    const paths = added.map((f) => {
+      const path = localFile(root, f.path)
+      bytes += statSync(path).size
+      return path
+    })
+    if (bytes > 16_000_000) return pairs
+    const hashes = gitText(root, 'hash-object', '--no-filters', '--', ...paths)
+      .trim()
+      .split('\n')
+    const entries = gitText(
+      root,
+      '--literal-pathspecs',
+      'ls-tree',
+      '-z',
+      head,
+      '--',
+      ...removed.map((f) => f.path),
+    ).split('\0')
+    const sources = new Map<string, string[]>()
+    for (const entry of entries) {
+      const match = entry.match(/^100[0-7]{3} blob ([a-f0-9]+)\t(.+)$/)
+      if (match) sources.set(match[1], [...(sources.get(match[1]) ?? []), match[2]])
+    }
+    for (const [i, hash] of hashes.entries()) {
+      const old = sources.get(hash)
+      if (old?.length === 1 && hashes.indexOf(hash) === hashes.lastIndexOf(hash))
+        pairs.push([old[0], added[i].path])
+    }
+  } catch {
+    return []
+  }
+  return pairs
 }

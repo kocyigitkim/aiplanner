@@ -86,3 +86,66 @@ export function retryEvidence(s: Store, run: string) {
     ...lessons.map((l) => 'Proposed correction · ' + l.id),
   ]
 }
+
+import { createHash } from 'node:crypto'
+import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { localFile } from './memoryGit'
+
+export type ProofInput = { path: string; hash: string; identity?: string }
+export function proofInput(root: string, path: string): ProofInput {
+  const file = localFile(root, path)
+  const info = statSync(file)
+  if (info.size > 8000000) throw Error('Select a file of 8 MB or less.')
+  return {
+    path,
+    identity: info.dev + ':' + info.ino,
+    hash: createHash('sha256').update(readFileSync(file)).digest('hex'),
+  }
+}
+// Resolve moves once for a report. Never follow a directory link.
+function movedFiles(root: string) {
+  const paths = new Map<string, string>()
+  const dirs = ['']
+  let remaining = 5000
+  while (remaining > 0 && dirs.length) {
+    const dir = dirs.pop()!
+    try {
+      for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
+        if (--remaining <= 0) break
+        if (['.git', 'node_modules', '.aiplanner'].includes(entry.name)) continue
+        const path = dir ? dir + '/' + entry.name : entry.name
+        if (entry.isDirectory()) dirs.push(path)
+        if (entry.isFile()) {
+          const stat = statSync(join(root, path))
+          if (stat.nlink === 1) paths.set(stat.dev + ':' + stat.ino, path)
+        }
+      }
+    } catch {
+      continue
+    }
+  }
+  return paths
+}
+export function inputIndex(root: string) {
+  const cache = new Map<string, ProofInput | null>()
+  let moved: Map<string, string> | undefined
+  function read(path: string) {
+    if (!cache.has(path)) {
+      try {
+        cache.set(path, proofInput(root, path))
+      } catch {
+        cache.set(path, null)
+      }
+    }
+    return cache.get(path)
+  }
+  return (input: ProofInput) => {
+    let current = read(input.path)
+    if (!current && input.identity) {
+      const dest = (moved ??= movedFiles(root)).get(input.identity)
+      if (dest) current = read(dest)
+    }
+    return { ...input, currentPath: current?.path, outdated: current?.hash !== input.hash }
+  }
+}

@@ -1,6 +1,6 @@
 import { Store, Item } from './store'
 import { MemoryRecord, fields, memoryText } from './memory'
-import { policy, selected } from './design'
+import { needsDesign, policy, selected } from './design'
 import { setting } from './studio'
 
 function live(r: MemoryRecord) {
@@ -19,7 +19,7 @@ export function taskSnapshot(s: Store, i: Item, rows: MemoryRecord[]) {
   append('Requirements', () => i.description)
   append('Acceptance criteria', () => i.criteria)
   append('Design limits', () => policy(s, i.project))
-  append('Design skills', () => selected(s, i.project).join(', '))
+  append('Design skills', () => (needsDesign(s, i) ? selected(s, i.project).join(', ') : ''))
   append('Design brief', () => setting(s, i.id, 'designBrief'))
   append('Approval date', () => setting(s, i.id, 'approvedAt'))
   const rules = rows.filter((r) => live(r) && r.task === i.id && r.category === 'Task rules')
@@ -144,4 +144,39 @@ export function reportRequirements(values: string[]) {
       '',
     ]
   })
+}
+
+export function validity(row: MemoryRecord, rows: MemoryRecord[]) {
+  function describe(r: MemoryRecord) {
+    const confidence =
+      r.state === 'Verified' ? 'Verified' : r.state === 'Outdated' ? 'Stale' : 'Not verified'
+    return [
+      r.id + '@' + r.revision,
+      r.recorded ? new Date(r.recorded).toISOString() : 'Date unavailable',
+      confidence,
+      r.summary,
+      ...(r.revisions ?? []).map((pair) => pair.join(' · ')),
+      ...r.evidence,
+    ].join(' · ')
+  }
+  function decision(r: MemoryRecord) {
+    return r.category === 'Decisions' && live(r)
+      ? /^([^:=\n]+?)\s*[:=]\s*(.+)$/s.exec(r.summary)
+      : null
+  }
+  const key = decision(row)
+  const result = [describe(row)]
+  if (key)
+    for (const other of rows) {
+      const d = decision(other)
+      if (
+        d &&
+        other.id !== row.id &&
+        d[1].toLowerCase() === key[1].toLowerCase() &&
+        d[2].trim() !== key[2].trim()
+      )
+        result.push('Review the conflict with ' + describe(other))
+    }
+  for (const prior of [...(row.prior ?? [])].reverse()) result.push('Replaces ' + describe(prior))
+  return result
 }

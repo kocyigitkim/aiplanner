@@ -25,7 +25,14 @@ export interface MemoryRecord {
   revision: number
   category: (typeof categories)[number]
   state: (typeof states)[number]
+  recorded?: number
+  prior?: Omit<MemoryRecord, 'prior'>[]
   snapshot?: string[]
+  comparison?: string[]
+  revisions?: [string, string][]
+  symbols?: { path: string; name: string; revision: string }[]
+  // Derived for the current scan. Do not store it in the record.
+  reviewReasons?: string[]
   request?: ReturnType<typeof parseRequest>
   summary: string
   files: { path: string; operation: (typeof operations)[number] }[]
@@ -107,6 +114,39 @@ export function parseMemory(value: unknown): MemoryRecord {
     invalid()
   if (r.state === 'Verified' && !r.evidence.length) invalid()
   return {
+    ...(r.recorded !== undefined
+      ? {
+          recorded:
+            typeof r.recorded === 'number' &&
+            Number.isSafeInteger(r.recorded) &&
+            r.recorded > 0 &&
+            r.recorded < 8640000000000000
+              ? r.recorded
+              : invalid(),
+        }
+      : {}),
+    ...(r.prior !== undefined
+      ? {
+          prior: Array.isArray(r.prior)
+            ? r.prior.map((value, index) => {
+                const old = object(value)
+                if (
+                  old.prior !== undefined ||
+                  old.id !== r.id ||
+                  old.task !== r.task ||
+                  old.run !== r.run ||
+                  old.category !== r.category ||
+                  old.revision !== Number(r.revision) - (r.prior as unknown[]).length + index
+                )
+                  invalid()
+                return parseMemory(old)
+              })
+            : invalid(),
+        }
+      : {}),
+    ...(r.comparison !== undefined ? { comparison: comparisonLines(r.comparison) } : {}),
+    ...(r.symbols !== undefined ? { symbols: parseReferences(r.symbols, r.files) } : {}),
+    ...(r.revisions !== undefined ? { revisions: fileRevisions(r.revisions, r.files) } : {}),
     ...(r.snapshot !== undefined ? { snapshot: snapshotLines(r.snapshot) } : {}),
     ...(r.category === 'Change requests' ? { request: parseRequest(r.request, r.task) } : {}),
     version: 1,
@@ -165,4 +205,43 @@ function parseRequest(value: unknown, source: unknown) {
   })
   if (!targets.some((t) => t.task === source && t.field)) invalid()
   return { ref: memoryText(v.ref, 128), targets }
+}
+
+function fileRevisions(value: unknown, files: unknown[]): [string, string][] {
+  if (!Array.isArray(value) || value.length > files.length) invalid()
+  const paths = new Set(files.map((f) => memoryPath(object(f).path)))
+  return value.map((pair) => {
+    if (
+      !Array.isArray(pair) ||
+      pair.length !== 2 ||
+      !paths.delete(pair[0]) ||
+      typeof pair[1] !== 'string' ||
+      !/^(missing|[a-f0-9]{64})$/.test(pair[1])
+    )
+      invalid()
+    return [pair[0], pair[1]]
+  })
+}
+
+function parseReferences(value: unknown, files: unknown[]) {
+  if (!Array.isArray(value) || value.length > 2048) invalid()
+  const paths = new Set(files.map((f) => memoryPath(object(f).path)))
+  return value.map((v) => {
+    const f = object(v),
+      path = memoryPath(f.path),
+      name = memoryText(f.name, 256)
+    if (
+      !paths.has(path) ||
+      !/^[A-Za-z_$][\w$]*$/.test(name) ||
+      typeof f.revision !== 'string' ||
+      !/^[a-f0-9]{64}$/.test(f.revision)
+    )
+      invalid()
+    return { path, name, revision: f.revision }
+  })
+}
+
+function comparisonLines(value: unknown) {
+  if (!Array.isArray(value) || value.length > 8192) invalid()
+  return value.map((line) => memoryText(line, 4096))
 }

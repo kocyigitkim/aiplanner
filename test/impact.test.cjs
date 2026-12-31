@@ -143,7 +143,8 @@ test('PM-050 PM-051 PM-057 to PM-063 verified context, scoped MCP and stale deci
   assert.throws(() => reviewMemory(s, p, files, { ...verified, evidence: [] }, 'Verify'))
   write('a.ts', 'changed')
   assert.equal(current(s, p, verified).state, 'Outdated')
-  assert.equal(contextFor(s, task), '')
+  assert.ok(contextFor(s, task).includes(r.id))
+  assert.ok(!contextFor(s, task).includes('Change a.ts safely.'))
   const edited = reviewMemory(s, p, files, current(s, p, verified), 'Edit', 'Change a.ts.')
   assert.equal(edited.state, 'Inferred')
   const rejected = reviewMemory(s, p, files, edited, 'Reject', 'No reference.')
@@ -316,6 +317,9 @@ test('Capture a planned new file without a Git index', (t) => {
   write('tests/filter-reset.test.cjs', '// test')
   finish(s, s.get(p, item.id), 'review')
   sync()
+  const comparison = files.get('run-' + run.id).comparison.join('\n')
+  assert.match(comparison, /Comparison unavailable/)
+  assert.doesNotMatch(comparison, /Matches|Missed files|Extra predictions/)
   assert.deepEqual(files.get('run-' + run.id).files, [
     { path: 'tests/filter-reset.test.cjs', operation: 'created' },
   ])
@@ -362,4 +366,80 @@ test('Show each criterion on a separate line and keep literal pipes in requireme
     '',
   ])
   assert.equal(fields[1], 'Acceptance criteria · First| Second\nThird')
+})
+
+test('PM-084 Compare the final task diff once and exclude unrelated changes', (t) => {
+  const { s, p, root, write, files, task, git, sync } = fixture(t)
+  registerCapture(s)
+  const item = s.edit(task, {
+    title: 'Compare isolated paths',
+    description: 'Expected files · old.ts, matched.ts, unused.ts',
+  })
+  const head = git('rev-parse', 'HEAD').toString().trim()
+  write('b.ts', 'dirty')
+  const run = start(s, item, 'Local')
+  git('mv', 'old.ts', 'new.ts')
+  write('matched.ts', 'export const found=1')
+  fs.unlinkSync(path.join(root, 'c.ts'))
+  write('separate.ts', 'unrelated')
+  s.run(
+    "INSERT INTO activity(id,project,run,source,tool,started,summary,files) VALUES('owned',?,?,'Local','Edit',1,'Check',?)",
+    p,
+    run.id,
+    JSON.stringify(['new.ts', 'matched.ts', 'c.ts']),
+  )
+  const staged = git('diff', '--cached', '--name-status')
+  finish(s, s.get(p, item.id), 'review')
+  write('unused.ts', 'late')
+  assert.equal(sync().failed, 0)
+  const row = files.get('run-' + run.id)
+  assert.deepEqual(row.comparison, [
+    'Base · ' + head,
+    'Matches · 2 · Missed files · 1 · Extra predictions · 1',
+    'Match · matched.ts',
+    'Match · old.ts → new.ts',
+    'Missed · c.ts',
+    'Extra · unused.ts',
+    'Excluded changes without a task event · 1',
+  ])
+  assert.ok(row.files.some((f) => f.path === 'c.ts' && f.operation === 'deleted'))
+  assert.ok(!row.files.some((f) => ['separate.ts', 'b.ts', 'unused.ts'].includes(f.path)))
+  finish(s, s.get(p, item.id), 'done', ['Verified'])
+  assert.equal(sync().failed, 0)
+  assert.deepEqual(files.get(row.id).comparison, row.comparison)
+  assert.deepEqual(git('diff', '--cached', '--name-status'), staged)
+})
+
+test('PM-084 Discard totals if two runs share a folder or the Git base is missing', (t) => {
+  for (const overlap of [true, false]) {
+    const { s, p, root, task, sync, files, write } = fixture(t)
+    registerCapture(s)
+    const run = start(s, task, 'Local')
+    if (overlap) {
+      const other = s.create(s.get(p, task.parent), 'Other work', '', 'Check')
+      s.run(
+        "INSERT INTO runs(id,task,source,started) VALUES('other',?,'Local',?)",
+        other.id,
+        Date.now(),
+      )
+    } else fs.rmSync(path.join(root, '.git'), { recursive: true })
+    write('a.ts', 'changed')
+    finish(s, s.get(p, task.id), 'review')
+    assert.equal(sync().failed, 0)
+    const row = files.get('run-' + run.id)
+    assert.equal(row.comparison.length, 1)
+    assert.match(row.comparison[0], /^Comparison unavailable/)
+    assert.deepEqual(row.files, [])
+  }
+})
+
+test('PM-084 Identify a unique move before staging and keep ambiguous paths separate', (t) => {
+  const { root, git, write } = fixture(t)
+  const base = snapshot(root)
+  fs.renameSync(path.join(root, 'old.ts'), path.join(root, 'replacement.ts'))
+  const status = git('status', '--porcelain')
+  assert.deepEqual(gitChanges(root, base).renames, [['old.ts', 'replacement.ts']])
+  assert.deepEqual(git('status', '--porcelain'), status)
+  write('duplicate.ts', 'export const x=0')
+  assert.deepEqual(gitChanges(root, base).renames, [])
 })

@@ -4,7 +4,7 @@ import { Store, Item } from './store'
 import { MemoryFiles } from './memoryFiles'
 import { categories, MemoryRecord, MemorySelection } from './memory'
 import { registerCapture, syncMemory } from './memoryCapture'
-import { MemoryIndex } from './memoryIndex'
+import { MemoryIndex, RevisionIndex } from './memoryIndex'
 import { current } from './memoryReview'
 import { distinct } from './memoryGraph'
 import { memoryActions } from './memoryActions'
@@ -121,7 +121,10 @@ export function registerMemoryView(
             if (result.failed)
               panel.message = 'Some records could not be saved. Check the project memory folder.'
             if (!force && !result.count && loaded === id) continue
-            records = distinct(new MemoryFiles(root, trusted).list()).map((r) => current(s, p, r))
+            const revisions = new RevisionIndex(root)
+            records = distinct(new MemoryFiles(root, trusted).list()).map((r) =>
+              current(s, p, r, revisions),
+            )
             index.rebuild(records)
             loaded = p
           }
@@ -180,7 +183,11 @@ export function registerMemoryView(
     index,
     changes(schedule),
     v.workspace.onDidSaveTextDocument((doc) => {
-      if (doc.uri.scheme === 'file' && records.some((r) => r.state === 'Verified')) update()
+      if (
+        doc.uri.scheme === 'file' &&
+        records.some((r) => r.state === 'Verified' || r.revisions?.length)
+      )
+        update()
     }),
     tree.onDidChangeSelection((e) => {
       const item = e.selection[0]
