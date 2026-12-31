@@ -4,3 +4,8 @@ out/
 .DS_Store
 
 .pm-release/
+
+# Keep local Plan Manager data and generated chat instructions out of the release.
+/.aiplanner/
+/AGENTS.md
+/CLAUDE.md
