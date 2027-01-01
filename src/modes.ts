@@ -1,3 +1,4 @@
+import { tr as displayText, dialogs as displayDialogs } from './i18n'
 import { planningInstructions } from './planScope'
 import * as v from 'vscode'
 import { Store, Item } from './store'
@@ -45,7 +46,7 @@ export function modesUI(
   setup(s)
   register('planChat', async (i) => {
     if (!v.workspace.isTrusted) throw Error('Open a trusted project.')
-    const ask = await v.window.showInputBox({ prompt: 'What change do you want to plan?' })
+    const ask = await v.window.showInputBox({ prompt: displayText('What change do you want to plan?') })
     if (!ask?.trim()) return
     await v.env.clipboard.writeText(
       'Read the project scope with plan_manager get_context. ' +
@@ -57,12 +58,14 @@ export function modesUI(
     )
     await v.commands.executeCommand('chatgpt.openSidebar')
     await v.commands.executeCommand('chatgpt.newChat')
-    void v.window.showInformationMessage(
+    void displayDialogs(v.window).showInformationMessage(
       'Plan request copied. Paste it into Codex chat and send it.',
     )
   })
   register('mode', async (i) => {
-    const m = await v.window.showQuickPick(modes, { title: 'Work mode · ' + mode(s, i.project) })
+    const m = (await v.window.showQuickPick(modes.map(id => ({ id, label: displayText(id) })), {
+      title: displayText('Work mode') + ' · ' + displayText(mode(s, i.project)),
+    }))?.id
     if (m) {
       workflow(s, i.project, 'set_mode', { mode: m })
       refresh()
@@ -76,7 +79,7 @@ export function modesUI(
         description: JSON.parse(x.changes)[0],
         x,
       })),
-      { title: 'Scope changes' },
+      { title: displayText('Scope changes') },
     )
     if (!row) return
     return reviewVersion(s, i, refresh, row.x.id)
@@ -104,7 +107,7 @@ export function modesUI(
           (r.session || 'Waiting for connection'),
         r,
       })),
-      { title: 'Project chats', matchOnDetail: true },
+      { title: displayText('Project chats'), matchOnDetail: true },
     )
     if (pick) show(s.get(i.project, pick.r.task), pick.r.id)
   })
@@ -141,11 +144,11 @@ export async function reviewVersion(s: Store, i: Item, refresh: () => void, id: 
   const action = row.x.state === 'draft' ? 'Apply' : row.x.state === 'applied' ? 'Undo' : ''
   const detail = JSON.parse(row.x.changes).join('\n')
   if (!action) {
-    await v.window.showInformationMessage(detail)
+    await displayDialogs(v.window).showInformationMessage(detail)
     return
   }
   if (
-    (await v.window.showWarningMessage(action + '?', { modal: true, detail }, action)) === action
+    (await displayDialogs(v.window).showWarningMessage(action + '?', { modal: true, detail }, action)) === action
   ) {
     workflow(s, i.project, action === 'Apply' ? 'apply_plan' : 'undo_plan', { id: row.x.id })
     refresh()

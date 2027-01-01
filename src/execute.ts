@@ -1,3 +1,5 @@
+import { tr as displayText } from './i18n'
+import { dialogs as localizedDialogs, tr as localText } from './i18n'
 import { registry } from './designRegistry'
 import { appServerInstructions, approvedSteps, taskEvidenceInstructions } from './planScope'
 import { contextFor } from './memoryContext'
@@ -48,7 +50,7 @@ export function execute(
         (f) => f.uri.scheme === 'file' && s.project(f.uri.fsPath, f.name).id === i.project,
       )
     )
-      throw Error('The project is closed.')
+      throw Error(localText('The project is closed.'))
     const seconds =
       v.workspace.getConfiguration?.('planManager').get<number>('approvalTimeoutSeconds', 0) ?? 0
     const live = new Live()
@@ -109,7 +111,7 @@ export function execute(
                 if (next && !closed && s.get(i.project, i.id).version === failed.version)
                   return launch(failed, false, next)
               })
-              .catch((e) => v.window.showErrorMessage(String(e)))
+              .catch((e) => localizedDialogs(v.window).showErrorMessage(String(e)))
           }
           if (result !== 'review' && playing) stop(playing)
         }
@@ -159,7 +161,7 @@ export function execute(
         }
         signal.addEventListener('abort', clear, { once: true })
         try {
-          const answer = await v.window.showWarningMessage(
+          const answer = await localizedDialogs(v.window).showWarningMessage(
             method.includes('fileChange') ? 'Allow the file change?' : 'Allow the command?',
             { modal: true, detail },
             'Allow once',
@@ -219,8 +221,8 @@ export function execute(
   async function launch(i: Item, isolated = false, override?: string) {
     trusted()
     if (i.kind !== 'task' || pending || (!isolated && (sessions.size || preparing)) || active(s, i))
-      throw Error('A run is active or no task is selected.')
-    if (mode(s, i.project) === 'Planning') throw Error('Select Development or Autopilot first.')
+      throw Error(localText('A run is active or no task is selected.'))
+    if (mode(s, i.project) === 'Planning') throw Error(localText('Select Development or Autopilot first.'))
     guard(s, i)
     const run = reserve(s, i, () => start(s, i, 'App Server'))
     pending = true
@@ -296,7 +298,7 @@ export function execute(
       preparing ||
       mode(s, sprint.project) === 'Planning'
     )
-      throw Error('Select a sprint when no development session is active.')
+      throw Error(localText('Select a sprint when no development session is active.'))
     const candidates = plan(s, sprint.project).filter(
       (i) =>
         i.parent === sprint.id &&
@@ -304,19 +306,19 @@ export function execute(
         ready(s, i.id) &&
         !setting(s, i.id, 'path'),
     )
-    const picks = await v.window.showQuickPick(
+    const picks = await localizedDialogs(v.window).showQuickPick(
       candidates.map((i) => ({ label: i.title, i })),
       {
         canPickMany: true,
-        placeHolder: 'Select 2 to 4 independent tasks. Each task uses a separate Codex session.',
+        placeHolder: displayText('Select 2 to 4 independent tasks. Each task uses a separate Codex session.'),
       },
     )
     if (!picks) return
-    if (picks.length < 2 || picks.length > 4) throw Error('Select 2 to 4 tasks.')
+    if (picks.length < 2 || picks.length > 4) throw Error(localText('Select 2 to 4 tasks.'))
     const root = s.all<{ root: string }>('SELECT root FROM projects WHERE id=?', sprint.project)[0]
       .root
     if (!ctx.globalStorageUri || preparing || playing || pending || sessions.size)
-      throw Error('The session changed.')
+      throw Error(localText('The session changed.'))
     preparing = true
     try {
       trusted()
@@ -325,7 +327,7 @@ export function execute(
       set(s, sprint.project, 'checkpoint', cp.ref)
       for (const { i } of picks) {
         if (closed || playing || pending || s.get(i.project, i.id).version !== i.version)
-          throw Error('The task or queue changed.')
+          throw Error(localText('The task or queue changed.'))
         const branch = await isolate(root, ctx.globalStorageUri.fsPath, i.id, cp.head)
         set(s, i.id, 'path', branch.path)
         set(s, i.id, 'branch', branch.branch)
@@ -338,7 +340,7 @@ export function execute(
   })
   register('develop', launch)
   register('repair', async (i) => {
-    if (i.status !== 'failed') throw Error('Select a failed task.')
+    if (i.status !== 'failed') throw Error(localText('Select a failed task.'))
     const failed = s.all<{ name: string }>(
       'SELECT name FROM checks WHERE passed=0 AND run=(SELECT id FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1)',
       i.id,
@@ -368,7 +370,7 @@ export function execute(
       !run.session ||
       sessions.size
     )
-      throw Error('Select a disconnected run.')
+      throw Error(localText('Select a disconnected run.'))
     const claim = claimRun(s, i, run)
     let server: Server | undefined
     try {
@@ -377,7 +379,7 @@ export function execute(
       await server.init()
       const { thread } = await server.read(run.session)
       if (closed || sessions.get(i.id) !== server || thread.id !== run.session)
-        throw Error('The session changed. Check the current run.')
+        throw Error(localText('The session changed. Check the current run.'))
       trusted()
       claim.check()
       const turn = run.turn
@@ -385,7 +387,7 @@ export function execute(
         : thread.turns.length === 1
           ? thread.turns[0]
           : undefined
-      if (!turn) throw Error('Cannot verify the turn. The system did not restart it.')
+      if (!turn) throw Error(localText('Cannot verify the turn. The system did not restart it.'))
       if (!run.turn) {
         run.turn = turn.id
         s.run('UPDATE runs SET turn=? WHERE id=?', run.turn, run.id)
@@ -441,28 +443,28 @@ export function execute(
       trusted()
       const run = active(s, i),
         server = sessions.get(i.id)
-      if (!run?.turn || !run.session || !server) throw Error('No active turn.')
+      if (!run?.turn || !run.session || !server) throw Error(localText('No active turn.'))
       if (!steer) return server.interrupt(run.session, run.turn)
-      const text = await v.window.showInputBox({ prompt: 'Send instructions to the active turn' })
+      const text = await localizedDialogs(v.window).showInputBox({ prompt: displayText('Send instructions to the active turn') })
       if (text) await server.steer(run.session, run.turn, text)
     })
   register('queue', async (i) => {
     trusted()
     if (preparing || i.kind !== 'sprint' || playing || pending || sessions.size)
-      throw Error('Select a sprint and pause the current queue.')
+      throw Error(localText('Select a sprint and pause the current queue.'))
     const scope = plan(s, i.project).filter((t) => t.parent === i.id && t.status !== 'done')
     if (!scope.length) return
     if (
-      (await v.window.showWarningMessage(
+      (await localizedDialogs(v.window).showWarningMessage(
         'Run the sprint in sequence?',
         { modal: true, detail: scope.map((t) => t.title).join('\n') },
         'Start',
       )) !== 'Start'
     )
       return
-    if (playing || pending || sessions.size) throw Error('Another run started.')
+    if (playing || pending || sessions.size) throw Error(localText('Another run started.'))
     if (mode(s, i.project) === 'Planning')
-      throw Error('You cannot start a sprint in Planning mode.')
+      throw Error(localText('You cannot start a sprint in Planning mode.'))
     save(s, { sprint: i.id, state: 'running', tasks: scope.map((t) => t.id) })
     playing = i
     refresh()
@@ -472,25 +474,25 @@ export function execute(
     trusted()
     let q = queue(s, i)
     if (!q || ['cancelled', 'done'].includes(q.state) || playing || sessions.size || pending)
-      throw Error('Select a paused queue.')
+      throw Error(localText('Select a paused queue.'))
     if (q.state === 'running') {
       pause(s, i)
       q.state = 'paused'
     }
     const tasks = q.tasks.map((id) => s.get(i.project, id))
-    if (tasks.some((t) => t.parent !== i.id || t.archived)) throw Error('The queue scope changed.')
+    if (tasks.some((t) => t.parent !== i.id || t.archived)) throw Error(localText('The queue scope changed.'))
     const open = tasks.filter((t) => active(s, t))
     if (open.length) {
       if (open.length !== 1 || active(s, open[0])?.source !== 'App Server')
-        throw Error('Check the active provider session before you resume the queue.')
+        throw Error(localText('Check the active provider session before you resume the queue.'))
       // Restore the existing run only. Keep the queue paused for review.
       return reconnect(open[0])
     }
     if (tasks.some((t) => t.status === 'review'))
-      throw Error('Review the task before you resume the queue.')
+      throw Error(localText('Review the task before you resume the queue.'))
     const failed = tasks.find((t) => ['failed', 'blocked', 'cancelled'].includes(t.status))
     if (failed) {
-      const choice = await v.window.showQuickPick(['Try again', 'Skip', 'Cancel queue'], {
+      const choice = await localizedDialogs(v.window).showQuickPick(['Try again', 'Skip', 'Cancel queue'], {
         title: failed.title,
       })
       if (!choice) return
@@ -498,7 +500,7 @@ export function execute(
       refresh()
       if (q.state === 'cancelled') return
     }
-    if (playing || sessions.size || pending) throw Error('Another run started.')
+    if (playing || sessions.size || pending) throw Error(localText('Another run started.'))
     q.state = 'running'
     save(s, q)
     playing = i
@@ -519,7 +521,7 @@ export function execute(
       else {
         playing = undefined
         refresh()
-        v.window.showInformationMessage(
+        localizedDialogs(v.window).showInformationMessage(
           queue(s, i)?.state === 'done'
             ? 'Queue complete.'
             : 'Queue paused. Check the evidence and prerequisites before you resume.',
@@ -528,7 +530,7 @@ export function execute(
     } catch (e) {
       if (!closed) {
         stop(i)
-        v.window.showErrorMessage(String(e))
+        localizedDialogs(v.window).showErrorMessage(String(e))
       }
     }
   }, 1500)

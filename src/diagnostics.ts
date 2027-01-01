@@ -18,6 +18,7 @@ type Options = {
 type Provider = 'Codex' | 'Claude Code'
 
 // Never include command output or a profile value in the report.
+import { tr } from './i18n'
 export function versionNumber(value: string) {
   return /^(?:codex-cli |v)?(\d{1,5}\.\d{1,5}(?:\.\d{1,5})?(?:-(?:alpha|beta|rc)(?:\.\d{1,5}){0,3})?)(?: \(Claude Code\))?$/.exec(
     value.trim(),
@@ -44,7 +45,7 @@ async function check(provider: Provider, o: Options, limit: number) {
   const { signal } = controller
   let stage = 'Project folder'
   let action = 'Open the registered project folder.'
-  const failed = (reason: string) => prefix + stage + ' ' + reason + '. ' + action
+  const failed = (reason: string) => prefix + tr(stage) + ' ' + tr(reason) + '. ' + tr(action)
   let timer: NodeJS.Timeout
   const deadline = new Promise<string>((resolve) => {
     timer = setTimeout(() => {
@@ -53,7 +54,7 @@ async function check(provider: Provider, o: Options, limit: number) {
     }, limit)
   })
   async function inspect() {
-    if (!o.trusted()) return prefix + 'Check unavailable. Open a trusted folder.'
+    if (!o.trusted()) return prefix + tr('Check unavailable. Open a trusted folder.')
     const root = await realpath(o.root)
     if (key(root) !== o.project || !(await stat(root)).isDirectory())
       return failed('does not match')
@@ -63,7 +64,7 @@ async function check(provider: Provider, o: Options, limit: number) {
       return run(file, args, root, signal, input)
     }
     stage = 'CLI'
-    action = 'Check the ' + provider + ' installation and PATH.'
+    action = tr('Check the {provider} installation and PATH.', {provider})
     const cli = o.command(codex ? 'codex' : 'claude')
     const version = versionNumber(await execute(cli, ['--version']))
     if (!version) return failed('version unavailable')
@@ -135,7 +136,7 @@ async function check(provider: Provider, o: Options, limit: number) {
       o.version +
       ' · Build ' +
       o.hostId.slice(0, 12) +
-      ' · Project folder OK · MCP ready (probe only). Open chats were not checked.'
+      ' · ' + tr('Project folder OK · MCP ready (probe only). Open chats were not checked.')
     )
   }
   try {

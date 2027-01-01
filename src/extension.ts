@@ -1,3 +1,7 @@
+import { tr as displayText, dialogs as displayDialogs } from './i18n'
+import { dialogs as localizedDialogs, tr as localText } from './i18n'
+import { tr, localeMessage } from './i18n'
+import { setLanguage, onLanguageChange } from './i18n/locale'
 import { githubReport } from './githubCommands'
 import { reviewRequirements } from './workspace'
 import { reviewVersion } from './modes'
@@ -26,6 +30,22 @@ import { activityItem, details } from './details'
 
 import {Monitor} from './orchestratorPanel'
 export function activate(context: v.ExtensionContext) {
+  const syncLanguage = () => setLanguage(v.workspace.getConfiguration('aiPlanner').get('language'), v.env.language)
+  syncLanguage()
+  context.subscriptions.push(v.commands.registerCommand('pm.language', async () => {
+    const choice = await v.window.showQuickPick([
+      { label: tr('Auto — Follow VS Code'), id: 'auto' },
+      { label: 'English', id: 'en' },
+      { label: 'Türkçe', id: 'tr' },
+    ], { title: tr('Select the interface language') })
+    if (!choice) return
+    await v.workspace.getConfiguration('aiPlanner').update('language', choice.id, v.ConfigurationTarget.Global)
+    syncLanguage()
+    void displayDialogs(v.window).showInformationMessage(tr('The panels use the selected language. Native menus follow the VS Code display language. Reload the window after you change that language.'))
+  }))
+  context.subscriptions.push(v.workspace.onDidChangeConfiguration(event => {
+    if (event.affectsConfiguration('aiPlanner.language')) syncLanguage()
+  }))
   const store = new Store(join(context.globalStorageUri.fsPath, 'plan.sqlite'))
   const bus = new Changes(store)
   context.subscriptions.push(bus)
@@ -59,6 +79,7 @@ export function activate(context: v.ExtensionContext) {
     web.onDidReceiveMessage(async (message) => {
       if (message?.action === 'ready') {
         ready.add(web)
+        void web.postMessage(localeMessage())
         render()
         return
       }
@@ -88,7 +109,7 @@ export function activate(context: v.ExtensionContext) {
             b = store.get(state.item.project, target)
           const action = remove ? 'Remove link' : 'Add prerequisite'
           if (
-            (await v.window.showWarningMessage(
+            (await localizedDialogs(v.window).showWarningMessage(
               action + '?',
               { modal: true, detail: a.title + ' → ' + b.title },
               action,
@@ -99,7 +120,7 @@ export function activate(context: v.ExtensionContext) {
           transaction(store.db, () => editEdge(store, state.item, source, target, version, remove))
           refresh(state.item.project)
         } catch (error) {
-          v.window.showErrorMessage(String(error))
+          localizedDialogs(v.window).showErrorMessage(String(error))
         }
         return
       }
@@ -121,7 +142,7 @@ export function activate(context: v.ExtensionContext) {
             if (![message.start, message.end, message.previous].every((x) => typeof x === 'string'))
               return
             if (id === 'schedule' && (!message.start || !message.end))
-              throw Error('Select both dates.')
+              throw Error(localText('Select both dates.'))
             transaction(store.db, () =>
               saveDates(
                 store,
@@ -143,7 +164,7 @@ export function activate(context: v.ExtensionContext) {
           await v.commands.executeCommand('pm.details', child)
         } else await v.commands.executeCommand('pm.' + id, current)
       } catch (error) {
-        v.window.showErrorMessage(String(error))
+        localizedDialogs(v.window).showErrorMessage(String(error))
       }
     })
     web.html = documentHtml(compact)
@@ -220,6 +241,12 @@ export function activate(context: v.ExtensionContext) {
   function refresh(project?: string) {
     bus.emit({ kind: 'local', project })
   }
+  context.subscriptions.push(onLanguageChange(() => {
+    for (const web of [panel?.webview, sidebar?.webview, dock?.webview]) {
+      if (web && ready.has(web)) void web.postMessage(localeMessage())
+    }
+    invalidate()
+  }))
   bus.subscribe(({ project }) => invalidate(project))
   function invalidate(project?: string) {
     if (typeof project === 'string') cache.delete(project)
@@ -227,9 +254,9 @@ export function activate(context: v.ExtensionContext) {
     changed.fire()
     view.description = [
       filter.text,
-      filter.status && statuses[filter.status],
-      filter.sprint ? 'Sprint filter' : '',
-      filter.archives ? 'Include archive' : '',
+      filter.status && tr(statuses[filter.status]),
+      filter.sprint ? tr('Sprint filter') : '',
+      filter.archives ? tr('Include archive') : '',
     ]
       .filter(Boolean)
       .join(' · ')
@@ -301,13 +328,13 @@ export function activate(context: v.ExtensionContext) {
       )
       row.description =
         (item.archived ? 'Archive · ' : '') +
-        (item.kind === 'task' ? statuses[item.status] : stat.label)
+        (item.kind === 'task' ? tr(statuses[item.status]) : stat.label)
       const task = currentTask(item)
       const session = task?.status === 'running' ? live.get(task.id) : undefined
       if (session?.connected) {
         const steps = stepProgress(session.plan)
         const prefix = item.kind === 'sprint' ? stat.done + '/' + stat.total + ' · ' : ''
-        if (session.pendingApprovals) row.description = prefix + 'Waiting for permission'
+        if (session.pendingApprovals) row.description = prefix + tr('Waiting for permission')
         else if (steps)
           row.description =
             prefix +
@@ -319,7 +346,7 @@ export function activate(context: v.ExtensionContext) {
       if (root && folders.size > 1) row.description += '  ' + root
       row.tooltip = [item.title, root, item.description, item.id].filter(Boolean).join('\n')
       if (item.kind === 'task')
-        row.command = { command: 'pm.details', title: 'Details', arguments: [item] }
+        row.command = { command: 'pm.details', title: tr('Details'), arguments: [item] }
       return row
     },
   }
@@ -352,16 +379,22 @@ export function activate(context: v.ExtensionContext) {
       refresh()
     }),
   )
+  const updateTitles = () => {
+    view.title = tr('Development plan')
+    if (sidebar) sidebar.title = tr('Codex activity')
+  }
+  updateTitles()
+  context.subscriptions.push(onLanguageChange(updateTitles))
   function command(id: string, fn: (i?: Item) => unknown) {
     context.subscriptions.push(
       v.commands.registerCommand('pm.' + id, async (item?: Item) => {
         try {
           const arg = item ?? view.selection[0]
           if (arg && !roots().some((r) => r.id === arg.project))
-            throw Error('Open the project first.')
+            throw Error(localText('Open the project first.'))
           return await fn(arg && store.get(arg.project, arg.id))
         } catch (error) {
-          v.window.showErrorMessage(String(error))
+          localizedDialogs(v.window).showErrorMessage(String(error))
         }
       }),
     )
@@ -373,7 +406,7 @@ export function activate(context: v.ExtensionContext) {
         arg ??
         (projects.length === 1
           ? projects[0]
-          : (await v.window.showQuickPick(projects.map((p) => ({ label: folders.get(p.id)!, p }))))
+          : (await localizedDialogs(v.window).showQuickPick(projects.map((p) => ({ label: folders.get(p.id)!, p }))))
               ?.p)
       if (i) return await fn(i)
     })
@@ -391,11 +424,13 @@ export function activate(context: v.ExtensionContext) {
     refresh()
   })
   command('filter', async () => {
-    const choice = await v.window.showQuickPick(['Title or ID', 'Status', 'Sprint', 'Clear'])
+    const choice = (await v.window.showQuickPick(
+      ['Title or ID', 'Status', 'Sprint', 'Clear'].map(id => ({ id, label: tr(id) })),
+    ))?.id
     if (choice === 'Clear') return v.commands.executeCommand('pm.clear')
     if (choice === 'Title or ID')
       filter.text =
-        (await v.window.showInputBox({ prompt: choice, value: filter.text })) ?? filter.text
+        (await localizedDialogs(v.window).showInputBox({ prompt: choice, value: filter.text })) ?? filter.text
     if (choice === 'Status') filter.status = (await pickStatus()) ?? filter.status
     if (choice === 'Sprint')
       filter.sprint =
@@ -417,7 +452,7 @@ export function activate(context: v.ExtensionContext) {
   })
   command('openInCodex', async (i) => {
     if (!v.extensions.getExtension('openai.chatgpt'))
-      throw Error('The Codex extension is not installed. Use the Plan Manager view.')
+      throw Error(localText('The Codex extension is not installed. Use the Plan Manager view.'))
     await v.commands.executeCommand('chatgpt.openSidebar')
     selected = i ?? selected ?? roots()[0]
     focusedRun = undefined
@@ -433,7 +468,7 @@ export function activate(context: v.ExtensionContext) {
       }
       for (let n = 0; n < 40 && !dock?.visible; n++)
         await new Promise((resolve) => setTimeout(resolve, 50))
-      if (!dock?.visible) throw Error('Cannot open Codex. Use the Plan Manager view.')
+      if (!dock?.visible) throw Error(localText('Cannot open Codex. Use the Plan Manager view.'))
       panel?.dispose()
       render()
     } catch (error) {
@@ -472,7 +507,7 @@ export function activate(context: v.ExtensionContext) {
   onItem('details', showDetails)
   onItem('add', async (i) => {
     if (i.kind === 'task') i = store.get(i.project, i.parent!)
-    const title = await v.window.showInputBox({
+    const title = await localizedDialogs(v.window).showInputBox({
       prompt: { project: 'New phase', phase: 'New sprint', sprint: 'New task', task: '' }[i.kind],
       validateInput: (s) => (s.trim() ? '' : 'Enter a title.'),
     })
@@ -488,25 +523,25 @@ export function activate(context: v.ExtensionContext) {
   })
   onItem('edit', async (i) => {
     if (i.kind === 'project') return
-    const title = await v.window.showInputBox({ prompt: 'Title', value: i.title })
+    const title = await localizedDialogs(v.window).showInputBox({ prompt: displayText('Title'), value: i.title })
     if (!title) return
     if (title !== i.title) checkEnglish(title, 'title')
     let description = i.description
     if (i.kind === 'task' && structured(description)) {
       const lines = description.split('\n')
-      const selected = await v.window.showQuickPick(
+      const selected = await localizedDialogs(v.window).showQuickPick(
         [
           { label: 'Keep the requirements', index: -1 },
           ...lines.map((line, index) => ({ label: line.split(' · ')[0], index })),
         ],
-        { title: 'Select a field to edit' },
+        { title: displayText('Select a field to edit') },
       )
       if (!selected) return
       if (selected.index >= 0) {
         const line = lines[selected.index]
         const split = line.indexOf(' · ')
         const prefix = split < 0 ? '' : line.slice(0, split + 3)
-        const value = await v.window.showInputBox({
+        const value = await localizedDialogs(v.window).showInputBox({
           prompt: selected.label,
           value: line.slice(prefix.length),
         })
@@ -516,15 +551,15 @@ export function activate(context: v.ExtensionContext) {
         description = lines.join('\n')
       }
     } else {
-      const value = await v.window.showInputBox({ prompt: 'Description', value: description })
+      const value = await localizedDialogs(v.window).showInputBox({ prompt: displayText('Description'), value: description })
       if (value === undefined) return
       if (value !== description) checkEnglish(value, 'description')
       description = value
     }
     const criteria =
       i.kind === 'task'
-        ? await v.window.showInputBox({
-            prompt: 'Acceptance criteria (separate with |)',
+        ? await localizedDialogs(v.window).showInputBox({
+            prompt: displayText('Acceptance criteria (separate with |)'),
             value: i.criteria,
           })
         : ''
@@ -575,10 +610,10 @@ export function activate(context: v.ExtensionContext) {
   onItem('releasePreview', (i) => githubReport(context, store, i, 'release'))
   onItem('githubLinks', (i) => githubReport(context, store, i))
   onItem('decisions', async (i) => {
-    if (!v.workspace.isTrusted) throw Error('Open a trusted project.')
+    if (!v.workspace.isTrusted) throw Error(localText('Open a trusted project.'))
     const rows = decisions(store, i.project)
-    if (!rows.length) return v.window.showInformationMessage('No decisions are pending.')
-    const selection = await v.window.showQuickPick(rows, {
+    if (!rows.length) return localizedDialogs(v.window).showInformationMessage('No decisions are pending.')
+    const selection = await localizedDialogs(v.window).showQuickPick(rows, {
       title: 'Pending decisions · ' + store.get(i.project, i.project).title,
       matchOnDescription: true,
       matchOnDetail: true,
@@ -614,6 +649,7 @@ export function activate(context: v.ExtensionContext) {
     v.window.registerWebviewViewProvider('pm.live', {
       resolveWebviewView(side) {
         sidebar = side
+        side.title = tr('Codex activity')
         side.onDidDispose(() => {
           if (sidebar === side) sidebar = undefined
         })
@@ -644,7 +680,7 @@ export function activate(context: v.ExtensionContext) {
   )
   if (waiting.length && v.workspace.isTrusted) {
     selected = waiting[0]
-    void v.window.showInformationMessage('Active run · ' + selected.title, 'Show').then((a) => {
+    void localizedDialogs(v.window).showInformationMessage('Active run · ' + selected.title, 'Show').then((a) => {
       if (a) showDetails(store.get(waiting[0].project, waiting[0].id))
     })
   }
@@ -665,13 +701,13 @@ export function activate(context: v.ExtensionContext) {
 }
 async function pickItem(rows: Item[]) {
   return (
-    await v.window.showQuickPick(rows.map((i) => ({ label: i.title, description: i.id, item: i })))
+    await localizedDialogs(v.window).showQuickPick(rows.map((i) => ({ label: i.title, description: i.id, item: i })))
   )?.item
 }
 async function pickStatus() {
   return (
-    await v.window.showQuickPick(
-      (Object.keys(statuses) as Status[]).map((key) => ({ label: statuses[key], key })),
+    await localizedDialogs(v.window).showQuickPick(
+      (Object.keys(statuses) as Status[]).map((key) => ({ label: tr(statuses[key]), key })),
     )
   )?.key
 }

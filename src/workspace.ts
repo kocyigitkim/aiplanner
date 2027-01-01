@@ -1,3 +1,4 @@
+import { tr as displayText, dialogs as displayDialogs } from './i18n'
 import { parseRates } from './usage'
 import { decideRequirement, questions, requirements } from './requirements'
 import { realpathSync } from 'node:fs'
@@ -8,8 +9,8 @@ import { planningInstructions, scopeLines, validateRows } from './planScope'
 import { planInput, planImpact } from './planInputs'
 import { contextFor } from './memoryContext'
 import {
-  rules,
   designMode,
+  designOptions,
   selected,
   skillNames,
   policy,
@@ -18,6 +19,7 @@ import {
   parseDesign,
   designPrompt,
 } from './design'
+import { tr, dialogs } from './i18n'
 import { designPreview } from './screen'
 import { approve, sources, defaults, system } from './standards'
 import { transaction, key } from './store'
@@ -55,7 +57,7 @@ export function workspace(
           item,
         })),
       ],
-      { placeHolder: 'Find a task, sprint, or command', matchOnDescription: true },
+      { placeHolder: displayText('Find a task, sprint, or command'), matchOnDescription: true },
     )
     if (pick)
       if ('item' in pick) show(pick.item)
@@ -65,7 +67,7 @@ export function workspace(
     const value = await v.window.showInputBox({
       value: setting(s, i.project, 'memory'),
       prompt:
-        'The AI receives this project note for new App Server tasks and plans. Do not include secrets.',
+        displayText('The AI receives this project note for new App Server tasks and plans. Do not include secrets.'),
     })
     if (value !== undefined) {
       set(s, i.project, 'memory', value.trim())
@@ -76,7 +78,7 @@ export function workspace(
     const text = await v.window.showInputBox({
       value: setting(s, i.project, 'tokenRates') || '{}',
       prompt:
-        'Enter USD rates per million tokens. Input includes cached tokens. Use {} to clear the rates.',
+        displayText('Enter USD rates per million tokens. Input includes cached tokens. Use {} to clear the rates.'),
       placeHolder: '{"Codex/model":{"input":0,"cached":0,"output":0}}',
       validateInput: (value) => {
         try {
@@ -112,7 +114,7 @@ export function workspace(
     trusted()
     if (i.kind === 'task' && setting(s, i.id, 'designBrief')) {
       if (
-        (await v.window.showWarningMessage(
+        (await dialogs(v.window).showWarningMessage(
           'Approve the current design?',
           {
             modal: true,
@@ -132,35 +134,31 @@ export function workspace(
       return
     }
     const mode = await v.window.showQuickPick(
-      Object.entries(rules).map(([label, detail]) => ({
-        label,
-        detail,
-        description: label === designMode(s, i.project) ? 'Active' : '',
-      })),
-      { title: 'Project design mode' },
+      designOptions(designMode(s, i.project),tr),
+      { title: tr('Project design mode') },
     )
     if (!mode) return
     const skills = await v.window.showQuickPick(
       skillNames.map((name) => ({ label: name, picked: selected(s, i.project).includes(name) })),
-      { canPickMany: true, title: 'Planning guides · The model receives the selected sections.' },
+      { canPickMany: true, title: tr('Planning guides · The model receives the selected sections.') },
     )
     if (!skills) return
     if (skills.length) guidance(skills.map((x) => x.label))
     const limits = await v.window.showInputBox({
-      prompt: 'Components, colors, and dimensions to keep. Do not enter secrets.',
+      prompt: tr('Components, colors, and dimensions to keep. Do not enter secrets.'),
       value: setting(s, i.project, 'designRules'),
     })
     if (limits === undefined) return
     const old = setting(s, i.project, 'system')
-    const edit = await v.window.showQuickPick(
+    const edit = (await v.window.showQuickPick(
       [
         'Keep current system',
         'Edit system',
         ...(setting(s, i.project, 'previousSystem') ? ['Load previous system'] : []),
         'Review project skills',
-      ],
-      { title: 'Design system' },
-    )
+      ].map(id => ({ id, label: tr(id) })),
+      { title: tr('Design system') },
+    ))?.id
     if (!edit) return
     if (edit === 'Review project skills') {
       const doc = await v.workspace.openTextDocument({
@@ -169,7 +167,7 @@ export function workspace(
       })
       await v.window.showTextDocument(doc, { preview: false })
       if (
-        (await v.window.showInformationMessage(
+        (await displayDialogs(v.window).showInformationMessage(
           'Specify the reviewed commit, license and section names. Enable the entries to use.',
           'Preview',
         )) !== 'Preview' ||
@@ -179,7 +177,7 @@ export function workspace(
       const rows = prepare(root(i), doc.getText())
       const preview = JSON.stringify(rows)
       if (
-        (await v.window.showWarningMessage(
+        (await dialogs(v.window).showWarningMessage(
           'Allow both providers to read these sections?',
           {
             modal: true,
@@ -206,7 +204,7 @@ export function workspace(
       })
       await v.window.showTextDocument(doc, { preview: false })
       if (
-        (await v.window.showInformationMessage(
+        (await displayDialogs(v.window).showInformationMessage(
           'Use paths relative to the project root for components and references.',
           'Save',
         )) !== 'Save' ||
@@ -218,7 +216,7 @@ export function workspace(
       schema = system(root(i), setting(s, i.project, 'previousSystem'))
     transaction(s.db, () => {
       if (old !== schema) saveDefinition(s, i.project, schema, old)
-      set(s, i.project, 'designMode', mode.label)
+      set(s, i.project, 'designMode', mode.id)
       set(s, i.project, 'designSkills', skills.map((x) => x.label).join(',') || 'off')
       set(s, i.project, 'designRules', limits.trim())
     })
@@ -239,7 +237,7 @@ export function workspace(
     trusted()
     const request = await v.window.showInputBox({
       prompt:
-        'Enter the objective. The model receives task titles, file paths, rules, decisions, and change requests. Fees can apply.',
+        displayText('Enter the objective. The model receives task titles, file paths, rules, decisions, and change requests. Fees can apply.'),
     })
     if (!request?.trim()) return
     const names = selected(s, i.project)
@@ -259,7 +257,7 @@ export function workspace(
           : []),
         { label: 'Development plan only', design: false },
       ],
-      { title: 'Plan scope' },
+      { title: displayText('Plan scope') },
     )
     if (!choice) return
     if (choice.design && setting(s, i.project, 'system'))
@@ -281,7 +279,7 @@ export function workspace(
     const raw = await v.window.withProgress(
       {
         location: v.ProgressLocation.Notification,
-        title: 'Preparing plan',
+        title: displayText('Preparing plan'),
         cancellable: true,
       },
       async (_, token) => {
@@ -364,7 +362,7 @@ export function workspace(
           .join('\n\n')
       const preview = await v.workspace.openTextDocument({ content: detail, language: 'plaintext' })
       await v.window.showTextDocument(preview, { preview: true })
-      const action = await v.window.showInformationMessage(
+      const action = await displayDialogs(v.window).showInformationMessage(
         rows.length +
           (brief ? ' tasks. Approve the tasks and design?' : ' tasks. Add them to the project?'),
         'Add plan',
@@ -401,7 +399,7 @@ export function workspace(
         await v.window.showTextDocument(doc, { preview: false })
         while (!doc.isClosed) {
           if (
-            (await v.window.showInformationMessage(
+            (await displayDialogs(v.window).showInformationMessage(
               'Edit the rows. Use ref for prerequisites.',
               'Preview',
             )) !== 'Preview'
@@ -414,7 +412,7 @@ export function workspace(
             rows = next
             break
           } catch (e) {
-            void v.window.showErrorMessage(String(e))
+            void displayDialogs(v.window).showErrorMessage(String(e))
           }
         }
         if (doc.isClosed) return
@@ -472,7 +470,7 @@ export function workspace(
     const cp = await checkpoint(root(i))
     set(s, i.project, 'checkpoint', cp.ref)
     refresh(i.project)
-    void v.window.showInformationMessage('Git checkpoint created · ' + cp.ref)
+    void displayDialogs(v.window).showInformationMessage('Git checkpoint created · ' + cp.ref)
   })
   register('worktree', async (i) => {
     trusted()
@@ -498,7 +496,7 @@ export function workspace(
     }
     await verify()
     if (
-      (await v.window.showWarningMessage(branch, { modal: true, detail: path }, 'Remove')) !==
+      (await dialogs(v.window).showWarningMessage(branch, { modal: true, detail: path }, 'Remove')) !==
       'Remove'
     )
       return
@@ -524,7 +522,7 @@ export function workspace(
         'The target or source changed. Repeat the run and acceptance procedure.\n' + info.diff,
       )
     if (
-      (await v.window.showWarningMessage(
+      (await dialogs(v.window).showWarningMessage(
         branch + ' → ' + info.target + ' Merge this branch?',
         { modal: true, detail: info.diff },
         'Merge',
@@ -551,7 +549,7 @@ export async function reviewRequirements(
   source?: string,
 ) {
   const rows = requirements(s, i.project)
-  if (!rows.length) return v.window.showInformationMessage('This project has no requirements.')
+  if (!rows.length) return displayDialogs(v.window).showInformationMessage('This project has no requirements.')
   const groups = questions(s, i.project)
   const choices = groups.map((q) => ({
     label: q.statement,
@@ -568,7 +566,7 @@ export async function reviewRequirements(
     })
   const pick = source
     ? choices.find((x) => key(x.refs) === source)
-    : await v.window.showQuickPick(choices, { title: 'Review project requirements' })
+    : await v.window.showQuickPick(choices, { title: displayText('Review project requirements') })
   if (!pick) return
   const detail = pick.refs
     .map((ref) => {
@@ -588,11 +586,11 @@ export async function reviewRequirements(
     .join('\n')
   const answer = pick.reopen
     ? undefined
-    : await v.window.showInputBox({ title: pick.label, prompt: 'Enter the decision in English.' })
+    : await v.window.showInputBox({ title: pick.label, prompt: displayText('Enter the decision in English.') })
   if (!pick.reopen && !answer?.trim()) return
   const action = pick.reopen ? 'Reopen' : 'Confirm'
   if (
-    (await v.window.showWarningMessage(
+    (await dialogs(v.window).showWarningMessage(
       pick.label,
       { modal: true, detail: detail + (answer ? '\n' + answer : '') },
       action,

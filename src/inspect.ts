@@ -1,3 +1,4 @@
+import { tr as displayText, dialogs as displayDialogs } from './i18n'
 import { expectedFiles } from './memoryImpact'
 import { managedHead } from './git'
 import { setting } from './studio'
@@ -34,7 +35,7 @@ export function inspect(
     const file =
       choices.length === 1
         ? choices[0]
-        : await v.window.showQuickPick(choices, { title: 'Changes from the Codex turn' })
+        : await v.window.showQuickPick(choices, { title: displayText('Changes from the Codex turn') })
     if (!file) return
     function uri(lines: string[]) {
       const name = v.Uri.from({ scheme: 'pm-change', path: '/' + randomUUID() })
@@ -62,18 +63,18 @@ export function inspect(
         task: r.task,
         runId: r.id,
       })),
-      { title: 'Find a task or date', matchOnDescription: true, matchOnDetail: true },
+      { title: displayText('Find a task or date'), matchOnDescription: true, matchOnDetail: true },
     )
     if (picked) showDetails(s.get(i.project, picked.task), picked.runId)
   })
   register('clearHistory', async (i) => {
     const name = s.get(i.project, i.project).title
     if (
-      (await v.window.showWarningMessage(
+      (await displayDialogs(v.window).showWarningMessage(
         name + ' Delete run history and evidence?',
         {
           modal: true,
-          detail: 'The local plan, task status, and shared hook log will stay in place.',
+          detail: displayText('The local plan, task status, and shared hook log will stay in place.'),
         },
         'Delete history',
       )) === 'Delete history'
@@ -101,11 +102,11 @@ export function inspect(
     if (!tasks.length) throw Error('This folder has no VS Code test task.')
     const pick = await v.window.showQuickPick(
       tasks.map((task) => ({ label: task.name, description: task.source, task })),
-      { title: 'Select a test task' },
+      { title: displayText('Select a test task') },
     )
     if (!pick || testRun(s, s.get(i.project, i.id))?.id !== run.id) return
     const label = await v.window.showInputBox({
-      prompt: 'Enter a test name. Do not include commands or secrets.',
+      prompt: displayText('Enter a test name. Do not include commands or secrets.'),
       value: pick.label,
     })
     if (!label?.trim()) return
@@ -154,12 +155,12 @@ export function inspect(
           { label: 'Run without a criterion', criterion: '' },
           ...choices.map((criterion) => ({ label: criterion, criterion })),
         ],
-        { title: 'Link the test to an acceptance criterion' },
+        { title: displayText('Link the test to an acceptance criterion') },
       )
       if (!pick) return
       if (pick.criterion) {
         const input = await v.window.showInputBox({
-          prompt: 'Enter the source and test paths. Separate project paths with commas.',
+          prompt: displayText('Enter the source and test paths. Separate project paths with commas.'),
           value: expectedFiles(i.description).join(', '),
         })
         if (!input?.trim()) return
@@ -201,8 +202,7 @@ export function inspect(
         e.exitCode !== 0 &&
         s.get(p.item.project, p.item.id).status === 'failed'
       ) {
-        void v.window
-          .showWarningMessage(
+        void displayDialogs(v.window).showWarningMessage(
             p.label + ' failed. Correct the error and repeat the test in a new run.',
             'Start correction',
           )

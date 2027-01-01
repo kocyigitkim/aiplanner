@@ -1,3 +1,5 @@
+import { tr as displayText } from './i18n'
+import { dialogs as localizedDialogs, tr as localText } from './i18n'
 import { pendingTransfer, confirmTransfer } from './ownership'
 import { evidenceLinks } from './review'
 import { key as criterionKey } from './store'
@@ -43,11 +45,11 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
         const x = pendingTransfer(s, t)
         return x ? [{ label: t.title, description: x.session, detail: x.request, t, x }] : []
       })
-    if (!list.length) return v.window.showInformationMessage('No session requested a transfer.')
-    const pick = await v.window.showQuickPick(list, { title: 'Select a transfer request' })
+    if (!list.length) return localizedDialogs(v.window).showInformationMessage('No session requested a transfer.')
+    const pick = await localizedDialogs(v.window).showQuickPick(list, { title: displayText('Select a transfer request') })
     if (!pick) return
     if (
-      (await v.window.showWarningMessage(
+      (await localizedDialogs(v.window).showWarningMessage(
         'Transfer this active task?',
         {
           modal: true,
@@ -72,7 +74,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
     const folder = v.workspace.workspaceFolders?.find(
       (f) => f.uri.scheme === 'file' && key(realpathSync.native(f.uri.fsPath)) === i.project,
     )
-    if (!folder || i.kind !== 'task') throw Error('Select a task in an open project.')
+    if (!folder || i.kind !== 'task') throw Error(localText('Select a task in an open project.'))
     const transfer = active(s, i)?.source === 'MCP' && i.status === 'running'
     if (
       mode(s, i.project) === 'Planning' ||
@@ -80,11 +82,11 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
         (!['pending', 'failed', 'blocked', 'cancelled'].includes(i.status) || active(s, i))) ||
       !ready(s, i.id)
     )
-      throw Error('The task is not ready.')
-    if (setting(s, i.id, 'path')) throw Error('Claude Code cannot run in a separate worktree.')
+      throw Error(localText('The task is not ready.'))
+    if (setting(s, i.id, 'path')) throw Error(localText('Claude Code cannot run in a separate worktree.'))
     const cli = executable('claude')
     const args = claudeArgs(executable('node'), ctx.asAbsolutePath('out/mcp.js'), s.path, i.id)
-    const answer = await v.window.showWarningMessage(
+    const answer = await localizedDialogs(v.window).showWarningMessage(
       transfer ? 'Request a transfer to Claude Code?' : 'Run with Claude Code?',
       {
         modal: true,
@@ -112,7 +114,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
         action = install ? 'Install' : 'Remove'
       const detail = `User configuration for plan_manager · ${file}\n${s.path}\nThe tools require an open project root.`
       if (
-        (await v.window.showWarningMessage(
+        (await localizedDialogs(v.window).showWarningMessage(
           'Change the Codex MCP configuration?',
           { modal: true, detail },
           action,
@@ -126,7 +128,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
           install,
           ctx.globalStorageUri.fsPath,
         )
-        v.window.showInformationMessage('Plan Manager MCP configuration updated.')
+        localizedDialogs(v.window).showInformationMessage('Plan Manager MCP configuration updated.')
       }
     })
   register('chat', async (i) => {
@@ -139,8 +141,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
         /* The IDE extension can be installed but unavailable in Restricted Mode. */
       }
     }
-    void v.window
-      .showInformationMessage(
+    void localizedDialogs(v.window).showInformationMessage(
         opened
           ? 'Paste the task message into the chat.'
           : 'The Codex sidebar is unavailable. You can copy the task instructions.',
@@ -171,7 +172,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
         if (!item || !validBinding(item) || prompt(item) !== data.context)
           rmSync(file, { force: true })
       } catch {
-        void v.window.showWarningMessage(
+        void localizedDialogs(v.window).showWarningMessage(
           'Cannot verify the chat link. Remove it and make a new link.',
         )
       }
@@ -181,18 +182,18 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
     register(add ? 'bind' : 'unbind', async (i) => {
       trusted()
       if (i.kind !== 'task') return
-      const session = await v.window.showInputBox({ prompt: 'Local Codex session ID' })
+      const session = await localizedDialogs(v.window).showInputBox({ prompt: displayText('Local Codex session ID') })
       if (!session?.trim()) return
       const dir = bindings,
         binding = key(i.project, session.trim()),
         path = join(dir, binding + '.json')
-      if (existsSync(dir) && !lstatSync(dir).isDirectory()) throw Error('Invalid link directory.')
+      if (existsSync(dir) && !lstatSync(dir).isDirectory()) throw Error(localText('Invalid link directory.'))
       if (!add) {
         rmSync(path, { force: true })
         return
       }
       if (
-        (await v.window.showWarningMessage(
+        (await localizedDialogs(v.window).showWarningMessage(
           'Add the task scope to new messages in this session?',
           { modal: true, detail: prompt(i) },
           'Link',
@@ -202,7 +203,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
       trusted()
       const current = s.get(i.project, i.id)
       if (!validBinding(current) || current.version !== i.version)
-        throw Error('The task is closed or changed.')
+        throw Error(localText('The task is closed or changed.'))
       mkdirSync(dir, { recursive: true, mode: 0o700 })
       writeFileSync(
         path,
@@ -230,14 +231,14 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
       preview: true,
     })
     if (
-      (await v.window.showInformationMessage(
+      (await localizedDialogs(v.window).showInformationMessage(
         'Add the tasks in the preview as pending tasks?',
         { modal: true, detail: s.get(i.project, i.project).title },
         'Import',
       )) === 'Import'
     ) {
       if (!recordImport(s, i.project, 'Markdown', () => importPlan(s, i, phases), key(phases)))
-        v.window.showInformationMessage('This plan is already in the project.')
+        localizedDialogs(v.window).showInformationMessage('This plan is already in the project.')
       refresh()
     }
   })
@@ -254,9 +255,9 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
         description: p.id,
         picked: ids.some((d) => d.prerequisite === p.id),
       }))
-    const selected = await v.window.showQuickPick(choices, {
+    const selected = await localizedDialogs(v.window).showQuickPick(choices, {
       canPickMany: true,
-      title: 'Prerequisites',
+      title: displayText('Prerequisites'),
     })
     if (selected) {
       dependencies(
@@ -275,7 +276,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
     const base = path ? await cleanHead(root) : ''
     const target = path ? await git(root, 'branch', '--show-current') : ''
     const reviewed = path ? await managedHead(root, path, setting(s, i.id, 'branch')) : ''
-    if (!criteria(i).length) throw Error('Add acceptance criteria first.')
+    if (!criteria(i).length) throw Error(localText('Add acceptance criteria first.'))
     let review: { verify: () => Promise<void>; stage: () => void; accept: () => void } | undefined
     if (setting(s, i.id, 'designBrief')) {
       currentDesign(s, i)
@@ -283,7 +284,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
         'SELECT id FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1',
         i.id,
       )[0]
-      if (!run) throw Error('No runs.')
+      if (!run) throw Error(localText('No runs.'))
       trusted()
       const system = registry(s, i.project).definition
       const mode = designMode(s, i.project)
@@ -305,7 +306,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
           extra = await git(dir, 'ls-files', '--others', '--exclude-standard', '-z', '--', '.')
         } catch {
           if (!prior)
-            throw Error('Cannot verify the design scope. Check the Git diff and the project files.')
+            throw Error(localText('Cannot verify the design scope. Check the Git diff and the project files.'))
           return prior
         }
         if (extra) diff += '\n' + newFiles(dir, extra.split('\0').filter(Boolean))
@@ -321,8 +322,8 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
         note(s, run.id, report.issues.join(' · '), 'Design check')
         throw Error(report.issues.join(' · '))
       }
-      const file = await v.window.showInputBox({
-        prompt: 'Path to the JSON design report relative to the project',
+      const file = await localizedDialogs(v.window).showInputBox({
+        prompt: displayText('Path to the JSON design report relative to the project'),
       })
       if (!file) return
       const guides = sources(s, i.project)
@@ -335,7 +336,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
       )
       const comparison = compareScreens(s, i.project, screen ?? i.id, samples)
       if (mode === 'Locked' && comparison.changes.some((c) => c.result === 'Changed'))
-        throw Error('The screen changed in Locked mode.')
+        throw Error(localText('The screen changed in Locked mode.'))
       const lines = comparison.changes.map((c) => c.theme + ' · ' + c.width + ' px · ' + c.result)
       lines.push(
         ...skillChecks.map(
@@ -353,7 +354,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
             c.value,
         ),
       )
-      const choice = await v.window.showWarningMessage(
+      const choice = await localizedDialogs(v.window).showWarningMessage(
         'Accept all nine images and the changes?',
         {
           modal: true,
@@ -363,7 +364,7 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
         'Reject',
       )
       if (choice === 'Reject') {
-        const reason = await v.window.showInputBox({ prompt: 'Reason for rejection' })
+        const reason = await localizedDialogs(v.window).showInputBox({ prompt: displayText('Reason for rejection') })
         if (reason?.trim()) {
           currentDesign(s, i)
           transaction(s.db, () => {
@@ -375,24 +376,24 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
         return
       }
       if (choice !== 'Accept') return
-      const reason = await v.window.showInputBox({
-        prompt: 'Reason for design acceptance',
-        placeHolder: 'Give the result that supports this decision.',
+      const reason = await localizedDialogs(v.window).showInputBox({
+        prompt: displayText('Reason for design acceptance'),
+        placeHolder: displayText('Give the result that supports this decision.'),
       })
       if (!reason?.trim()) return
       review = {
         verify: async () => {
           currentDesign(s, i)
-          if (report.hash !== (await collect()).hash) throw Error('The design scope changed.')
+          if (report.hash !== (await collect()).hash) throw Error(localText('The design scope changed.'))
           if (hash !== inspectAudit(path || root, file, mode, guides, system).hash)
-            throw Error('The report changed.')
+            throw Error(localText('The report changed.'))
         },
         stage: () => {
           const latest = s.all<{ id: string }>(
             'SELECT id FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1',
             i.id,
           )[0]
-          if (latest?.id !== run.id) throw Error('The run changed. Review the task again.')
+          if (latest?.id !== run.id) throw Error(localText('The run changed. Review the task again.'))
           set(s, i.id, 'visual:' + run.id, signature(s, i))
           set(
             s,
@@ -423,14 +424,14 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
     const extra: unknown[] = []
     if (attempt && !setting(s, i.id, 'skillResults:' + attempt.id)) {
       for (const c of requiredChecks(s, i.id, attempt.id)) {
-        const result = await v.window.showInputBox({ prompt: c.id + ' · ' + c.check })
+        const result = await localizedDialogs(v.window).showInputBox({ prompt: c.id + ' · ' + c.check })
         if (!result) return
         extra.push({ ...c, run: attempt.id, status: 'passed', result })
       }
     }
     const evidence: string[] = []
     for (const prompt of criteria(i)) {
-      const text = await v.window.showInputBox({
+      const text = await localizedDialogs(v.window).showInputBox({
         prompt,
         value:
           links.find((x) => x.criterion === criterionKey(i.id, prompt) && x.origin === 'Local')
@@ -443,23 +444,23 @@ export function manage(ctx: v.ExtensionContext, s: Store, register: Register, re
                 .map((x) => x.command + ' passed · ' + x.duration + ' ms')
                 .join(' · ')
             : draft,
-        placeHolder: 'Verification evidence',
+        placeHolder: displayText('Verification evidence'),
       })
       if (text === undefined) return
       checkEnglish(text, 'verification evidence')
       evidence.push(text)
     }
     if (path && ((await cleanHead(path)) !== reviewed || (await cleanHead(root)) !== base))
-      throw Error('The task branch changed during the review.')
+      throw Error(localText('The task branch changed during the review.'))
     const isMcp = s.all(
       "SELECT 1 FROM runs WHERE task=? AND source='MCP' AND id=(SELECT id FROM runs WHERE task=? ORDER BY started DESC,rowid DESC LIMIT 1)",
       i.id,
       i.id,
     ).length
     if (isMcp) {
-      if (i.status !== 'review') throw Error('Wait for MCP to submit the review.')
+      if (i.status !== 'review') throw Error(localText('Wait for MCP to submit the review.'))
       if (
-        (await v.window.showWarningMessage(
+        (await localizedDialogs(v.window).showWarningMessage(
           'Accept the task and its evidence?',
           { modal: true, detail: [i.title, ...evidence].join('\n') },
           'Accept',

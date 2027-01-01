@@ -1,3 +1,4 @@
+import { tr as displayText, dialogs as displayDialogs } from './i18n'
 import { planningInstructions, taskLaunchInstructions } from './planScope'
 import { currentDesign } from './standards'
 import { mode } from './workflow'
@@ -25,14 +26,14 @@ export function ide(
   register('delay', async (i) => {
     const project = s.get(i.project, i.project)
     const tasks = plan(s, i.project).filter((t) => t.kind === 'task' && t.status !== 'done')
-    if (!tasks.length) return v.window.showInformationMessage('No tasks remain.')
+    if (!tasks.length) return displayDialogs(v.window).showInformationMessage('No tasks remain.')
     const pick = await v.window.showQuickPick(
       tasks.map((t) => ({ label: t.title, description: t.status, id: t.id })),
-      { title: 'Select a task for the delay preview' },
+      { title: displayText('Select a task for the delay preview') },
     )
     if (!pick) return
     const input = await v.window.showInputBox({
-      prompt: 'Enter the delay in minutes.',
+      prompt: displayText('Enter the delay in minutes.'),
       value: '10',
       validateInput: (x) =>
         /^\d+$/.test(x) && Number(x) <= 525600 ? undefined : 'Enter 0 to 525600 minutes.',
@@ -54,7 +55,7 @@ export function ide(
         detail: s.all<{ root: string }>('SELECT root FROM projects WHERE id=?', p.id)[0].root,
         p,
       })),
-      { title: 'Open projects' },
+      { title: displayText('Open projects') },
     )
     if (choice) show(choice.p)
   })
@@ -72,12 +73,12 @@ export function ide(
           ' '
         : taskLaunchInstructions(i.id)
     if (
-      (await v.window.showInformationMessage(
+      (await displayDialogs(v.window).showInformationMessage(
         'Copy the task and open a new Codex chat?',
         {
           modal: true,
           detail:
-            'Paste the text into the chat. Send the message. The connection requires Plan Manager MCP.',
+            displayText('Paste the text into the chat. Send the message. The connection requires Plan Manager MCP.'),
         },
         'Open chat',
       )) !== 'Open chat'
@@ -149,7 +150,7 @@ export function ide(
             return
           }
         } catch {}
-        v.window.showInformationMessage('Cannot open the editor. The history is read-only.')
+        displayDialogs(v.window).showInformationMessage('Cannot open the editor. The history is read-only.')
       }
       const lines = [i.title, id]
       for (const t of thread.turns) {

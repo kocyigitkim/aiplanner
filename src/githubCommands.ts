@@ -1,3 +1,4 @@
+import { tr as displayText } from './i18n'
 import * as v from 'vscode'
 import type { Store, Item } from './store'
 import { releasePreview, github, repositoryId, syncLinks, Snapshot, linkURL } from './githubLinks'
@@ -10,11 +11,11 @@ export async function githubReport(
     v.window.showInputBox(options),
 ) {
   if (!v.workspace.isTrusted) throw Error('Open a trusted project.')
-  const repo = (await input({ prompt: 'Enter the GitHub repository. Use owner/name.' }))?.trim()
+  const repo = (await input({ prompt: displayText('Enter the GitHub repository. Use owner/name.') }))?.trim()
   if (!repo) return
   const token = await input({
     prompt:
-      'Enter a read-only token for this repository. Leave this field empty for public access.',
+      displayText('Enter a read-only token for this repository. Leave this field empty for public access.'),
     password: true,
     ignoreFocusOut: true,
   })
@@ -25,10 +26,10 @@ export async function githubReport(
   const items = s.list(i.project),
     titles = new Map(items.map((t) => [t.id, t.title]))
   if (mode === 'release') {
-    const base = await input({ prompt: 'Enter a base tag or commit ID.' })
+    const base = await input({ prompt: displayText('Enter a base tag or commit ID.') })
     if (base === undefined) return
     const head = await input({
-      prompt: 'Enter the full commit ID for the release.',
+      prompt: displayText('Enter the full commit ID for the release.'),
     })
     if (!head) return
     const { snapshot } = await syncLinks(client, id, items)
@@ -66,14 +67,14 @@ export async function githubReport(
     const choice = choices.length
       ? await v.window.showQuickPick(
           [...choices, { label: 'Enter a commit ID', link: undefined }],
-          { title: 'Select a task revision' },
+          { title: displayText('Select a task revision') },
         )
       : { link: undefined }
     if (!choice) return
     const link = choice.link
     if (!link) {
       const sha = (
-        await input({ prompt: 'Enter the full commit ID to check without a task link.' })
+        await input({ prompt: displayText('Enter the full commit ID to check without a task link.') })
       )
         ?.trim()
         .toLowerCase()

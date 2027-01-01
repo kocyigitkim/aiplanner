@@ -1,12 +1,12 @@
 {
   "name": "codex-plan-manager",
-  "displayName": "Codex Plan Manager",
-  "description": "Plan projects, track sprints, and check results with Codex and Claude Code.",
+  "displayName": "%extension.title%",
+  "description": "%extension.description%",
   "repository": {
     "type": "git",
     "url": "https://github.com/kocyigitkim/aiplanner.git"
   },
-  "version": "0.26.2",
+  "version": "0.27.0",
   "publisher": "local",
   "private": true,
   "engines": {
@@ -48,7 +48,7 @@
       "activitybar": [
         {
           "id": "planManager",
-          "title": "Plan Manager",
+          "title": "%category%",
           "icon": "media/plan.svg"
         }
       ]
@@ -57,7 +57,7 @@
       "codexSecondaryViewContainer": [
         {
           "id": "pm.codex",
-          "name": "Plan Manager",
+          "name": "%pm.codex.view%",
           "type": "webview",
           "when": "pm.docked && !chatgpt.doesNotSupportSecondarySidebar"
         }
@@ -65,7 +65,7 @@
       "codexViewContainer": [
         {
           "id": "pm.codexPrimary",
-          "name": "Plan Manager",
+          "name": "%pm.codexPrimary.view%",
           "type": "webview",
           "when": "pm.docked && chatgpt.doesNotSupportSecondarySidebar"
         }
@@ -73,18 +73,18 @@
       "planManager": [
         {
           "id": "pm.live",
-          "name": "Codex activity",
+          "name": "%pm.live.view%",
           "type": "webview",
           "initialSize": 1
         },
         {
           "id": "pm.tree",
-          "name": "Development plan",
+          "name": "%pm.tree.view%",
           "initialSize": 2
         },
         {
           "id": "pm.projectMemory",
-          "name": "Project Memory",
+          "name": "%pm.projectMemory.view%",
           "initialSize": 1
         }
       ]
@@ -92,459 +92,464 @@
     "viewsWelcome": [
       {
         "view": "pm.projectMemory",
-        "contents": "Start a task to record project activity."
+        "contents": "%pm.projectMemory.welcome%"
       },
       {
         "view": "pm.tree",
-        "contents": "Open a local folder to make a plan.\n[Open folder](command:workbench.action.files.openFolder)"
+        "contents": "%pm.tree.welcome%"
       }
     ],
     "commands": [
       {
         "command": "pm.mode",
-        "title": "Work mode",
-        "category": "Plan Manager"
+        "title": "%pm.mode.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.versions",
-        "title": "Plan versions",
-        "category": "Plan Manager"
+        "title": "%pm.versions.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.threads",
-        "title": "Project chats",
-        "category": "Plan Manager"
+        "title": "%pm.threads.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.planChat",
-        "title": "Plan with Codex",
-        "category": "Plan Manager",
+        "title": "%pm.planChat.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.native",
-        "title": "Open Codex chat",
-        "category": "Plan Manager",
+        "title": "%pm.native.title%",
+        "category": "%category%",
         "icon": "$(comment-discussion)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.conversation",
-        "title": "Chat history",
-        "category": "Plan Manager",
+        "title": "%pm.conversation.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.projects",
-        "title": "Show projects",
-        "category": "Plan Manager"
+        "title": "%pm.projects.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.report",
-        "title": "Open report",
-        "category": "Plan Manager"
+        "title": "%pm.report.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.repair",
-        "title": "Correct errors and test",
-        "category": "Plan Manager",
+        "title": "%pm.repair.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.openInCodex",
-        "title": "Open in Codex",
-        "category": "Plan Manager",
+        "title": "%pm.openInCodex.title%",
+        "category": "%category%",
         "icon": "$(layout-sidebar-right)"
       },
       {
         "command": "pm.undock",
-        "title": "Close Codex panel",
-        "category": "Plan Manager",
+        "title": "%pm.undock.title%",
+        "category": "%category%",
         "icon": "$(close)"
       },
       {
         "command": "pm.open",
-        "title": "Plan Manager: Open plan"
+        "title": "%pm.open.title%"
       },
       {
         "command": "pm.add",
-        "title": "Add child item",
-        "category": "Plan Manager",
+        "title": "%pm.add.title%",
+        "category": "%category%",
         "icon": "$(add)"
       },
       {
         "command": "pm.edit",
-        "title": "Edit",
-        "category": "Plan Manager",
+        "title": "%pm.edit.title%",
+        "category": "%category%",
         "icon": "$(edit)"
       },
       {
         "command": "pm.archive",
-        "title": "Archive or restore",
-        "category": "Plan Manager",
+        "title": "%pm.archive.title%",
+        "category": "%category%",
         "icon": "$(archive)"
       },
       {
         "command": "pm.archives",
-        "title": "Show or hide archive",
-        "category": "Plan Manager",
+        "title": "%pm.archives.title%",
+        "category": "%category%",
         "icon": "$(archive)"
       },
       {
         "command": "pm.filter",
-        "title": "Search and filter",
-        "category": "Plan Manager",
+        "title": "%pm.filter.title%",
+        "category": "%category%",
         "icon": "$(filter)"
       },
       {
         "command": "pm.clear",
-        "title": "Clear filters",
-        "category": "Plan Manager",
+        "title": "%pm.clear.title%",
+        "category": "%category%",
         "icon": "$(clear-all)"
       },
       {
         "command": "pm.details",
-        "title": "Open details",
-        "category": "Plan Manager",
+        "title": "%pm.details.title%",
+        "category": "%category%",
         "icon": "$(open-preview)"
       },
       {
         "command": "pm.refresh",
-        "title": "Refresh",
-        "category": "Plan Manager",
+        "title": "%pm.refresh.title%",
+        "category": "%category%",
         "icon": "$(refresh)"
       },
       {
         "command": "pm.status",
-        "title": "Change task status",
-        "category": "Plan Manager",
+        "title": "%pm.status.title%",
+        "category": "%category%",
         "icon": "$(circle-outline)"
       },
       {
         "command": "pm.move",
-        "title": "Move",
-        "category": "Plan Manager",
+        "title": "%pm.move.title%",
+        "category": "%category%",
         "icon": "$(move)"
       },
       {
         "command": "pm.installHooks",
-        "title": "Preview hook installation",
-        "category": "Plan Manager",
+        "title": "%pm.installHooks.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.removeHooks",
-        "title": "Remove hooks",
-        "category": "Plan Manager",
+        "title": "%pm.removeHooks.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.githubChecks",
-        "title": "Check a GitHub task revision",
-        "category": "Plan Manager",
+        "title": "%pm.githubChecks.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.releasePreview",
-        "title": "Preview a GitHub release",
-        "category": "Plan Manager",
+        "title": "%pm.releasePreview.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.githubLinks",
-        "title": "Read GitHub links",
-        "category": "Plan Manager",
+        "title": "%pm.githubLinks.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.decisions",
-        "title": "Review pending decisions",
-        "category": "Plan Manager",
+        "title": "%pm.decisions.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.delay",
-        "title": "Preview a schedule delay",
-        "category": "Plan Manager"
+        "title": "%pm.delay.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.transfer",
-        "title": "Review a task transfer",
-        "category": "Plan Manager",
+        "title": "%pm.transfer.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.requirements",
-        "title": "Review project requirements",
-        "category": "Plan Manager",
+        "title": "%pm.requirements.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.diagnose",
-        "title": "Check hook connection",
-        "category": "Plan Manager"
+        "title": "%pm.diagnose.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.unassigned",
-        "title": "Show unassigned events",
-        "category": "Plan Manager",
+        "title": "%pm.unassigned.title%",
+        "category": "%category%",
         "icon": "$(history)"
       },
       {
         "command": "pm.assign",
-        "title": "Link session and turn",
-        "category": "Plan Manager"
+        "title": "%pm.assign.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.steps",
-        "title": "Import plan steps",
-        "category": "Plan Manager"
+        "title": "%pm.steps.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.chatSetup",
-        "title": "Set up new chats",
-        "category": "Plan Manager",
+        "title": "%pm.chatSetup.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.connectClaude",
-        "title": "Connect Claude Code to this project",
-        "category": "Plan Manager",
+        "title": "%pm.connectClaude.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.installMcp",
-        "title": "Install MCP server",
-        "category": "Plan Manager",
+        "title": "%pm.installMcp.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.removeMcp",
-        "title": "Remove MCP server",
-        "category": "Plan Manager",
+        "title": "%pm.removeMcp.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.chat",
-        "title": "Open Codex sidebar",
-        "category": "Plan Manager"
+        "title": "%pm.chat.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.bind",
-        "title": "Link task to chat",
-        "category": "Plan Manager",
+        "title": "%pm.bind.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.unbind",
-        "title": "Remove chat link",
-        "category": "Plan Manager",
+        "title": "%pm.unbind.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.import",
-        "title": "Import Markdown plan",
-        "category": "Plan Manager",
+        "title": "%pm.import.title%",
+        "category": "%category%",
         "icon": "$(cloud-download)"
       },
       {
         "command": "pm.complete",
-        "title": "Accept with evidence",
-        "category": "Plan Manager",
+        "title": "%pm.complete.title%",
+        "category": "%category%",
         "icon": "$(pass)"
       },
       {
         "command": "pm.start",
-        "title": "Start local work",
-        "category": "Plan Manager"
+        "title": "%pm.start.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.dependencies",
-        "title": "Select prerequisites",
-        "category": "Plan Manager"
+        "title": "%pm.dependencies.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.develop",
-        "title": "Run with App Server",
-        "category": "Plan Manager",
+        "title": "%pm.develop.title%",
+        "category": "%category%",
         "icon": "$(play)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.reconnect",
-        "title": "Check turn status",
-        "category": "Plan Manager",
+        "title": "%pm.reconnect.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.steer",
-        "title": "Send instructions to turn",
-        "category": "Plan Manager",
+        "title": "%pm.steer.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.interrupt",
-        "title": "Stop turn",
-        "category": "Plan Manager",
+        "title": "%pm.interrupt.title%",
+        "category": "%category%",
         "icon": "$(debug-stop)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.orchestrator",
-        "title": "Open Orchestrator",
-        "category": "Plan Manager",
+        "title": "%pm.orchestrator.title%",
+        "category": "%category%",
         "icon": "$(run-all)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.queue",
-        "title": "Run sprint",
-        "category": "Plan Manager",
+        "title": "%pm.queue.title%",
+        "category": "%category%",
         "icon": "$(run-all)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.pause",
-        "title": "Pause queue",
-        "category": "Plan Manager"
+        "title": "%pm.pause.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.resume",
-        "title": "Resume queue",
-        "category": "Plan Manager",
+        "title": "%pm.resume.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.history",
-        "title": "Search history",
-        "category": "Plan Manager"
+        "title": "%pm.history.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.clearHistory",
-        "title": "Delete project history",
-        "category": "Plan Manager"
+        "title": "%pm.clearHistory.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.test",
-        "title": "Run test task",
-        "category": "Plan Manager",
+        "title": "%pm.test.title%",
+        "category": "%category%",
         "icon": "$(beaker)",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.diff",
-        "title": "Review turn changes",
-        "category": "Plan Manager",
+        "title": "%pm.diff.title%",
+        "category": "%category%",
         "icon": "$(diff)"
       },
       {
         "command": "pm.openThread",
-        "title": "Open official Codex chat",
-        "category": "Plan Manager",
+        "title": "%pm.openThread.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.navigator",
-        "title": "Search workspace",
-        "category": "Plan Manager"
+        "title": "%pm.navigator.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.generate",
-        "title": "Generate plan",
-        "category": "Plan Manager",
+        "title": "%pm.generate.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.memory",
-        "title": "Project memory",
-        "category": "Plan Manager"
+        "title": "%pm.memory.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.tokenRates",
-        "title": "Set token rates for the project",
-        "category": "Plan Manager"
+        "title": "%pm.tokenRates.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.budget",
-        "title": "Token budget",
-        "category": "Plan Manager"
+        "title": "%pm.budget.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.checkpoint",
-        "title": "Git checkpoint",
-        "category": "Plan Manager",
+        "title": "%pm.checkpoint.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.worktree",
-        "title": "Open task branch",
-        "category": "Plan Manager",
+        "title": "%pm.worktree.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.merge",
-        "title": "Merge accepted branch",
-        "category": "Plan Manager",
+        "title": "%pm.merge.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.parallel",
-        "title": "Run sprint tasks in parallel",
-        "category": "Plan Manager",
+        "title": "%pm.parallel.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.design",
-        "title": "Design settings",
-        "category": "Plan Manager",
+        "title": "%pm.design.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted"
       },
       {
         "command": "pm.claude",
-        "title": "Run with Claude Code",
-        "category": "Plan Manager",
+        "title": "%pm.claude.title%",
+        "category": "%category%",
         "enablement": "isWorkspaceTrusted",
         "icon": "$(terminal)"
       },
       {
         "command": "pm.searchMemory",
-        "title": "Search project memory",
-        "category": "Plan Manager",
+        "title": "%pm.searchMemory.title%",
+        "category": "%category%",
         "icon": "$(search)"
       },
       {
         "command": "pm.clearMemory",
-        "title": "Clear memory filters",
-        "category": "Plan Manager",
+        "title": "%pm.clearMemory.title%",
+        "category": "%category%",
         "icon": "$(clear-all)"
       },
       {
         "command": "pm.recordContext",
-        "title": "Record a Decision, Rule, or Change Request",
-        "category": "Plan Manager"
+        "title": "%pm.recordContext.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.impact",
-        "title": "Impact Analysis",
-        "category": "Plan Manager",
+        "title": "%pm.impact.title%",
+        "category": "%category%",
         "icon": "$(type-hierarchy)"
       },
       {
         "command": "pm.memoryRecord",
-        "title": "Open memory details",
-        "category": "Plan Manager"
+        "title": "%pm.memoryRecord.title%",
+        "category": "%category%"
       },
       {
         "command": "pm.manageMemory",
-        "title": "Manage project memory",
-        "category": "Plan Manager",
+        "title": "%pm.manageMemory.title%",
+        "category": "%category%",
         "icon": "$(settings-gear)"
       },
       {
         "command": "pm.reportActions",
-        "title": "Report actions",
-        "category": "Plan Manager",
+        "title": "%pm.reportActions.title%",
+        "category": "%category%",
         "icon": "$(list-selection)"
+      },
+      {
+        "command": "pm.language",
+        "title": "%pm.language.title%",
+        "category": "%category%"
       }
     ],
     "menus": {
@@ -948,13 +953,44 @@
       ]
     },
     "configuration": {
-      "title": "Plan Manager",
+      "title": "%category%",
       "properties": {
+        "aiPlanner.language": {
+          "type": "string",
+          "scope": "application",
+          "enum": [
+            "auto",
+            "en",
+            "tr"
+          ],
+          "default": "auto",
+          "description": "%aiPlanner.language.description%"
+        },
+        "aiPlanner.conversationLanguage": {
+          "type": "string",
+          "scope": "application",
+          "enum": [
+            "auto",
+            "en",
+            "tr"
+          ],
+          "default": "auto",
+          "description": "%aiPlanner.conversationLanguage.description%"
+        },
+        "aiPlanner.projectLanguage": {
+          "type": "string",
+          "scope": "application",
+          "enum": [
+            "en"
+          ],
+          "default": "en",
+          "description": "%aiPlanner.projectLanguage.description%"
+        },
         "planManager.codexModel": {
           "type": "string",
           "scope": "application",
           "default": "",
-          "description": "Model for plans and new Codex turns. Use default for the CLI setting. Leave empty for automatic selection."
+          "description": "%planManager.codexModel.description%"
         },
         "planManager.approvalTimeoutSeconds": {
           "type": "integer",
@@ -962,7 +998,7 @@
           "default": 0,
           "minimum": 0,
           "maximum": 86400,
-          "description": "Time limit for file and command approvals in new sessions. Use 0 to wait without a limit. The system rejects late requests."
+          "description": "%planManager.approvalTimeoutSeconds.description%"
         },
         "planManager.unassignedLimit": {
           "type": "integer",
@@ -970,7 +1006,7 @@
           "default": 10000,
           "minimum": 100,
           "maximum": 100000,
-          "description": "Number of unassigned events to keep."
+          "description": "%planManager.unassignedLimit.description%"
         }
       }
     },
@@ -999,7 +1035,8 @@
     "package": "npm run build && vsce package --no-dependencies --allow-missing-repository --skip-license --out codex-plan-manager.vsix",
     "test:host": "npm run package && node test/host.cjs",
     "test:visual": "npm run build && node test/visual.cjs",
-    "test:hooks": "npm run build && node test/live-hooks.cjs"
+    "test:hooks": "npm run build && node test/live-hooks.cjs",
+    "test:localization": "npm run build && node --test test/localization.test.cjs"
   },
   "devDependencies": {
     "@types/node": "^22.19.0",

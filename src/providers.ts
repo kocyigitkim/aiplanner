@@ -1,8 +1,12 @@
+import { projectRule } from './chatGuidance'
 import { claudePlan } from './claude'
 import { alternative, rejectedModel, plannerModel } from './model'
 import * as v from 'vscode'
 import { execFile } from 'node:child_process'
 import { executable } from './observe'
+function projectPrompt(prompt: string) {
+  return /ASD-STE100|STE-100/.test(prompt) ? prompt : projectRule + '\n' + prompt
+}
 export interface PlanProvider {
   label: string
   generate: (prompt: string, cancel: v.CancellationToken) => Promise<string>
@@ -46,12 +50,12 @@ export function providers(root: string, override?: string): PlanProvider[] {
             },
           )
           const sub = token.onCancellationRequested(() => proc.kill())
-          proc.stdin?.on('error', () => {}).end(prompt)
+          proc.stdin?.on('error', () => {}).end(projectPrompt(prompt))
         }),
     },
     {
       label: 'Claude Code · project plan, memory, and design guides',
-      generate: (prompt, token) => claudePlan(executable('claude'), root, prompt, token),
+      generate: (prompt, token) => claudePlan(executable('claude'), root, projectPrompt(prompt), token),
     },
     {
       label: 'VS Code language model · project plan, memory, and design guides',
@@ -63,7 +67,7 @@ export function providers(root: string, override?: string): PlanProvider[] {
         )
         if (!pick) throw new v.CancellationError()
         const response = await pick.model.sendRequest(
-          [v.LanguageModelChatMessage.User(prompt)],
+          [v.LanguageModelChatMessage.User(projectPrompt(prompt))],
           {},
           token,
         )

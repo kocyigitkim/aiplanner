@@ -1,3 +1,4 @@
+import { tr as displayText, dialogs as displayDialogs } from './i18n'
 import { verifiedBuild } from './buildIdentity'
 import * as v from 'vscode'
 import { execFile } from 'node:child_process'
@@ -62,7 +63,7 @@ export function observe(
         'This change affects all sessions that use the same CODEX_HOME. The local log contains plan text, file names, and session data. Removal keeps the log.',
       ].join('\n\n')
       if (
-        (await v.window.showWarningMessage(
+        (await displayDialogs(v.window).showWarningMessage(
           'Change the Codex hooks?',
           { modal: true, detail },
           action,
@@ -70,7 +71,7 @@ export function observe(
       )
         return
       p.apply()
-      v.window.showInformationMessage(
+      displayDialogs(v.window).showInformationMessage(
         install
           ? 'Hooks installed. Check /hooks and open a new chat.'
           : 'Plan Manager entries removed.',
@@ -183,7 +184,7 @@ export function observe(
       'Last project event · ' + (last ? new Date(last).toLocaleString('en-US') : 'none'),
       [os, 'VS Code ' + v.version, 'Node ' + node].join(' · '),
     )
-    await v.window.showInformationMessage(summary, { modal: true, detail: lines.join('\n') })
+    await displayDialogs(v.window).showInformationMessage(summary, { modal: true, detail: lines.join('\n') })
   })
   type Row = {
     session: string
@@ -209,7 +210,7 @@ export function observe(
           ? [r.session, r.turn, r.result].filter(Boolean).join(' · ')
           : 'Unassigned',
       })),
-      { title: 'Unassigned events' },
+      { title: displayText('Unassigned events') },
     ),
   )
   register('assign', async (i) => {
@@ -222,7 +223,7 @@ export function observe(
         description: r.session + ' / ' + r.turn,
         r,
       })),
-      { title: 'Link all events in this turn to the task' },
+      { title: displayText('Link all events in this turn to the task') },
     )
     if (choice) {
       assign(s, i, choice.r.session, choice.r.turn)
@@ -233,7 +234,7 @@ export function observe(
     const rows = recent(i, "tool='update_plan' AND summary!=''").filter((r) => r.project)
     const pick = await v.window.showQuickPick(
       rows.map((r) => ({ label: new Date(r.t).toLocaleString('en-US'), description: r.turn, r })),
-      { title: 'Select a plan update' },
+      { title: displayText('Select a plan update') },
     )
     if (!pick) return
     const steps: Step[] = JSON.parse(pick.r.summary)
@@ -245,7 +246,7 @@ export function observe(
       if (matches.length < 2) continue
       const selected = await v.window.showQuickPick(
         matches.map((t) => ({ label: t.title, detail: t.description, description: t.id })),
-        { title: 'Select the matching task' },
+        { title: displayText('Select the matching task') },
       )
       if (!selected) return
       choices.set(p.step.trim(), selected.description)
@@ -254,7 +255,7 @@ export function observe(
       'Completed steps stay in review until you add evidence.\n' +
       steps.map((p) => statuses[p.status] + ' · ' + p.step).join('\n')
     if (
-      (await v.window.showInformationMessage(
+      (await displayDialogs(v.window).showInformationMessage(
         i.title + ' Update the matching steps?',
         { modal: true, detail },
         'Apply',
@@ -293,7 +294,7 @@ export function observe(
     } catch (error) {
       if (String(error) !== lastError) {
         lastError = String(error)
-        v.window.showWarningMessage(lastError)
+        displayDialogs(v.window).showWarningMessage(lastError)
       }
     }
   }
