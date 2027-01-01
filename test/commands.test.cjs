@@ -103,6 +103,8 @@ async function fixture(t, replies = []) {
     ].join('\n'),
   )
   fs.copyFileSync(path.resolve('package.json'), path.join(dir, 'package.json'))
+  for (const name of ['l10n', 'package.nls.json', 'package.nls.tr.json'])
+    fs.cpSync(path.resolve(name), path.join(dir, name), { recursive: true })
   fs.cpSync(path.resolve('out'), path.join(dir, 'out'), { recursive: true })
   fs.cpSync(path.resolve('media'), path.join(dir, 'media'), { recursive: true })
   const vs = path.join(dir, 'node_modules/vscode')
@@ -126,6 +128,7 @@ async function fixture(t, replies = []) {
   const get = (i) => store.get(project.id, i.id)
   let accept = false
   api.workspace = {
+    getConfiguration: () => ({ get: () => undefined }),
     isTrusted: false,
     workspaceFolders: [{ name: project.title, uri: { scheme: 'file', fsPath: workspace } }],
   }
@@ -134,6 +137,17 @@ async function fixture(t, replies = []) {
     showInformationMessage: () => {},
     showErrorMessage: assert.fail,
   }
+  // The VS Code API returns the selected MessageItem, including its action ID.
+  api.window = new Proxy(api.window, {
+    get(target, key) {
+      const method = target[key]
+      if (!method || !/^show(Warning|Information)Message$/.test(key)) return method
+      return async (...args) => {
+        const result = await method(...args.map(arg => arg?.id && arg.title ? arg.title : arg))
+        return args.find(arg => arg?.id && arg.title === result) ?? result
+      }
+    },
+  })
   const wire = () => {
     const ctx = { subscriptions: [], globalStorageUri: { fsPath: dir } },
       commands = {}
@@ -528,6 +542,7 @@ test('bind command, explicit consent, selected session and project only, unbind 
   assert.equal(clipboard, undefined)
   api.window.showInformationMessage = async () => 'Copy'
   assert.equal(await call('chat', a), false)
+  await new Promise(resolve => setImmediate(resolve))
   assert.equal(clipboard, ctx)
 })
 test('file approval dialog identifies the file and rejects a dismissed request', async (t) => {
@@ -868,7 +883,7 @@ test('design settings command restores previous system and preserves rules', asy
   set(store, a.project, 'designRules', 'legacy')
   let width = 4
   api.window.showQuickPick = async (rows) =>
-    rows[0].label === 'Locked' ? rows[1] : rows[0].label ? [] : rows[width ? 1 : 2]
+    rows[0].label === 'Locked' ? rows[1] : rows[0].id ? rows[width ? 1 : 2] : []
   api.window.showInputBox = async ({ value }) => value
   api.window.showTextDocument = async () => {}
   api.window.showInformationMessage = async () => 'Save'
@@ -1127,9 +1142,9 @@ test('PM-110 Preview and approve a local project guide without changing design r
   api.window.showQuickPick = async (rows) =>
     rows[0].label === 'Locked'
       ? rows[1]
-      : rows[0].label
-        ? []
-        : rows.find((x) => x === 'Review project skills')
+      : rows[0].id
+        ? rows.find((x) => x.id === 'Review project skills')
+        : []
   api.window.showInputBox = async () => 'Do not save this edit.'
   api.workspace.openTextDocument = async ({ content }) => {
     const entries = JSON.parse(content)

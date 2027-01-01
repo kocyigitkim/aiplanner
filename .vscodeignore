@@ -5,3 +5,11 @@
 !package.json
 
 !out/build.json
+!out/i18n/*.js
+!media/i18n/*.json
+!l10n/*.json
+!package.nls.json
+!package.nls.tr.json
+!README.tr.md
+!INSTALL.md
+!INSTALL.tr.md

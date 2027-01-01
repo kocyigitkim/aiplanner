@@ -1,9 +1,13 @@
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 const required = [
   'extension',
+  'i18n/index',
+  'i18n/formatter',
+  'i18n/translator',
+  'i18n/locale',
   'mcp',
   'designCompliance',
   'designMemory',
@@ -18,15 +22,31 @@ const record = 'out/build.json'
 
 export function inventory(root: string) {
   const files = ['package.json']
-  for (const dir of ['out', 'media']) {
+  const folders = ['out', 'media', 'l10n', 'out/i18n', 'media/i18n']
+  for (const dir of folders) {
+    if (!lstatSync(join(root, dir)).isDirectory()) throw Error('Check the directory: ' + dir)
     for (const entry of readdirSync(join(root, dir), { withFileTypes: true })) {
-      if (dir === 'out' && !entry.name.endsWith('.js')) continue
+      if (entry.isDirectory() && folders.includes(dir + '/' + entry.name)) continue
+      if (dir === 'out' && entry.name === 'build.json' && entry.isFile()) continue
+      if (dir.startsWith('out') && !entry.name.endsWith('.js')) throw Error('Check the module: ' + entry.name)
+      if ((dir === 'l10n' || dir === 'media/i18n') && !entry.name.endsWith('.json'))
+        throw Error('Check the language file: ' + entry.name)
       if (!entry.isFile()) throw Error('Expected a regular file in ' + dir + '.')
       files.push(dir + '/' + entry.name)
     }
   }
   for (const name of required) {
     if (!files.includes('out/' + name + '.js')) throw Error('Missing runtime module: ' + name)
+  }
+  for (const file of ['package.nls.json', 'package.nls.tr.json']) {
+    if (!lstatSync(join(root, file)).isFile()) throw Error('Expected a regular file: ' + file)
+    files.push(file)
+  }
+  for (const file of [
+    'media/i18n.js', 'media/i18n/en.json', 'media/i18n/tr.json',
+    'l10n/bundle.l10n.json', 'l10n/bundle.l10n.tr.json',
+  ]) {
+    if (!files.includes(file)) throw Error('Missing language resource: ' + file)
   }
   return files.sort()
 }

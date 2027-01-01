@@ -217,7 +217,8 @@ test('PM-052 registers Project Memory immediately after Development plan', () =>
   const views = require('../package.json').contributes.views.planManager
   const n = views.findIndex((x) => x.id === 'pm.tree')
   assert.ok(n >= 0)
-  assert.equal(views[n + 1].name, 'Project Memory')
+  assert.equal(views[n + 1].id, 'pm.projectMemory')
+  assert.equal(require('../package.nls.json')[views[n + 1].name.slice(1,-1)], 'Project Memory')
 })
 test('PM-052 switches the selected root and clears a removed project', () => {
   const selection = new (require('../out/memory').MemorySelection)()
@@ -530,7 +531,8 @@ test('PM-085 Both planning providers receive the same five verified lessons as d
   // Capture the exact input to each CLI adapter. Do not start an external process.
   const dir = join(root, 'adapters')
   fs.mkdirSync(join(dir, 'node_modules'), { recursive: true })
-  for (const file of ['providers', 'claude', 'planScope', 'english', 'memory'])
+  fs.cpSync(join(__dirname, '../out/i18n'), join(dir,'i18n'), { recursive: true })
+  for (const file of ['chatGuidance', 'providers', 'claude', 'planScope', 'english', 'memory'])
     fs.copyFileSync(join(__dirname, '../out', file + '.js'), join(dir, file + '.js'))
   fs.writeFileSync(join(dir, 'node_modules/vscode.js'), 'module.exports={}')
   fs.writeFileSync(join(dir, 'observe.js'), 'exports.executable=name=>name')
@@ -542,7 +544,8 @@ test('PM-085 Both planning providers receive the same five verified lessons as d
         return this
       },
       end(prompt) {
-        inputs.set(name, JSON.parse(prompt))
+        assert.match(prompt, /ASD-STE100/)
+        inputs.set(name, JSON.parse(prompt.slice(prompt.indexOf('{'))))
         queueMicrotask(() => done(null, 'OK', ''))
       },
     },

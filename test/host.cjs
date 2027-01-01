@@ -26,6 +26,7 @@ const launch = (mode, dev) => {
     [
       ...common,
       '--new-window',
+      '--locale=' + (mode === 'dev' ? 'en' : 'tr'),
       ...(process.env.PM_TRUST_FIXTURE === '1' ? ['--disable-workspace-trust'] : []),
       '--skip-welcome',
       '--skip-release-notes',
@@ -57,6 +58,24 @@ try {
     path.resolve(process.env.PM_VSIX || 'codex-plan-manager.vsix'),
     '--force',
   )
+  const assert = require('node:assert/strict')
+  const version = require('../package.json').version
+  const installed = path.join(tmp, 'extensions', 'local.codex-plan-manager-' + version)
+  assert.equal(require(path.join(installed, 'package.json')).version, version)
+  const i18n = require(path.join(installed, 'out/i18n'))
+  const locale = require(path.join(installed, 'out/i18n/locale'))
+  for (const [lang, action, tab, title] of [
+    ['en', 'Accept', 'Overview', 'Change Language'],
+    ['tr', 'Kabul et', 'Genel Bakış', 'Dili değiştir'],
+  ]) {
+    locale.setLanguage('auto', lang)
+    const file = lang === 'tr' ? 'package.nls.tr.json' : 'package.nls.json'
+    assert.equal(require(path.join(installed, file))['pm.language.title'], title)
+    assert.equal(i18n.tr('Accept'), action)
+    assert.equal(i18n.localeMessage().labels.Overview, tab)
+    assert.ok(i18n.localeScript().includes(tab))
+    console.log('Installed language OK', version, lang)
+  }
   launch('vsix', harness)
   if (process.env.PM_CODEX_EXTENSION) launch('sidebar', process.env.PM_CODEX_EXTENSION)
   code('--uninstall-extension', 'local.codex-plan-manager')

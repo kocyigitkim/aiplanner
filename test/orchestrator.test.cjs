@@ -284,7 +284,7 @@ test('PM-189', async () => {
   const direct = 'node --test --test-concurrency=2 --test-reporter=tap'
   assert.equal(label(direct), direct)
   assert.equal(ui.match(/checkLabel\(c.name\)/g)?.length, 2)
-  assert.match(ui, /j.review\s*\|\|\s*'No review yet.'/)
+  assert.match(ui, /j.review\s*\|\|\s*textFor\('No review yet\.'\)/)
 })
 test('PM-190', async () => {
   const x = o.session('p', [{ usage: 2 }, { usage: 3 }])

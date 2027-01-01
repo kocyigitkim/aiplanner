@@ -130,7 +130,8 @@ function adapters(t, root) {
   // Capture the exact input to each CLI adapter. Do not start an external process.
   const dir = join(root, 'adapters')
   fs.mkdirSync(join(dir, 'node_modules'), { recursive: true })
-  for (const file of ['providers', 'claude', 'planScope', 'english', 'memory'])
+  fs.cpSync(join(__dirname, '../out/i18n'), join(dir,'i18n'), { recursive: true })
+  for (const file of ['chatGuidance', 'providers', 'claude', 'planScope', 'english', 'memory'])
     fs.copyFileSync(join(__dirname, '../out', file + '.js'), join(dir, file + '.js'))
   fs.writeFileSync(join(dir, 'node_modules/vscode.js'), 'module.exports={}')
   fs.writeFileSync(join(dir, 'observe.js'), 'exports.executable=name=>name')
@@ -142,7 +143,8 @@ function adapters(t, root) {
         return this
       },
       end(prompt) {
-        inputs.set(name, JSON.parse(prompt))
+        assert.match(prompt, /ASD-STE100/)
+        inputs.set(name, JSON.parse(prompt.slice(prompt.indexOf('{'))))
         queueMicrotask(() => done(null, 'OK', ''))
       },
     },
