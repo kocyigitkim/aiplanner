@@ -1,3 +1,5 @@
+[Türkçe](INSTALL.tr.md) · [Select a language](#select-a-language)
+
 [AIPlanner](README.md) · [Upgrade](#upgrade-to-version-0262) · [New chats](#set-up-new-chats) · [Codex CLI](#codex-cli) · [Claude Code](#claude-code) · [Command IDs](#command-ids)
 
 # Install AIPlanner for VS Code
@@ -39,6 +41,18 @@ If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/
 ![The Codex Plan Manager installation details show version 0.21.5 and VSIX as the source.](assets/v0.21.5/installed.png)
 
 If the version is incorrect, [repeat the upgrade](#upgrade-to-version-0262). After you open a project, [check the new commands](#check-the-new-commands) and [select project skills](#select-project-skills).
+
+## Select a language
+
+For this feature, install the version 0.27.0 VSIX file. The version 0.26.2 package in step 1 does not include this feature.
+
+1. Run **Plan Manager: Change Language** (`pm.language`).
+2. Select **English**, **Türkçe** or **Auto — Follow VS Code**. The panels change immediately.
+3. To change native command titles, run **Configure Display Language**. Select the language. Install the language pack if necessary. Restart VS Code.
+
+The `aiPlanner.language` setting controls the panels. If VS Code uses an unsupported language, automatic selection gives you English.
+
+To set the chat language, set `aiPlanner.conversationLanguage` to `auto`, `en` or `tr`. Then [set up new chats](#set-up-new-chats). Use STE-100 English for project records. Keep commands and test output in their original form.
 
 ## 4. Open the project plan
 

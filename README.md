@@ -1,5 +1,7 @@
 # AIPlanner for VS Code
 
+[Türkçe](README.tr.md) · [Türkçe kurulum](INSTALL.tr.md)
+
 Plan a sprint with Codex or Claude Code. Follow each task in VS Code. Compare the test results with the acceptance criteria before you accept the work.
 
 [Download v0.26.2](https://github.com/kocyigitkim/aiplanner/releases/download/v0.26.2/codex-plan-manager-0.26.2.vsix) · [Install](INSTALL.md) · [Upgrade](INSTALL.md#upgrade-to-version-0262) · [Set up Codex](INSTALL.md#codex-cli) · [Set up Claude Code](INSTALL.md#claude-code)
@@ -7,6 +9,12 @@ Plan a sprint with Codex or Claude Code. Follow each task in VS Code. Compare th
 ![VS Code shows the Okuma Rafı project tree and the two completed tasks in Sprint 12.](assets/sprint.png)
 
 [New chats](#continue-work-in-a-new-chat) · [Task requirements](#check-the-task-requirements) · [Sprint 13](#example-from-sprint-13) · [Project Memory](#project-memory) · [Impact Analysis](#impact-analysis) · [Change requests](#change-requests)
+
+## Language support in version 0.27.0
+
+Run **Plan Manager: Change Language**. Select English, Turkish or the VS Code language. You can change the panel language during a run. The task ID and test results stay the same.
+
+[Set the panel and chat languages](INSTALL.md#select-a-language). The download link above is for version 0.26.2. That version does not include the language control.
 
 ## Changes in version 0.26.2
 
