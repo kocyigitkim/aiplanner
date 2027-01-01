@@ -195,6 +195,7 @@ export class Engine {
               this.publish(c.name + (c.ok ? ' passed.' : ' failed.'))
             },
             !!x.profiles,
+            this.root,
           )
           if (this.closed || x.phase !== 'Running') break
           o.transition(x, 'Complete')
@@ -291,9 +292,10 @@ export class Engine {
       const prompt =
         o.taskInput(s, i, run.id) +
         '\nApproved test commands: ' +
-        x.commands.map((n) => 'npm run ' + n).join(', ') +
+        x.commands.map(o.testCommand).join(', ') +
         '.'
-      const originalManifest = await git(cwd, 'show', 'HEAD:package.json')
+      const manifests = () => git(cwd, 'ls-tree', 'HEAD', '--', 'package.json', 'package-lock.json')
+      const originalManifest = await manifests()
       const forecast = JSON.parse(setting(s, i.id, 'forecast:' + run.id) || '{}')
       const files = o.resources(i).filter((path) => !path.startsWith('symbol:'))
       const visual =
@@ -482,13 +484,20 @@ export class Engine {
         for (const name of x.commands) {
           valid()
           j.agent = 'Local'
-          update('Run npm run ' + name)
+          update('Run ' + o.testCommand(name))
           if (
             (await git(cwd, 'diff', 'HEAD', '--', 'package.json', 'package-lock.json')) ||
-            (await git(cwd, 'show', 'HEAD:package.json')) !== originalManifest
+            (await manifests()) !== originalManifest ||
+            (await git(cwd, 'ls-files', '--others', '--', 'package.json', 'package-lock.json'))
           )
             throw Error('Review the test scripts before execution.')
-          const c = await o.checkScript(cwd, name, signal, !!assignment)
+          const c = await o.checkScript(
+            cwd,
+            name,
+            signal,
+            !!assignment,
+            root,
+          )
           j.checks.push({ ...c, stage: 'Task' })
           update(name + (c.ok ? ' passed.' : ' failed.'))
           if (!c.ok) {
@@ -667,6 +676,7 @@ export class Engine {
             update('Integration · ' + c.name + (c.ok ? ' passed.' : ' failed.'))
           },
           !!assignment,
+          root,
         )
         valid()
         if (
@@ -683,7 +693,7 @@ export class Engine {
           s.run(
             'INSERT INTO checks VALUES(?,?,?,?)',
             run.id,
-            'npm run ' + c.name,
+            o.testCommand(c.name),
             c.ok ? 1 : 0,
             c.ms,
           )

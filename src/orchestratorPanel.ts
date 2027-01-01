@@ -21,6 +21,11 @@ const confirm = async (title: string, detail: string, label: string) =>
 
 async function configure(engine: Engine, item: Item, policy: o.Policy, storage: v.Memento) {
   if (!o.policies.includes(policy)) throw Error('Select an execution policy.')
+  if (!existsSync(join(engine.root, '.git')))
+    throw Error('Open the root folder of a Git repository with an initial commit.')
+  const choices = o.scripts(engine.root)
+  if (!o.approvedChecks(choices, choices))
+    throw Error('Add an npm test script or a Node.js test file such as tests/example.test.cjs.')
   const rows = plan(engine.s, item.project)
   const scope = await v.window.showQuickPick(['Task', 'Sprint', 'Selected sprints', 'Project'], {
     title: 'Select the work scope',
@@ -87,12 +92,9 @@ async function configure(engine: Engine, item: Item, policy: o.Policy, storage: 
     x.provider = provider
     x.reviewer = reviewer
   }
-  const choices = o.scripts(engine.root)
-  if (!choices.some((k) => k.startsWith('test')))
-    throw Error('Add an npm test script to package.json.')
   const checks = await v.window.showQuickPick(
     choices.map((label) => ({ label, picked: !label.includes(':') })),
-    { canPickMany: true, title: 'Select the npm scripts. Include a test.' },
+    { canPickMany: true, title: 'Select the checks. Include a test.' },
   )
   if (!checks) return
   x.commands = checks.map((c) => c.label)
@@ -141,9 +143,16 @@ async function configure(engine: Engine, item: Item, policy: o.Policy, storage: 
     x.automatic = option.startsWith('Accept')
   }
   const detail = [
-    strategy + ' · ' + policy + ' · ' + jobs.length + ' tasks · ' + limit + ' workers',
+    strategy +
+      ' · ' +
+      policy +
+      ' · ' +
+      jobs.length +
+      (jobs.length === 1 ? ' task · ' : ' tasks · ') +
+      limit +
+      (limit === '1' ? ' worker' : ' workers'),
     profiles ? summary(profiles) : x.provider + ' → ' + x.reviewer,
-    x.commands.map((n) => 'npm run ' + n).join(', '),
+    x.commands.map(o.testCommand).join(', '),
     x.install ? 'Install locked dependencies in each worktree.' : 'Skip dependency installation.',
     'The agents can edit files in separate worktrees. Plan Manager creates local branches and commits.',
     x.automatic

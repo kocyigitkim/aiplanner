@@ -1,3 +1,4 @@
+const checkLabel = (name) => (name.startsWith('node --test ') ? name : 'npm run ' + name)
 const api = acquireVsCodeApi(),
   app = document.getElementById('app')
 let data,
@@ -393,7 +394,7 @@ function results(parent, x, reviews) {
       node(
         'p',
         section,
-        [c.ok ? 'Passed' : 'Failed', 'npm run ' + c.name, c.ms + ' ms'].join(' · '),
+        [c.ok ? 'Passed' : 'Failed', checkLabel(c.name), c.ms + ' ms'].join(' · '),
         c.ok ? 'done' : 'failed',
       )
       if (c.output) node('pre', section, c.output)
@@ -430,7 +431,7 @@ function results(parent, x, reviews) {
         const row = node('div', section, '', 'line')
         node('strong', row, c.ok ? 'Passed' : 'Failed', c.ok ? 'done' : 'failed')
         node('span', row, c.stage || 'Task')
-        node('code', row, 'npm run ' + c.name)
+        node('code', row, checkLabel(c.name))
         node('span', row, c.ms + ' ms')
         if (c.output) node('pre', section, c.output)
       }
@@ -535,7 +536,7 @@ function render(motion = '', retain = true) {
     node(
       'p',
       welcome,
-      'High-risk tasks require your approval. The run uses a clean Git repository and npm test scripts.',
+      'High-risk tasks require your approval. Use a clean Git repository with an initial commit. Select an npm script or Node.js tests.',
       'muted',
     )
     node('h2', app, 'Recent runs')

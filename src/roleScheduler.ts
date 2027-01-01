@@ -168,7 +168,7 @@ export async function independent(
   diff: string,
   context: {
     requirements: string
-    checks: { name: string; ok: boolean }[]
+    checks: { name: string; ok: boolean; summary?: string }[]
     observations: string[]
   },
 ) {
@@ -180,7 +180,7 @@ export async function independent(
     throw Error('Verify the requirements and run all checks before review.')
   const input = JSON.stringify({
     requirements: context.requirements,
-    hostChecks: context.checks.map(({ name, ok }) => ({ name, ok })),
+    hostChecks: context.checks.map(({ name, ok, summary }) => ({ name, ok, summary })),
     observations: context.observations,
     diff,
   })

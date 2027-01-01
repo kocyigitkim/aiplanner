@@ -279,7 +279,11 @@ test('PM-188', async () => {
 })
 test('PM-189', async () => {
   const ui = fs.readFileSync('media/orchestrator.js', 'utf8')
-  assert.match(ui, /'npm run '\s*\+\s*c.name/)
+  const label = require('node:vm').runInNewContext(ui.split('const api =')[0] + '\ncheckLabel')
+  assert.equal(label('test:unit'), 'npm run test:unit')
+  const direct = 'node --test --test-concurrency=2 --test-reporter=tap'
+  assert.equal(label(direct), direct)
+  assert.equal(ui.match(/checkLabel\(c.name\)/g)?.length, 2)
   assert.match(ui, /j.review\s*\|\|\s*'No review yet.'/)
 })
 test('PM-190', async () => {
@@ -898,4 +902,56 @@ test('PM-203 keep focus on the correct task and animate only new data', async (t
   } finally {
     await browser.close()
   }
+})
+test('PM-228 keep the npm command and exit status in review evidence', async () => {
+  const root = tmp(),
+    signal = new AbortController().signal
+  fs.writeFileSync(
+    path.join(root, 'package.json'),
+    JSON.stringify({
+      scripts: { test: 'node -v', 'test:unit': 'node -v', lint: 'node -e "process.exit(1)"' },
+    }),
+  )
+  for (const name of ['test', 'test:unit']) {
+    const result = await o.checkScript(root, name, signal, true)
+    assert.equal(result.ok, true)
+    const proof = require('../out/tokenPolicy').verifiedChecks([result])
+    assert(proof[0].includes('npm run ' + name + ' exited with code 0.'))
+  }
+  const fail = await o.checkScript(root, 'lint', signal, true)
+  assert.equal(fail.ok, false)
+  assert.equal(fail.summary, undefined)
+})
+test('PM-228 run Node.js tests in a worktree without a package manifest', async () => {
+  const root = tmp(),
+    cwd = tmp(),
+    signal = new AbortController().signal
+  assert.deepEqual(o.scripts(cwd), [])
+  fs.mkdirSync(path.join(cwd, 'tests'))
+  fs.mkdirSync(path.join(root, 'node_modules'))
+  fs.writeFileSync(path.join(root, 'node_modules', 'fixture.js'), 'module.exports=1')
+  const file = path.join(cwd, 'tests', 'check.test.cjs')
+  fs.writeFileSync(
+    file,
+    "require('node:test')('stored value',()=>require('node:assert').equal(require('fixture'),1))",
+  )
+  const choices = o.scripts(cwd),
+    name = choices[0]
+  assert(o.approvedChecks(choices, choices))
+  assert(!o.approvedChecks([name + ' --eval'], choices))
+  const result = await o.checkScript(cwd, name, signal, true, root)
+  assert.equal(result.ok, true, result.output)
+  assert.match(result.summary, /node --test .*exited with code 0.*stored value/)
+  for (const body of ["require('node:test').skip('skip',()=>{})", "throw Error('failed')"]) {
+    fs.writeFileSync(file, body)
+    const check = await o.checkScript(cwd, name, signal, true, root)
+    assert(!check.ok)
+    assert.equal(check.summary, undefined)
+  }
+  fs.writeFileSync(
+    path.join(cwd, 'package.json'),
+    JSON.stringify({ scripts: { test: 'node --test' } }),
+  )
+  assert.deepEqual(o.scripts(cwd), ['test'])
+  assert.throws(() => o.checkScript(cwd, name, signal))
 })

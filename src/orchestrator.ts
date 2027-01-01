@@ -18,8 +18,8 @@ import { approvedSteps, taskEvidenceInstructions } from './planScope'
 import { start, active, Run } from './tasks'
 import { mode } from './workflow'
 import { guard } from './studio'
-import { readFileSync, existsSync } from 'node:fs'
-import { join } from 'node:path'
+import { readFileSync, existsSync, readdirSync, lstatSync } from 'node:fs'
+import { join, delimiter } from 'node:path'
 import { expectedFiles } from './memoryImpact'
 import { designFindings } from './standards'
 import { registry } from './designRegistry'
@@ -508,11 +508,26 @@ export function stop(x: Session, controllers: Iterable<AbortController>) {
   transition(x, 'Stopped')
   for (const c of controllers) c.abort()
 }
+const nodeTest = 'node --test --test-concurrency=2 --test-reporter=tap'
+export function testCommand(name: string) {
+  return name === nodeTest ? name : 'npm run ' + name
+}
+function hasNodeTests(root: string) {
+  return ['', 'test', 'tests'].some((folder) => {
+    const dir = join(root, folder)
+    return (
+      existsSync(dir) &&
+      lstatSync(dir).isDirectory() &&
+      readdirSync(dir, { withFileTypes: true }).some(
+        (e) => e.isFile() && /[.]test[.](?:js|mjs|cjs)$/.test(e.name),
+      )
+    )
+  })
+}
 export function scripts(root: string) {
   const path = join(root, 'package.json')
-  if (!existsSync(path)) return []
-  const scripts = JSON.parse(readFileSync(path, 'utf8')).scripts || {}
-  return [
+  const scripts = existsSync(path) ? JSON.parse(readFileSync(path, 'utf8')).scripts || {} : {}
+  const choices = [
     'build',
     'typecheck',
     'lint',
@@ -522,32 +537,71 @@ export function scripts(root: string) {
     'test:e2e',
     'test:visual',
   ].filter((k) => typeof scripts[k] === 'string')
+  if (!choices.some((n) => n.startsWith('test')) && hasNodeTests(root)) choices.push(nodeTest)
+  return choices
 }
 export function approvedChecks(list: string[], available: string[]) {
-  return list.some((k) => k.startsWith('test')) && list.every((k) => available.includes(k))
+  return (
+    list.some((k) => k === nodeTest || k.startsWith('test')) &&
+    list.every((k) => available.includes(k))
+  )
 }
-export function checkScript(cwd: string, name: string, signal: AbortSignal, strict = false) {
+export function checkScript(
+  cwd: string,
+  name: string,
+  signal: AbortSignal,
+  strict = false,
+  root = cwd,
+) {
   if (!scripts(cwd).includes(name)) throw Error('Check the test command.')
   const at = Date.now()
-  return new Promise<Check>((resolve) =>
+  const direct = name === nodeTest
+  const env = direct
+    ? {
+        ...process.env,
+        NODE_TEST_CONTEXT: undefined,
+        NODE_PATH: [join(root, 'node_modules'), process.env.NODE_PATH]
+          .filter(Boolean)
+          .join(delimiter),
+      }
+    : process.env
+  return new Promise<Check>((resolve) => {
     execFile(
-      process.platform === 'win32' ? 'npm.cmd' : 'npm',
-      ['run', name],
-      { cwd, signal, timeout: 600000, maxBuffer: 8000000 },
-      (err, out, stderr) =>
+      direct ? 'node' : process.platform === 'win32' ? 'npm.cmd' : 'npm',
+      direct ? nodeTest.split(' ').slice(1) : ['run', name],
+      { cwd, env, signal, timeout: 600000, maxBuffer: 8000000 },
+      (err, out, stderr) => {
+        const incomplete =
+          ((strict || direct) && skipped(out + '\n' + stderr)) ||
+          (direct &&
+            (!/^# pass [1-9]\d*$/m.test(out) ||
+              !/^# fail 0$/m.test(out) ||
+              !/^# skipped 0$/m.test(out) ||
+              !/^# todo 0$/m.test(out) ||
+              !/^# cancelled 0$/m.test(out)))
+        const ok = !err && !incomplete
+        const summary = ok
+          ? [
+              testCommand(name) + ' exited with code 0.',
+              strict || direct ? summarizeChecks(out) : undefined,
+            ]
+              .filter(Boolean)
+              .join(' ')
+          : undefined
         resolve({
           name,
-          summary: strict && !err ? summarizeChecks(out) : undefined,
-          ok: !err && !(strict && skipped(out + '\n' + stderr)),
+          summary,
+          ok,
           ms: Date.now() - at,
           output: err
             ? redact(out + '\n' + stderr).slice(-2000)
-            : strict && skipped(out + '\n' + stderr)
+            : incomplete
               ? 'Run all required tests.'
               : '',
-        }),
-    ),
-  )
+        })
+      },
+    )
+  })
 }
 export function passed(checks: Check[], commit: string, current: string) {
   return Boolean(commit && commit === current && checks.length && checks.every((c) => c.ok))
@@ -821,13 +875,14 @@ export async function combined(
   signal: AbortSignal,
   update: (c: Check) => void,
   strict = false,
+  root = cwd,
 ) {
   if ((await cleanHead(cwd)) !== base) await git(cwd, 'merge', '--no-edit', base)
   const commit = await cleanHead(cwd)
   const checks: Check[] = []
   for (const name of commands) {
     signal.throwIfAborted()
-    const check = await checkScript(cwd, name, signal, strict)
+    const check = await checkScript(cwd, name, signal, strict, root)
     checks.push(check)
     update(check)
     if (!check.ok) break
