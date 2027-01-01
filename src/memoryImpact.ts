@@ -1,3 +1,4 @@
+import { hasAccessTerm } from './securityReview'
 import { evidenceLinks } from './review'
 import { criteria } from './tasks'
 import { key } from './store'
@@ -74,7 +75,11 @@ export function analyze(
   )
   const factors: string[] = []
   if (!paths.length) factors.push('Unknown change scope')
-  if (paths.some((p) => /(^|\/)(auth|security|store|migration|config|package\.json)/i.test(p)))
+  if (
+    paths.some(
+      (p) => hasAccessTerm(p) || /(^|\/)(security|store|migration|config|package\.json)/i.test(p),
+    )
+  )
     factors.push('Protected file')
   if (routes.size > paths.length) factors.push('Other components depend on these files')
   if (tests.some((t) => t.check.startsWith('Failed'))) factors.push('A related test failed')
