@@ -1,3 +1,4 @@
+import { regional } from './i18n/locale'
 import { tr as displayText, dialogs as displayDialogs } from './i18n'
 import { expectedFiles } from './memoryImpact'
 import { managedHead } from './git'
@@ -58,7 +59,7 @@ export function inspect(
     const picked = await v.window.showQuickPick(
       rows.map((r) => ({
         label: r.title,
-        description: new Date(r.started).toLocaleString('en-US'),
+        description: new Date(r.started).toLocaleString(regional()),
         detail: r.task + ' · ' + activityLabel(r.source),
         task: r.task,
         runId: r.id,

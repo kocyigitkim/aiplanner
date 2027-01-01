@@ -1,9 +1,17 @@
-import type { Language } from './translator'
+import { languages, type Language } from './translator'
 
-export const choices = ['auto', 'en', 'tr'] as const
+export const choices = ['auto', ...languages] as const
+function isLanguage(value: unknown): value is Language {
+  return languages.some(code => code === value)
+}
 export function resolveLocale(choice: unknown, host: string): Language {
-  if (choice === 'tr' || choice === 'en') return choice
-  return /^tr(?:[-_]|$)/i.test(host) ? 'tr' : 'en'
+  const code = choice === 'auto' || choice == null ? host.toLowerCase().split(/[-_]/)[0] : choice
+  return isLanguage(code) ? code : 'en'
+}
+
+const regions = { en: 'en-US', tr: 'tr-TR', de: 'de-DE', es: 'es-ES', it: 'it-IT', fr: 'fr-FR' }
+export function regional(code = language) {
+  return regions[code]
 }
 
 export let language: Language = 'en'
@@ -29,7 +37,7 @@ export function languagePolicy(input: Preferences, host: string) {
   const chat = input.conversationLanguage
   return {
     ui: resolveLocale(input.language, host),
-    conversation: chat === 'tr' || chat === 'en' ? chat : 'auto',
+    conversation: isLanguage(chat) ? chat : 'auto',
     project: 'en',
   } as const
 }

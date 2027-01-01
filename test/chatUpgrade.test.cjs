@@ -63,7 +63,7 @@ async function upgrade(f) {
   const dest = p.join(base, 'local.codex-plan-manager-' + require('../package.json').version)
   const script = p.join(dest, 'out', 'mcp.js')
   fs.mkdirSync(dest)
-  for (const file of ['out', 'media', 'l10n', 'package.nls.json', 'package.nls.tr.json', 'package.json'])
+  for (const file of ['out', 'media', 'l10n', 'package.nls.json', ...['tr','de','es','it','fr'].map(code => 'package.nls.' + code + '.json'), 'package.json'])
     fs.cpSync(p.join(__dirname, '..', file), p.join(dest, file), { recursive: true })
   const previous = p.join(base, 'local.codex-plan-manager-0.10.11', 'out', 'mcp.js')
   const options = {

@@ -133,7 +133,7 @@ const locale = require('../out/i18n/locale')
 test('PM-232 apply the user preference once per effective change', () => {
   assert.equal(locale.resolveLocale('auto','tr-TR'),'tr')
   assert.equal(locale.resolveLocale('en','tr'),'en')
-  assert.equal(locale.resolveLocale('auto','fr-CA'),'en')
+  assert.equal(locale.resolveLocale('auto','zh-CN'),'en')
   const events = []
   const subscription = locale.onLanguageChange(v => events.push(v))
   locale.setLanguage('auto','tr_TR')
@@ -343,7 +343,7 @@ test('PM-240 persist only an explicit language choice', async t => {
   const v={env:{language:'en'}, ConfigurationTarget:{Global:1},
     workspace:{getConfiguration:()=>({get:()=>saved,update:(key,value,scope)=>{assert.equal(scope,1);saved=value;writes++}})},
     commands:{registerCommand:(id,fn)=>{assert.equal(id,'pm.language');handler=fn}},
-    window:{showQuickPick:items=>{assert.deepEqual(Array.from(items,x=>x.id),['auto','en','tr']);return items[choice]},showInformationMessage:()=>{}}}
+    window:{showQuickPick:items=>{assert.deepEqual(Array.from(items,x=>x.id),['auto','en','tr','de','es','it','fr']);return items[choice]},showInformationMessage:()=>{}}}
   const load=()=>require('node:vm').runInNewContext(block,{v,displayDialogs:require('../out/i18n').dialogs,context:{subscriptions:[]},setLanguage:locale.setLanguage,tr:s=>s})
   load()
   await handler()
@@ -459,7 +459,7 @@ async function monitorPage(t) {
   return page
 }
 async function switchLocale(page,language) {
-  await page.evaluate(data=>window.pmI18n.apply(data),{type:'locale',language,labels:catalogs()[1][language==='tr'?1:0]})
+  await page.evaluate(data=>window.pmI18n.apply(data),{type:'locale',language,labels:require('../media/i18n/'+language+'.json')})
 }
 
 test('PM-247 navigate all seven views with the keyboard in both languages', async t => {
@@ -720,5 +720,49 @@ test('PM-261 localize the monitor status, empty sessions and token limit', async
     assert.ok((await page.textContent('main')).includes(lang==='tr'?'Etkin oturum yok.':'No active sessions.'))
     await tabs.nth(5).click()
     assert.ok((await page.textContent('main')).includes(lang==='tr'?'Sınır yok':'No limit'))
+  }
+})
+
+test('PM-262 validate each catalog and keep the project language fixed', t => {
+  const {checkCatalog, tr} = require('../out/i18n')
+  const {formatter} = require('../out/i18n/formatter')
+  const {chatRule, projectRule} = require('../out/chatGuidance')
+  const settings = require('../package.json').contributes.configuration.properties
+  for (const name of ['aiPlanner.language','aiPlanner.conversationLanguage'])
+    assert.deepEqual(settings[name].enum, locale.choices)
+  assert.deepEqual(settings['aiPlanner.projectLanguage'].enum, ['en'])
+  t.after(() => locale.setLanguage('en','en'))
+  for (const [lang, host, name, action, region] of [
+    ['de','de-AT','German','Akzeptieren','de-DE'],
+    ['es','ES_mx','Spanish','Aceptar','es-ES'],
+    ['it','it-CH','Italian','Accetta','it-IT'],
+    ['fr','fr-CA','French','Accepter','fr-FR'],
+  ]) {
+    for (const [base, target] of [
+      ['package.nls.json','package.nls.'+lang+'.json'],
+      ['l10n/bundle.l10n.json','l10n/bundle.l10n.'+lang+'.json'],
+      ['media/i18n/en.json','media/i18n/'+lang+'.json'],
+    ]) assert.deepEqual(checkCatalog(require('../'+base),require('../'+target),target),[])
+    locale.setLanguage('auto',host)
+    assert.equal(locale.language,lang)
+    assert.equal(tr('Accept'),action)
+    assert.equal(locale.regional(),region)
+    assert.equal(formatter(lang).number(23456.7),new Intl.NumberFormat(region).format(23456.7))
+    assert.equal(chatRule(lang),'Use '+name+' in chat. '+projectRule)
+    assert.deepEqual(locale.languagePolicy({language:lang,conversationLanguage:lang,projectLanguage:lang},'en'),
+      {ui:lang,conversation:lang,project:'en'})
+  }
+  locale.setLanguage('../fr','tr')
+  assert.equal(tr('Accept'),'Accept')
+})
+
+test('PM-262 change all seven monitor tabs without a reload', async t => {
+  const page = await monitorPage(t)
+  for (const lang of ['de','es','it','fr','tr','en']) {
+    await switchLocale(page,lang)
+    const labels = require('../media/i18n/'+lang+'.json')
+    assert.equal(await page.locator('html').getAttribute('lang'),lang)
+    assert.deepEqual(await page.locator('nav button').allTextContents(),
+      ['Overview','Execution','Agents','Reviews','Tests','Usage','History'].map(key=>labels[key]))
   }
 })

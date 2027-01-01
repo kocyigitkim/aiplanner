@@ -103,7 +103,7 @@ async function fixture(t, replies = []) {
     ].join('\n'),
   )
   fs.copyFileSync(path.resolve('package.json'), path.join(dir, 'package.json'))
-  for (const name of ['l10n', 'package.nls.json', 'package.nls.tr.json'])
+  for (const name of ['l10n', 'package.nls.json', ...['tr','de','es','it','fr'].map(code => 'package.nls.' + code + '.json')])
     fs.cpSync(path.resolve(name), path.join(dir, name), { recursive: true })
   fs.cpSync(path.resolve('out'), path.join(dir, 'out'), { recursive: true })
   fs.cpSync(path.resolve('media'), path.join(dir, 'media'), { recursive: true })

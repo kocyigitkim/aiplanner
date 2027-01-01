@@ -67,9 +67,13 @@ try {
   for (const [lang, action, tab, title] of [
     ['en', 'Accept', 'Overview', 'Change Language'],
     ['tr', 'Kabul et', 'Genel Bakış', 'Dili değiştir'],
+    ['de', 'Akzeptieren', 'Übersicht', 'Sprache ändern'],
+    ['es', 'Aceptar', 'Resumen', 'Cambiar idioma'],
+    ['it', 'Accetta', 'Panoramica', 'Cambia lingua'],
+    ['fr', 'Accepter', 'Vue d’ensemble', 'Changer de langue'],
   ]) {
     locale.setLanguage('auto', lang)
-    const file = lang === 'tr' ? 'package.nls.tr.json' : 'package.nls.json'
+    const file = lang === 'en' ? 'package.nls.json' : 'package.nls.' + lang + '.json'
     assert.equal(require(path.join(installed, file))['pm.language.title'], title)
     assert.equal(i18n.tr('Accept'), action)
     assert.equal(i18n.localeMessage().labels.Overview, tab)

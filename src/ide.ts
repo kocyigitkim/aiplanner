@@ -1,3 +1,4 @@
+import { regional } from './i18n/locale'
 import { tr as displayText, dialogs as displayDialogs } from './i18n'
 import { planningInstructions, taskLaunchInstructions } from './planScope'
 import { currentDesign } from './standards'
@@ -104,7 +105,7 @@ export function ide(
         : (
             await v.window.showQuickPick(
               runs.map((r) => ({
-                label: new Date(r.started).toLocaleString('en-US'),
+                label: new Date(r.started).toLocaleString(regional()),
                 description: r.session!,
                 r,
               })),

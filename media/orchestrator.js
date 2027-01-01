@@ -364,7 +364,7 @@ function actions(parent, j) {
     button(row, 'Retry…', () => send('retry', { id: j.id }))
 }
 function format(n) {
-  return n == null ? textFor('Unavailable') : n.toLocaleString(document.documentElement.lang === 'tr' ? 'tr-TR' : 'en-US')
+  return n == null ? textFor('Unavailable') : n.toLocaleString(document.documentElement.lang || 'en-US')
 }
 function duration(start, end) {
   const sec = Math.floor(((end ?? Date.now()) - start) / 1000)
@@ -536,7 +536,7 @@ function historyView(root) {
     node(
       'summary',
       section,
-      new Date(r.started).toLocaleString(document.documentElement.lang === 'tr' ? 'tr-TR' : 'en-US') +
+      new Date(r.started).toLocaleString(document.documentElement.lang || 'en-US') +
         ' · ' +
         textFor(r.phase) +
         ' · ' +

@@ -12,7 +12,7 @@ Plan a sprint with Codex or Claude Code. Follow each task in VS Code. Compare th
 
 ## Language support in version 0.27.0
 
-Run **Plan Manager: Change Language**. Select English, Turkish or the VS Code language. You can change the panel language during a run. The task ID and test results stay the same.
+Run **Plan Manager: Change Language**. Select English, Turkish, German, Spanish, Italian, French or the VS Code language. You can change the panel language during a run. The task ID and test results stay the same.
 
 [Set the panel and chat languages](INSTALL.md#select-a-language). The download link above is for version 0.26.2. That version does not include the language control.
 

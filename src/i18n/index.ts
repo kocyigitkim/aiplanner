@@ -2,20 +2,30 @@ export * from './translator'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { language, onLanguageChange } from './locale'
-import { translator, type Dictionary, type Parameters } from './translator'
+import { translator, type Language, type Dictionary, type Parameters } from './translator'
 
 const root = join(__dirname, '../..')
 const read = (path: string) => readFileSync(join(root, path), 'utf8')
 const dictionary = (path: string): Dictionary => JSON.parse(read(path))
 const host = dictionary('l10n/bundle.l10n.json')
-const translate = translator(host, dictionary('l10n/bundle.l10n.tr.json'))
-const english = translator(host, {})
-export function tr(label: string, args?: Parameters) {
-  return (language === 'tr' ? translate : english)(label, args)
+function load(code: Language) {
+  const messages = code === 'en' ? {} : dictionary('l10n/bundle.l10n.' + code + '.json')
+  return { translate: translator(host, messages), labels: dictionary('media/i18n/' + code + '.json') }
 }
-const labels = { en: dictionary('media/i18n/en.json'), tr: dictionary('media/i18n/tr.json') }
+const catalogs = new Map<Language, ReturnType<typeof load>>()
+function current() {
+  let catalog = catalogs.get(language)
+  if (!catalog) {
+    catalog = load(language)
+    catalogs.set(language, catalog)
+  }
+  return catalog
+}
+export function tr(label: string, args?: Parameters) {
+  return current().translate(label, args)
+}
 export function localeMessage() {
-  return { type: 'locale', language, labels: labels[language] }
+  return { type: 'locale', language, labels: current().labels }
 }
 export function localeScript() {
   return read('media/i18n.js') + '\nwindow.pmI18n.apply(' +

@@ -8,8 +8,8 @@ import { languagePolicy } from './i18n/locale'
 export const projectRule = 'Write project content in ASD-STE100 Simplified Technical English. Keep literal names and paths.'
 export function chatRule(preference?: unknown) {
   const { conversation } = languagePolicy({ conversationLanguage: preference }, 'en')
-  const reply = conversation === 'tr' ? 'Use Turkish in chat.' :
-    conversation === 'en' ? 'Use English in chat.' : 'Use the user language in chat.'
+  const names = { en: 'English', tr: 'Turkish', de: 'German', es: 'Spanish', it: 'Italian', fr: 'French' }
+  const reply = conversation === 'auto' ? 'Use the user language in chat.' : 'Use ' + names[conversation] + ' in chat.'
   return reply + ' ' + projectRule
 }
 

@@ -1,4 +1,5 @@
-export type Language = 'en' | 'tr'
+export const languages = ['en', 'tr', 'de', 'es', 'it', 'fr'] as const
+export type Language = typeof languages[number]
 export type Parameters = Readonly<Record<string, string | number>>
 export type Dictionary = Readonly<Record<string, string>>
 export type Catalog<K extends string> = Record<K, string>

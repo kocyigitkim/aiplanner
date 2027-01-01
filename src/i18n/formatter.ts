@@ -1,12 +1,14 @@
+import { regional } from './locale'
 import type { Language } from './translator'
 
 export function formatter(language: Language) {
-  const locale = language === 'tr' ? 'tr-TR' : 'en-US'
+  const locale = regional(language)
   const number = new Intl.NumberFormat(locale)
   const percent = new Intl.NumberFormat(locale, { style: 'percent' })
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' })
   const plural = new Intl.PluralRules(locale)
-  const unavailable = language === 'tr' ? 'Kullanılamıyor' : 'Unavailable'
+  const unavailable = { en: 'Unavailable', tr: 'Kullanılamıyor', de: 'Nicht verfügbar',
+    es: 'No disponible', it: 'Non disponibile', fr: 'Indisponible' }[language]
   return {
     number: (value?: number) => Number.isFinite(value) ? number.format(value!) : unavailable,
     percent: (value: number) => Number.isFinite(value) ? percent.format(value) : unavailable,

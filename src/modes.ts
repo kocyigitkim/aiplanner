@@ -1,3 +1,4 @@
+import { regional } from './i18n/locale'
 import { tr as displayText, dialogs as displayDialogs } from './i18n'
 import { planningInstructions } from './planScope'
 import * as v from 'vscode'
@@ -75,7 +76,7 @@ export function modesUI(
   register('versions', async (i) => {
     const row = await v.window.showQuickPick(
       versions(s, i.project).map((x) => ({
-        label: new Date(x.created).toLocaleString('en-US') + ' · ' + x.state,
+        label: new Date(x.created).toLocaleString(regional()) + ' · ' + x.state,
         description: JSON.parse(x.changes)[0],
         x,
       })),
@@ -102,7 +103,7 @@ export function modesUI(
         label: r.title,
         description: r.source + ' · ' + (r.result || 'Active'),
         detail:
-          new Date(r.started).toLocaleString('en-US') +
+          new Date(r.started).toLocaleString(regional()) +
           ' · ' +
           (r.session || 'Waiting for connection'),
         r,

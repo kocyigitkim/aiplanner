@@ -1,3 +1,4 @@
+import { regional } from './i18n/locale'
 import { tr as displayText, dialogs as displayDialogs } from './i18n'
 import { verifiedBuild } from './buildIdentity'
 import * as v from 'vscode'
@@ -181,7 +182,7 @@ export function observe(
     const [os, node] = await versions
     lines.unshift(...(await providers))
     lines.push(
-      'Last project event · ' + (last ? new Date(last).toLocaleString('en-US') : 'none'),
+      'Last project event · ' + (last ? new Date(last).toLocaleString(regional()) : 'none'),
       [os, 'VS Code ' + v.version, 'Node ' + node].join(' · '),
     )
     await displayDialogs(v.window).showInformationMessage(summary, { modal: true, detail: lines.join('\n') })
@@ -205,7 +206,7 @@ export function observe(
     v.window.showQuickPick(
       recent(i, 'run IS NULL').map((r) => ({
         label: r.project ? activityLabel(r.tool) : 'Unknown project · ' + activityLabel(r.tool),
-        description: new Date(r.t).toLocaleString('en-US'),
+        description: new Date(r.t).toLocaleString(regional()),
         detail: r.project
           ? [r.session, r.turn, r.result].filter(Boolean).join(' · ')
           : 'Unassigned',
@@ -219,7 +220,7 @@ export function observe(
     )
     const choice = await v.window.showQuickPick(
       rows.map((r) => ({
-        label: activityLabel(r.tool) + ' · ' + new Date(r.t).toLocaleString('en-US'),
+        label: activityLabel(r.tool) + ' · ' + new Date(r.t).toLocaleString(regional()),
         description: r.session + ' / ' + r.turn,
         r,
       })),
@@ -233,7 +234,7 @@ export function observe(
   register('steps', async (i) => {
     const rows = recent(i, "tool='update_plan' AND summary!=''").filter((r) => r.project)
     const pick = await v.window.showQuickPick(
-      rows.map((r) => ({ label: new Date(r.t).toLocaleString('en-US'), description: r.turn, r })),
+      rows.map((r) => ({ label: new Date(r.t).toLocaleString(regional()), description: r.turn, r })),
       { title: displayText('Select a plan update') },
     )
     if (!pick) return

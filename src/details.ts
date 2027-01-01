@@ -7,7 +7,7 @@ import { key, activityLabel, Item, Store, statuses, tree } from './store'
 import { button, esc, heading, icon } from './screen'
 import { planText } from './planTool'
 import { tr } from './i18n'
-import { language } from './i18n/locale'
+import { regional } from './i18n/locale'
 import { metric } from './usage'
 import type { Live } from './server'
 
@@ -30,9 +30,12 @@ const labels = new Map(
   }),
 )
 const dates = (options: Intl.DateTimeFormatOptions) => {
-  const en = new Intl.DateTimeFormat('en-US', options)
-  const tr = new Intl.DateTimeFormat('tr-TR', options)
-  return () => language === 'tr' ? tr : en
+  const formats = new Map<string, Intl.DateTimeFormat>()
+  return () => {
+    const code = regional()
+    if (!formats.has(code)) formats.set(code, new Intl.DateTimeFormat(code, options))
+    return formats.get(code)!
+  }
 }
 const stamp = dates({
   day: 'numeric',

@@ -1,3 +1,4 @@
+import { regional } from './i18n/locale'
 import { Item, Store, statuses } from './store'
 import { esc, button } from './screen'
 import { set, setting } from './studio'
@@ -99,9 +100,9 @@ export function roadmap(s: Store, root: Item, all: Item[]) {
     ' scheduled</summary>' +
     (ranges.length
       ? '<div class="axis"><span>' +
-        new Date(min * day).toLocaleDateString('en-US', { timeZone: 'UTC' }) +
+        new Date(min * day).toLocaleDateString(regional(), { timeZone: 'UTC' }) +
         '</span><span>' +
-        new Date(max * day).toLocaleDateString('en-US', { timeZone: 'UTC' }) +
+        new Date(max * day).toLocaleDateString(regional(), { timeZone: 'UTC' }) +
         '</span></div>'
       : '') +
     sprints

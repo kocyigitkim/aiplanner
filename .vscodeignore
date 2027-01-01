@@ -9,7 +9,7 @@
 !media/i18n/*.json
 !l10n/*.json
 !package.nls.json
-!package.nls.tr.json
+!package.nls.*.json
 !README.tr.md
 !INSTALL.md
 !INSTALL.tr.md

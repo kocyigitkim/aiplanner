@@ -47,12 +47,12 @@ If the version is incorrect, [repeat the upgrade](#upgrade-to-version-0262). Aft
 For this feature, install the version 0.27.0 VSIX file. The version 0.26.2 package in step 1 does not include this feature.
 
 1. Run **Plan Manager: Change Language** (`pm.language`).
-2. Select **English**, **Türkçe** or **Auto — Follow VS Code**. The panels change immediately.
+2. Select **English**, **Türkçe**, **Deutsch**, **Español**, **Italiano**, **Français** or **Auto — Follow VS Code**. The panels change immediately.
 3. To change native command titles, run **Configure Display Language**. Select the language. Install the language pack if necessary. Restart VS Code.
 
 The `aiPlanner.language` setting controls the panels. If VS Code uses an unsupported language, automatic selection gives you English.
 
-To set the chat language, set `aiPlanner.conversationLanguage` to `auto`, `en` or `tr`. Then [set up new chats](#set-up-new-chats). Use STE-100 English for project records. Keep commands and test output in their original form.
+To set the chat language, set `aiPlanner.conversationLanguage` to `auto`, `en`, `tr`, `de`, `es`, `it` or `fr`. Then [set up new chats](#set-up-new-chats). Use STE-100 English for project records. Keep commands and test output in their original form.
 
 ## 4. Open the project plan
 

@@ -3,7 +3,8 @@ import type { Run } from './tasks'
 import { formatter } from './i18n/formatter'
 import { language } from './i18n/locale'
 
-const metrics = { en: formatter('en'), tr: formatter('tr') }
+const metrics = { en: formatter('en'), tr: formatter('tr'), de: formatter('de'),
+  es: formatter('es'), it: formatter('it'), fr: formatter('fr') }
 export const metric = (value?: number) => metrics[language].number(value)
 export interface Usage {
   provider: 'Codex' | 'Claude Code'

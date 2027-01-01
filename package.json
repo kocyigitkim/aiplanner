@@ -961,7 +961,11 @@
           "enum": [
             "auto",
             "en",
-            "tr"
+            "tr",
+            "de",
+            "es",
+            "it",
+            "fr"
           ],
           "default": "auto",
           "description": "%aiPlanner.language.description%"
@@ -972,7 +976,11 @@
           "enum": [
             "auto",
             "en",
-            "tr"
+            "tr",
+            "de",
+            "es",
+            "it",
+            "fr"
           ],
           "default": "auto",
           "description": "%aiPlanner.conversationLanguage.description%"

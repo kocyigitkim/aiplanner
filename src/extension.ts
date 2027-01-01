@@ -37,6 +37,10 @@ export function activate(context: v.ExtensionContext) {
       { label: tr('Auto — Follow VS Code'), id: 'auto' },
       { label: 'English', id: 'en' },
       { label: 'Türkçe', id: 'tr' },
+      { label: 'Deutsch', id: 'de' },
+      { label: 'Español', id: 'es' },
+      { label: 'Italiano', id: 'it' },
+      { label: 'Français', id: 'fr' },
     ], { title: tr('Select the interface language') })
     if (!choice) return
     await v.workspace.getConfiguration('aiPlanner').update('language', choice.id, v.ConfigurationTarget.Global)

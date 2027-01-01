@@ -15,7 +15,7 @@
     }
   }
   function apply(data) {
-    if (data?.type !== 'locale' || !['en','tr'].includes(data.language) ||
+    if (data?.type !== 'locale' || !['en','tr','de','es','it','fr'].includes(data.language) ||
         !data.labels || typeof data.labels !== 'object' || Array.isArray(data.labels)) return
     labels = data.labels
     document.documentElement.lang = data.language

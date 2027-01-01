@@ -1,5 +1,5 @@
 import { tr } from './i18n'
-import { language } from './i18n/locale'
+import { regional } from './i18n/locale'
 import { parseRates, usageSummary } from './usage'
 import { setting } from './studio'
 import { outcomeReport } from './skillEvidence'
@@ -213,9 +213,9 @@ export function board(s: Store, root: Item) {
   const until = Math.max(from + 1, ...recent.map((r) => r.ended ?? now))
   const chart = recent.length
     ? '<details id="schedule"><summary>Run times · last 20 runs</summary><p class="meta">' +
-      new Date(from).toLocaleString('en-US') +
+      new Date(from).toLocaleString(regional()) +
       ' — ' +
-      new Date(until).toLocaleString('en-US') +
+      new Date(until).toLocaleString(regional()) +
       '</p>' +
       recent
         .map((r) => {
@@ -316,7 +316,7 @@ export function board(s: Store, root: Item) {
                 ' · ' +
                 esc(tr(statuses[run.result as keyof typeof statuses] || run.result || 'In progress')) +
                 '<br>' +
-                esc(new Date(run.started).toLocaleString(language === 'tr' ? 'tr-TR' : 'en-GB'))
+                esc(new Date(run.started).toLocaleString(regional()))
               : tr('No runs yet.')) +
             '</p>' +
             button('locate', 'Open task', 'quiet', t.id) +
@@ -360,7 +360,7 @@ export function board(s: Store, root: Item) {
     .map(
       (r) =>
         `<li class="timeRow" data-tone="${r.ended ? (r.result === 'failed' ? 'failed' : 'closed') : 'running'}"><svg width="100%" height="12" viewBox="0 0 1000 12" preserveAspectRatio="none" aria-hidden="true"><rect rx="5" x="${Math.min(994, ((r.started - from) * 1000) / (until - from))}" width="${Math.max(6, (((r.ended ?? until) - r.started) * 1000) / (until - from))}" height="12"/></svg><time>` +
-        esc(new Date(r.started).toLocaleString('en-US')) +
+        esc(new Date(r.started).toLocaleString(regional())) +
         '</time> · ' +
         title(r.task) +
         ' · ' +
@@ -398,7 +398,7 @@ export function board(s: Store, root: Item) {
         : done < rows.length
           ? 'Estimated time left ' + eta + ' min'
           : '',
-      tokens ? tokens.toLocaleString('en-US') + ' reported tokens' : '',
+      tokens ? tokens.toLocaleString(regional()) + ' reported tokens' : '',
       retries ? retries + ' retries' : '',
       failed ? failed + ' failed runs' : '',
     ]

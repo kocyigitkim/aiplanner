@@ -1,3 +1,4 @@
+import { languages } from './i18n/translator'
 import { createHash } from 'node:crypto'
 import { lstatSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -38,14 +39,15 @@ export function inventory(root: string) {
   for (const name of required) {
     if (!files.includes('out/' + name + '.js')) throw Error('Missing runtime module: ' + name)
   }
-  for (const file of ['package.nls.json', 'package.nls.tr.json']) {
+  const catalogs = ['media/i18n.js']
+  for (const code of languages) {
+    const suffix = code === 'en' ? '' : '.' + code
+    const file = 'package.nls' + suffix + '.json'
     if (!lstatSync(join(root, file)).isFile()) throw Error('Expected a regular file: ' + file)
     files.push(file)
+    catalogs.push('media/i18n/' + code + '.json', 'l10n/bundle.l10n' + suffix + '.json')
   }
-  for (const file of [
-    'media/i18n.js', 'media/i18n/en.json', 'media/i18n/tr.json',
-    'l10n/bundle.l10n.json', 'l10n/bundle.l10n.tr.json',
-  ]) {
+  for (const file of catalogs) {
     if (!files.includes(file)) throw Error('Missing language resource: ' + file)
   }
   return files.sort()
