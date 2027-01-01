@@ -72,37 +72,46 @@ export function usageSummary(s: Store, runs: Run[], rates: Rates = {}) {
   let measured = 0,
     total = 0
   for (const r of unique.values()) {
-    const usage = readUsage(s, r.id)
-    const legacy = usage
-      ? undefined
-      : s.all<{ summary: string }>(
-          "SELECT summary FROM activity WHERE run=? AND tool='Tokens' ORDER BY rowid DESC LIMIT 1",
-          r.id,
-        )[0]?.summary
-    const count =
-      usage?.totalTokens ?? (legacy && /^\d+$/.test(legacy) ? Number(legacy) : undefined)
-    if (count === undefined) continue
-    measured++
-    total += count
-    const name = (usage?.provider ?? r.source) + '/' + (usage?.model ?? 'Unknown')
-    const group = groups.get(name) ?? { tokens: 0, count: 0, cost: 0 }
-    group.tokens += count
-    group.count++
-    const rate = rates[name]
-    const { inputTokens: a, cachedInputTokens: b, outputTokens: c } = usage ?? {}
-    if (
-      group.cost !== undefined &&
-      usage?.model &&
-      rate &&
-      [rate.input, rate.cached, rate.output].every((x) => Number.isFinite(x) && x >= 0) &&
-      a !== undefined &&
-      b !== undefined &&
-      c !== undefined &&
-      a + c === count
-    )
-      group.cost += ((a - b) * rate.input + b * rate.cached + c * rate.output) / 1000000
-    else group.cost = undefined
-    groups.set(name, group)
+    const split = s.all<{ value: string }>(
+      'SELECT value FROM preferences WHERE item=? AND name=?',
+      r.task,
+      'role-usage:' + r.id,
+    )[0]
+    const rows: (Usage | undefined)[] = split ? JSON.parse(split.value) : [readUsage(s, r.id)]
+    let counted = false
+    for (const usage of rows) {
+      const legacy = usage
+        ? undefined
+        : s.all<{ summary: string }>(
+            "SELECT summary FROM activity WHERE run=? AND tool='Tokens' ORDER BY rowid DESC LIMIT 1",
+            r.id,
+          )[0]?.summary
+      const count =
+        usage?.totalTokens ?? (legacy && /^\d+$/.test(legacy) ? Number(legacy) : undefined)
+      if (count === undefined) continue
+      if (!counted) measured++
+      counted = true
+      total += count
+      const name = (usage?.provider ?? r.source) + '/' + (usage?.model ?? 'Unknown')
+      const group = groups.get(name) ?? { tokens: 0, count: 0, cost: 0 }
+      group.tokens += count
+      group.count++
+      const rate = rates[name]
+      const { inputTokens: a, cachedInputTokens: b, outputTokens: c } = usage ?? {}
+      if (
+        group.cost !== undefined &&
+        usage?.model &&
+        rate &&
+        [rate.input, rate.cached, rate.output].every((x) => Number.isFinite(x) && x >= 0) &&
+        a !== undefined &&
+        b !== undefined &&
+        c !== undefined &&
+        a + c === count
+      )
+        group.cost += ((a - b) * rate.input + b * rate.cached + c * rate.output) / 1000000
+      else group.cost = undefined
+      groups.set(name, group)
+    }
   }
   return { measured, total, all: unique.size, groups }
 }
