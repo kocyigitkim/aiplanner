@@ -2,11 +2,18 @@
 
 Plan a sprint with Codex or Claude Code. Follow each task in VS Code. Compare the test results with the acceptance criteria before you accept the work.
 
-[Download v0.26.0](https://github.com/kocyigitkim/aiplanner/releases/download/v0.26.0/codex-plan-manager-0.26.0.vsix) · [Install](INSTALL.md) · [Upgrade](INSTALL.md#upgrade-to-version-0260) · [Set up Codex](INSTALL.md#codex-cli) · [Set up Claude Code](INSTALL.md#claude-code)
+[Download v0.26.2](https://github.com/kocyigitkim/aiplanner/releases/download/v0.26.2/codex-plan-manager-0.26.2.vsix) · [Install](INSTALL.md) · [Upgrade](INSTALL.md#upgrade-to-version-0262) · [Set up Codex](INSTALL.md#codex-cli) · [Set up Claude Code](INSTALL.md#claude-code)
 
 ![VS Code shows the Okuma Rafı project tree and the two completed tasks in Sprint 12.](assets/sprint.png)
 
 [New chats](#continue-work-in-a-new-chat) · [Task requirements](#check-the-task-requirements) · [Sprint 13](#example-from-sprint-13) · [Project Memory](#project-memory) · [Impact Analysis](#impact-analysis) · [Change requests](#change-requests)
+
+## Changes in version 0.26.2
+
+- Follow the active check and its elapsed time. The panel updates the test counts as it receives TAP results.
+- Return to the panel to see the current run. You do not need to restart the run.
+- Check the command, exit code and test totals in the review evidence.
+- If the project has no npm test script, select the Node.js test command. Use a file such as `tests/example.test.cjs` in a Git repository with an initial commit.
 
 ## Changes in version 0.26.0
 
