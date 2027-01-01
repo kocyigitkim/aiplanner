@@ -3,12 +3,22 @@ import { join } from 'node:path'
 
 const start = '<!-- aiplanner:begin -->'
 const end = '<!-- aiplanner:end -->'
-function guidance(scripts: boolean) {
+import { languagePolicy } from './i18n/locale'
+
+export const projectRule = 'Write project content in ASD-STE100 Simplified Technical English. Keep literal names and paths.'
+export function chatRule(preference?: unknown) {
+  const { conversation } = languagePolicy({ conversationLanguage: preference }, 'en')
+  const reply = conversation === 'tr' ? 'Use Turkish in chat.' :
+    conversation === 'en' ? 'Use English in chat.' : 'Use the user language in chat.'
+  return reply + ' ' + projectRule
+}
+
+function guidance(scripts: boolean, preference?: unknown) {
   return [
     start,
     '## Plan Manager tasks',
     '',
-    'Use the user language in chat. Write project content in ASD-STE100 Simplified Technical English. Keep literal names and paths.',
+    chatRule(preference),
     'For a draft with context, return only the draft. For an App Server run, follow its steps and use update_plan. Do not call MCP in either case.',
     'Otherwise call plan_manager.get_context before you inspect files. If discovery is necessary for work, find this tool, start_task, report_progress and submit_review in one lookup. Use work with the assigned ID or next if supported. Check the project and mode. Stop on mismatch or failure.',
     'Use Plan Manager for scope, order and approval. Do not use a local plan. Do not select work from PLAN.md or other Markdown files. Stop for active runs unless transfer is requested. Read the task and impact. Use request_handoff. Wait for VS Code approval and confirmed ownership. Never start a second run.',
@@ -33,7 +43,7 @@ function read(path: string) {
   return readFileSync(path, 'utf8')
 }
 
-export function chatFiles(root: string) {
+export function chatFiles(root: string, preference?: unknown) {
   const override = 'AGENTS.override.md'
   const names = [read(join(root, override))?.trim() ? override : 'AGENTS.md', 'CLAUDE.md']
   return names.map((name) => {
@@ -41,7 +51,7 @@ export function chatFiles(root: string) {
     const before = read(path)
     const text = before ?? ''
     const nl = text.includes('\r\n') ? '\r\n' : '\n'
-    const block = guidance(name !== 'CLAUDE.md').replaceAll('\n', nl)
+    const block = guidance(name !== 'CLAUDE.md', preference).replaceAll('\n', nl)
     const first = text.indexOf(start)
     const last = text.indexOf(end)
     if (

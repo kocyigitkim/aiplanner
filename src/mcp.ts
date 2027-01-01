@@ -149,6 +149,11 @@ function progressAt(names: string[], completed: number): Step[] {
 // One Store per stdio server. A read in another client cannot authorize a start.
 const checks = new WeakMap<Store, Map<string, string>>()
 const reads = new WeakMap<Store, Map<string, Map<string, number>>>()
+// Return a copy so that a display client cannot modify the protocol.
+export function toolSchemas() {
+  return structuredClone(tools.map(({ name, inputSchema }) => ({ name, inputSchema })))
+}
+
 export function call(s: Store, project: string, name: string, a: Record<string, any>) {
   if (name === 'complete_task')
     throw Error(

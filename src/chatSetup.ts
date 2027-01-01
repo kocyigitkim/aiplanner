@@ -1,3 +1,4 @@
+import { dialogs as localizedDialogs, tr as localText } from './i18n'
 import * as v from 'vscode'
 import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -21,15 +22,15 @@ export function chatSetup(
   const root = (id: string) => {
     trusted()
     const path = folders.get(id)
-    if (!path) throw Error('Open the project folder.')
+    if (!path) throw Error(localText('Open the project folder.'))
     return path
   }
   async function enable(id: string) {
     const path = root(id)
-    const files = chatFiles(path)
+    const files = chatFiles(path, v.workspace.getConfiguration('aiPlanner').get('conversationLanguage'))
     const names = files.filter((f) => f.before !== f.after).map((f) => f.name)
     if (names.length) {
-      const answer = await v.window.showInformationMessage(
+      const answer = await localizedDialogs(v.window).showInformationMessage(
         'Use Plan Manager for tasks in new chats?',
         {
           modal: true,
@@ -43,17 +44,17 @@ export function chatSetup(
       )
       if (answer !== 'Add instructions') return
       if (root(id) !== path || active(id))
-        throw Error('Wait for the task to stop. Check the project folder.')
+        throw Error(localText('Wait for the task to stop. Check the project folder.'))
       if (
         files.some((f) =>
           v.workspace.textDocuments.some((doc) => doc.isDirty && doc.uri.fsPath === f.path),
         )
       )
-        throw Error('Save the instruction files first.')
+        throw Error(localText('Save the instruction files first.'))
       writeChatFiles(files)
     }
     await ctx.workspaceState.update(key(id), true)
-    const action = await v.window.showInformationMessage(
+    const action = await localizedDialogs(v.window).showInformationMessage(
       'The chat instructions are ready. Check the MCP connection before you open a new chat.',
       'Set up Codex',
       'Set up Claude Code',
@@ -69,7 +70,7 @@ export function chatSetup(
     const path = root(i.project)
     const script = ctx.asAbsolutePath('out/mcp.js')
     if (
-      (await v.window.showWarningMessage(
+      (await localizedDialogs(v.window).showWarningMessage(
         'Connect Claude Code to Plan Manager?',
         {
           modal: true,
@@ -105,7 +106,7 @@ export function chatSetup(
         'Check the Claude Code CLI and the existing connection. Run claude mcp get plan_manager in the project folder.',
       )
     }
-    void v.window.showInformationMessage(
+    void localizedDialogs(v.window).showInformationMessage(
       'Claude Code has a local MCP connection. Open a new chat in the project folder.',
     )
   })
@@ -136,13 +137,13 @@ export function chatSetup(
       void upgradeCodex(options()).then(
         (changed) => {
           if (changed && !disposed)
-            void v.window.showInformationMessage(
+            void localizedDialogs(v.window).showInformationMessage(
               'Plan Manager updated the Codex MCP path. Open a new chat to use the new version.',
             )
         },
         () => {
           if (!disposed)
-            void v.window.showWarningMessage(
+            void localizedDialogs(v.window).showWarningMessage(
               'Plan Manager could not update the Codex MCP path. Check the connection before you start a new task.',
             )
         },
@@ -153,11 +154,11 @@ export function chatSetup(
         checkedRoots.add(path)
         try {
           if (upgradeClaude(options(), path))
-            void v.window.showInformationMessage(
+            void localizedDialogs(v.window).showInformationMessage(
               'Plan Manager updated the local Claude Code MCP path. Open a new chat to use the new version.',
             )
         } catch {
-          void v.window.showWarningMessage(
+          void localizedDialogs(v.window).showWarningMessage(
             'Plan Manager could not update the Claude Code MCP path. Check the local connection.',
           )
         }
@@ -166,13 +167,12 @@ export function chatSetup(
       if (active(id)) continue
       seen.add(id)
       try {
-        if (chatFiles(path).every((f) => f.before === f.after)) continue
+        if (chatFiles(path, v.workspace.getConfiguration('aiPlanner').get('conversationLanguage')).every((f) => f.before === f.after)) continue
       } catch {
         continue
       }
-      void v.window
-        .showInformationMessage(
-          'Use Plan Manager in new chats for ' + store.get(id, id).title + '?',
+      void localizedDialogs(v.window).showInformationMessage(
+          localText('Use Plan Manager in new chats for {project}?', { project: store.get(id, id).title }),
           'Set up',
           'Do not ask again',
         )

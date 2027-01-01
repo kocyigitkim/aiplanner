@@ -8,9 +8,14 @@ export const englishInstructions = [
 
 // Catch common language errors without rewriting user data or legacy tasks.
 // This check does not certify the full ASD-STE100 dictionary.
+// Only inspect project prose. Do not apply the interface locale to technical records.
+function projectProse(value: string) {
+  return value.replace(/`[^`\n]*`|"[^"\n]*"|“[^”\n]*”|\S*[\\/]\S+|\S+\.\w+\b/gu, ' ')
+}
+
 export function checkEnglish(value: unknown, label: string) {
   if (typeof value !== 'string') return
-  const input = value.replace(/`[^`\n]*`|"[^"\n]*"|“[^”\n]*”|\S*[\\/]\S+|\S+\.\w+\b/gu, ' ')
+  const input = projectProse(value)
   for (const sentence of input.split(/[.!?;·|\n]+/u)) {
     const words =
       sentence
