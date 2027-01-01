@@ -6,7 +6,7 @@
     "type": "git",
     "url": "https://github.com/kocyigitkim/aiplanner.git"
   },
-  "version": "0.21.5",
+  "version": "0.26.0",
   "publisher": "local",
   "private": true,
   "engines": {
@@ -387,6 +387,13 @@
         "title": "Stop turn",
         "category": "Plan Manager",
         "icon": "$(debug-stop)",
+        "enablement": "isWorkspaceTrusted"
+      },
+      {
+        "command": "pm.orchestrator",
+        "title": "Open Orchestrator",
+        "category": "Plan Manager",
+        "icon": "$(run-all)",
         "enablement": "isWorkspaceTrusted"
       },
       {
@@ -879,6 +886,11 @@
         {
           "command": "pm.reconnect",
           "when": "view == pm.tree && viewItem == task && isWorkspaceTrusted",
+          "group": "0_run"
+        },
+        {
+          "command": "pm.orchestrator",
+          "when": "view == pm.tree && isWorkspaceTrusted",
           "group": "0_run"
         },
         {

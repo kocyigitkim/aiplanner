@@ -1,18 +1,18 @@
-[AIPlanner](README.md) · [Upgrade](#upgrade-to-version-0215) · [New chats](#set-up-new-chats) · [Codex CLI](#codex-cli) · [Claude Code](#claude-code) · [Command IDs](#command-ids)
+[AIPlanner](README.md) · [Upgrade](#upgrade-to-version-0260) · [New chats](#set-up-new-chats) · [Codex CLI](#codex-cli) · [Claude Code](#claude-code) · [Command IDs](#command-ids)
 
 # Install AIPlanner for VS Code
 
 Use VS Code 1.120.0 or later. You can make a local plan without an AI account.
 
-The screenshots show VS Code on macOS. Select an image to open a larger view. For an existing installation, see [Upgrade to version 0.21.5](#upgrade-to-version-0215).
+The screenshots show VS Code on macOS. Select an image to open a larger view. For an existing installation, see [Upgrade to version 0.26.0](#upgrade-to-version-0260).
 
 To open the Command Palette, press **Command + Shift + P** on macOS. On Windows or Linux, press **Ctrl + Shift + P**.
 
 ## 1. Get the VSIX file
 
-[Download codex-plan-manager-0.21.5.vsix](https://github.com/kocyigitkim/aiplanner/releases/download/v0.21.5/codex-plan-manager-0.21.5.vsix).
+[Download codex-plan-manager-0.26.0.vsix](https://github.com/kocyigitkim/aiplanner/releases/download/v0.26.0/codex-plan-manager-0.26.0.vsix).
 
-If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/tag/v0.21.5), select the VSIX file under **Assets**. Do not select a source code archive.
+If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/tag/v0.26.0), select the VSIX file under **Assets**. Do not select a source code archive.
 
 ## 2. Install the extension
 
@@ -34,11 +34,11 @@ If you use the [release page](https://github.com/kocyigitkim/aiplanner/releases/
 4. Open **Extensions**.
 5. Enter `@installed Codex Plan Manager` in the search box.
 6. Select **Codex Plan Manager**.
-7. Make sure that **Version** is **0.21.5** and **Source** is **VSIX**.
+7. Make sure that **Version** is **0.26.0** and **Source** is **VSIX**.
 
 ![The Codex Plan Manager installation details show version 0.21.5 and VSIX as the source.](assets/v0.21.5/installed.png)
 
-If the version is incorrect, [repeat the upgrade](#upgrade-to-version-0215). After you open a project, [check the new commands](#check-the-new-commands) and [select project skills](#select-project-skills).
+If the version is incorrect, [repeat the upgrade](#upgrade-to-version-0260). After you open a project, [check the new commands](#check-the-new-commands) and [select project skills](#select-project-skills).
 
 ## 4. Open the project plan
 
@@ -341,6 +341,8 @@ If the App Server blocks the task, open **Run history**. Check the validation me
 
 ## Check the new commands
 
+In a trusted workspace, run **Plan Manager: Open Orchestrator**. Make sure that the panel opens in the editor. Select **Supervised** to review each change. You can [compare the three modes](README.md#changes-in-version-0260) before you start a run.
+
 Open a trusted project folder. Use the Command Palette for each procedure. The screenshots use a sample project named **Reading List**.
 
 ### Review a requirement
@@ -443,14 +445,14 @@ tools.analyze_impact.approval_mode = "approve"
 
 Start a new Codex session. Keep approval for other tools unchanged.
 
-## Upgrade to version 0.21.5
+## Upgrade to version 0.26.0
 
 1. Save your files. Wait for active tasks to stop.
 2. [Download the VSIX file](#1-get-the-vsix-file).
-3. Run **Extensions: Install from VSIX...**. Select **codex-plan-manager-0.21.5.vsix**.
+3. Run **Extensions: Install from VSIX...**. Select **codex-plan-manager-0.26.0.vsix**.
 4. Run **Developer: Reload Window**. [Check the installed version](#3-check-the-installation).
 5. Open an existing sprint. Compare the task count and the acceptance criteria with the previous plan.
-6. For each chat tool, [check the MCP connection](#connect-your-tool). Check that the server path contains `local.codex-plan-manager-0.21.5`.
+6. For each chat tool, [check the MCP connection](#connect-your-tool). Check that the server path contains `local.codex-plan-manager-0.26.0`.
 7. Run **Plan Manager: Set up new chats** in the project folder. [Check the first request](#check-the-first-request).
 
 Existing tasks keep their original requirements. Generate a new plan to use all 17 fields.

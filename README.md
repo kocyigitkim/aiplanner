@@ -2,11 +2,25 @@
 
 Plan a sprint with Codex or Claude Code. Follow each task in VS Code. Compare the test results with the acceptance criteria before you accept the work.
 
-[Download v0.21.5](https://github.com/kocyigitkim/aiplanner/releases/download/v0.21.5/codex-plan-manager-0.21.5.vsix) · [Install](INSTALL.md) · [Upgrade](INSTALL.md#upgrade-to-version-0215) · [Set up Codex](INSTALL.md#codex-cli) · [Set up Claude Code](INSTALL.md#claude-code)
+[Download v0.26.0](https://github.com/kocyigitkim/aiplanner/releases/download/v0.26.0/codex-plan-manager-0.26.0.vsix) · [Install](INSTALL.md) · [Upgrade](INSTALL.md#upgrade-to-version-0260) · [Set up Codex](INSTALL.md#codex-cli) · [Set up Claude Code](INSTALL.md#claude-code)
 
 ![VS Code shows the Okuma Rafı project tree and the two completed tasks in Sprint 12.](assets/sprint.png)
 
 [New chats](#continue-work-in-a-new-chat) · [Task requirements](#check-the-task-requirements) · [Sprint 13](#example-from-sprint-13) · [Project Memory](#project-memory) · [Impact Analysis](#impact-analysis) · [Change requests](#change-requests)
+
+## Changes in version 0.26.0
+
+Open a trusted workspace. Run **Plan Manager: Open Orchestrator**. Select the project or the sprints to run. Check the task list before you start.
+
+| Mode | Control |
+| --- | --- |
+| Supervised | Review each change. Start repairs manually. |
+| Assisted | Permit repairs. You can enable automatic acceptance for low-risk tasks. |
+| Autonomous | You can enable automatic acceptance for low-risk and normal-risk tasks. Protected changes still need approval. |
+
+Set the provider, model and limits for each role. Use a separate model for routine work if necessary. Check the test results and the evidence before you accept a change.
+
+Use **Usage** to compare token counts for each call. Include repeat reviews in your comparison. A task that stops early can use fewer tokens.
 
 ## Changes in version 0.21.5
 
