@@ -6,6 +6,9 @@ import { active, proof, criteria, evidenceText, acceptanceText } from './tasks'
 import { key, activityLabel, Item, Store, statuses, tree } from './store'
 import { button, esc, heading, icon } from './screen'
 import { planText } from './planTool'
+import { tr } from './i18n'
+import { language } from './i18n/locale'
+import { metric } from './usage'
 import type { Live } from './server'
 
 const labels = new Map(
@@ -26,13 +29,18 @@ const labels = new Map(
     Bash: 'Command',
   }),
 )
-const stamp = new Intl.DateTimeFormat('en-US', {
+const dates = (options: Intl.DateTimeFormatOptions) => {
+  const en = new Intl.DateTimeFormat('en-US', options)
+  const tr = new Intl.DateTimeFormat('tr-TR', options)
+  return () => language === 'tr' ? tr : en
+}
+const stamp = dates({
   day: 'numeric',
   month: 'short',
   hour: '2-digit',
   minute: '2-digit',
 })
-const clock = new Intl.DateTimeFormat('en-US', {
+const clock = dates({
   hour: '2-digit',
   minute: '2-digit',
   second: '2-digit',
@@ -68,10 +76,10 @@ function eventLine(e: EventRow, files: Map<string, string>) {
   const label = labels.get(e.tool) ?? e.tool
   const result = e.result ? (labels.get(e.result) ?? e.result) : waiting ? 'Waiting for result' : ''
   const duration =
-    e.started != null && e.ended != null && e.ended > e.started ? e.ended - e.started + ' ms' : ''
+    e.started != null && e.ended != null && e.ended > e.started ? metric(e.ended - e.started) + ' ms' : ''
   const metadata = [
     e.agent ? 'Subagent · ' + e.agent : '',
-    result === 'Received' ? '' : result,
+    result === 'Received' ? '' : tr(result),
     duration,
     e.exitCode == null ? '' : 'exit code ' + e.exitCode,
   ]
@@ -87,7 +95,7 @@ function eventLine(e: EventRow, files: Map<string, string>) {
   }
   const detail = [summary.slice(0, 2000), ...names].filter(Boolean).join('\n')
   return `<li>${mark(error ? 'failed' : waiting ? 'running' : 'done')}<div class="event">
-    <div class="event-top"><b title="${esc(e.tool)}">${esc(label)}</b><time>${clock.format(e.started ?? e.ended ?? 0)}</time></div>
+    <div class="event-top"><b title="${esc(e.tool)}">${esc(tr(label))}</b><time>${clock().format(e.started ?? e.ended ?? 0)}</time></div>
     ${metadata ? `<div class="meta">${esc(metadata)}</div>` : ''}
     ${detail ? `<p>${esc(detail)}</p>` : ''}
     </div></li>`
@@ -161,7 +169,7 @@ export function details(
       (limits
         ? button(
             'budget',
-            limits.used.toLocaleString('en-US') + ' / ' + (limits.limit || '∞') + ' tokens',
+            metric(limits.used) + ' / ' + (limits.limit ? metric(limits.limit) : '∞') + ' ' + tr('tokens'),
           )
         : '') +
       (trusted && i.kind === 'sprint' ? button('parallel', 'Run in parallel') : '') +
@@ -248,7 +256,7 @@ export function details(
       const audit = setting(s, i.id, 'audit:' + r.id)
       const lines = events.map((e) => eventLine(e, files)).join('')
       const status = r.result ? (statuses[r.result as keyof typeof statuses] ?? r.result) : ''
-      return `<details class="run" id="run-${esc(r.id)}" ${n ? '' : 'open'}> <summary title="Run ${esc(r.id)}">${icon('next')}<time>${stamp.format(r.started)}</time>
+      return `<details class="run" id="run-${esc(r.id)}" ${n ? '' : 'open'}> <summary title="Run ${esc(r.id)}">${icon('next')}<time>${stamp().format(r.started)}</time>
       <span class="source">${esc(activityLabel(r.source))}</span>
       ${status ? `<span class="outcome">${esc(status)}</span>` : ''}</summary>
       ${audit ? '<p class="meta">Design approval · ' + esc(audit) + '</p>' : ''}

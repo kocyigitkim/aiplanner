@@ -1,8 +1,12 @@
+import { dialogs as displayDialogs } from './i18n'
 import { activity } from './roleMonitor'
 import { defaults, Profiles, roles, Role, freezeProfiles } from './agentProfiles'
 import { parseProfiles, summary, editRole, capabilities } from './agentSettings'
 import { workOrders } from './agentRouting'
 import * as v from 'vscode'
+import { profileChoices } from './agentSettings'
+import { onLanguageChange } from './i18n/locale'
+import { dialogs, bindLocale, localeScript, tr } from './i18n'
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { join } from 'node:path'
@@ -16,19 +20,23 @@ import * as o from './orchestrator'
 import { Engine } from './orchestratorEngine'
 
 const providers: o.Provider[] = ['Codex', 'Claude Code']
+async function chooseLabel(items: string[], options: v.QuickPickOptions) {
+  const selected = await v.window.showQuickPick(items.map(id=>({label:tr(id), id})),options)
+  return selected?.id
+}
 const confirm = async (title: string, detail: string, label: string) =>
-  (await v.window.showWarningMessage(title, { modal: true, detail }, label)) === label
+  (await dialogs(v.window).showWarningMessage(title, { modal: true, detail: tr(detail) }, label)) === label
 
 async function configure(engine: Engine, item: Item, policy: o.Policy, storage: v.Memento) {
   if (!o.policies.includes(policy)) throw Error('Select an execution policy.')
   if (!existsSync(join(engine.root, '.git')))
-    throw Error('Open the root folder of a Git repository with an initial commit.')
+    throw Error(tr('Open the root folder of a Git repository with an initial commit.'))
   const choices = o.scripts(engine.root)
   if (!o.approvedChecks(choices, choices))
-    throw Error('Add an npm test script or a Node.js test file such as tests/example.test.cjs.')
+    throw Error(tr('Add an npm test script or a Node.js test file such as tests/example.test.cjs.'))
   const rows = plan(engine.s, item.project)
-  const scope = await v.window.showQuickPick(['Task', 'Sprint', 'Selected sprints', 'Project'], {
-    title: 'Select the work scope',
+  const scope = await chooseLabel(['Task', 'Sprint', 'Selected sprints', 'Project'], {
+    title: tr('Select the work scope'),
   })
   if (!scope) return
   let ids = [item.project]
@@ -48,13 +56,13 @@ async function configure(engine: Engine, item: Item, policy: o.Policy, storage: 
     if (scope === 'Selected sprints') {
       const selected = await v.window.showQuickPick(options, {
         canPickMany: true,
-        title: 'Select sprints',
+        title: tr('Select sprints'),
       })
       if (!selected?.length) return
       ids = selected.map((x) => x.id)
     } else {
       const choice = await v.window.showQuickPick(options, {
-        title: 'Select a ' + scope.toLowerCase(),
+        title: tr('Select a ' + scope.toLowerCase()),
       })
       if (!choice) return
       ids = [choice.id]
@@ -64,10 +72,10 @@ async function configure(engine: Engine, item: Item, policy: o.Policy, storage: 
   if (!jobs.length) throw Error('No open tasks in this scope.')
   const missing = jobs.find((j) => !approvedSteps(engine.s.get(item.project, j.id)))
   if (missing) throw Error('Complete the task requirements first. ' + missing.title)
-  const strategy = await v.window.showQuickPick(
+  const strategy = await chooseLabel(
     ['Automatic by task risk', 'Specialist profiles', 'Superpowers', 'Shared settings'],
     {
-      title: 'Select how to assign tasks',
+      title: tr('Select how to assign tasks'),
     },
   )
   if (!strategy) return
@@ -83,10 +91,10 @@ async function configure(engine: Engine, item: Item, policy: o.Policy, storage: 
     x.provider = profiles.roles.backend.provider
     x.reviewer = profiles.roles.reviewer.provider
   } else {
-    const provider = await v.window.showQuickPick(providers, { title: 'Select the developer' })
+    const provider = await v.window.showQuickPick(providers, { title: tr('Select the developer') })
     if (provider !== 'Codex' && provider !== 'Claude Code') return
     const reviewer = await v.window.showQuickPick(providers, {
-      title: 'Select the independent reviewer',
+      title: tr('Select the independent reviewer'),
     })
     if (reviewer !== 'Codex' && reviewer !== 'Claude Code') return
     x.provider = provider
@@ -94,35 +102,35 @@ async function configure(engine: Engine, item: Item, policy: o.Policy, storage: 
   }
   const checks = await v.window.showQuickPick(
     choices.map((label) => ({ label, picked: !label.includes(':') })),
-    { canPickMany: true, title: 'Select the checks. Include a test.' },
+    { canPickMany: true, title: tr('Select the checks. Include a test.') },
   )
   if (!checks) return
   x.commands = checks.map((c) => c.label)
   if (!o.approvedChecks(x.commands, choices)) throw Error('Select at least one test script.')
   if (existsSync(join(engine.root, 'package-lock.json'))) {
-    const install = await v.window.showQuickPick(
+    const install = await chooseLabel(
       ['Install locked dependencies', 'Skip installation'],
       {
-        title: 'Prepare each worktree',
+        title: tr('Prepare each worktree'),
         placeHolder: 'npm ci --ignore-scripts --no-audit --no-fund',
       },
     )
     if (!install) return
     x.install = install.startsWith('Install')
   }
-  const limit = await v.window.showQuickPick(['1', '2', '4'], { title: 'Maximum concurrent tasks' })
+  const limit = await v.window.showQuickPick(['1', '2', '4'], { title: tr('Maximum concurrent tasks') })
   if (!limit) return
   x.limit = Number(limit)
   const budget = await v.window.showInputBox({
-    title: 'Token budget for this run',
-    prompt: 'Enter 0 for no limit. Active requests can exceed the limit.',
+    title: tr('Token budget for this run'),
+    prompt: tr('Enter 0 for no limit. Active requests can exceed the limit.'),
     value: '0',
     validateInput: (v) => (/^\d{1,10}$/.test(v) ? undefined : 'Enter a whole number.'),
   })
   if (budget === undefined) return
   x.budget = Number(budget)
   const minutes = await v.window.showInputBox({
-    title: 'Time limit per task in minutes',
+    title: tr('Time limit per task in minutes'),
     value: '30',
     validateInput: (v) =>
       /^\d+$/.test(v) && +v > 0 && +v <= 1440 ? undefined : 'Enter 1 to 1440 minutes.',
@@ -130,14 +138,14 @@ async function configure(engine: Engine, item: Item, policy: o.Policy, storage: 
   if (!minutes) return
   x.minutes = Number(minutes)
   if (policy !== 'Supervised') {
-    const option = await v.window.showQuickPick(
+    const option = await chooseLabel(
       [
         'Review each task manually',
         'Accept and merge verified ' +
           (policy === 'Assisted' ? 'low-risk' : 'low-risk and normal-risk') +
           ' tasks',
       ],
-      { title: 'Select the acceptance rule for this run' },
+      { title: tr('Select the acceptance rule for this run') },
     )
     if (!option) return
     x.automatic = option.startsWith('Accept')
@@ -233,7 +241,12 @@ export class Monitor {
     const base = storage.get<Profiles>('agentProfiles') ?? defaults()
     const stored = storage.get<Profiles>(key)
     const current = stored ? freezeProfiles(base, stored) : freezeProfiles(base)
-    const pick = (title: string, choices: string[]) => v.window.showQuickPick(choices, { title })
+    const pick = async (title: string, choices: string[]) => {
+      const selected = await v.window.showQuickPick(profileChoices(title, choices, tr), {
+        title: title.split(' · ').map(key=>tr(key)).join(' · '),
+      })
+      return selected?.id
+    }
     const action = await pick('Agent profiles · ' + (stored ? 'Project limits' : 'User defaults'), [
       'Edit user defaults',
       'Limit this project',
@@ -260,7 +273,7 @@ export class Monitor {
           return i.title + ' · Check the file rules and required skills.'
         }
       })
-      await v.window.showInformationMessage('Preview assignments', {
+      await displayDialogs(v.window).showInformationMessage('Preview assignments', {
         modal: true,
         detail: summary(current) + '\n\n' + (lines.join('\n') || 'No pending tasks.'),
       })
@@ -440,7 +453,7 @@ export class Monitor {
       const title = s.get(p, p).title
       const panel = v.window.createWebviewPanel(
         'pm.orchestrator',
-        'Orchestrator · ' + title,
+        tr('Orchestrator') + ' · ' + title,
         v.ViewColumn.Active,
         { enableScripts: true, localResourceRoots: [media], retainContextWhenHidden: true },
       )
@@ -498,10 +511,13 @@ export class Monitor {
         last = ''
         send()
       })
+      const locale = bindLocale(w)
+      const caption = onLanguageChange(() => { panel.title = tr('Orchestrator') + ' · ' + title })
       w.onDidReceiveMessage(async (m) => {
         try {
           if (!allow()) throw Error('Open the trusted project first.')
           if (m?.action === 'sync') {
+            locale.ready()
             last = ''
             send()
             return
@@ -509,11 +525,13 @@ export class Monitor {
           await this.handle(engine, i, m)
           send()
         } catch (err) {
-          void v.window.showErrorMessage((err as Error).message)
+          void displayDialogs(v.window).showErrorMessage((err as Error).message)
         }
       })
-      w.html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${w.cspSource}; script-src 'nonce-${nonce}'"><link rel="stylesheet" href="${uri('compact.css')}"><link rel="stylesheet" href="${uri('orchestrator.css')}"></head><body><main id="app">Open the project plan.</main><script nonce="${nonce}" src="${uri('orchestrator.js')}"></script></body></html>`
+      w.html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${w.cspSource}; script-src 'nonce-${nonce}'"><link rel="stylesheet" href="${uri('compact.css')}"><link rel="stylesheet" href="${uri('orchestrator.css')}"></head><body><main id="app">Open the project plan.</main><script nonce="${nonce}">${localeScript()}</script><script nonce="${nonce}" src="${uri('orchestrator.js')}"></script></body></html>`
       panel.onDidDispose(() => {
+        caption.dispose()
+        locale.dispose()
         clearInterval(timer)
         this.snapshots.delete(p)
         this.panels.delete(p)

@@ -1,3 +1,4 @@
+import { tr as displayText, dialogs as displayDialogs } from './i18n'
 import * as v from 'vscode'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { Store } from './store'
@@ -25,7 +26,7 @@ export function manageMemory(
       store = new MemoryFiles(root, trust)
     const action = await v.window.showQuickPick(
       ['Import task history', 'Scan tracked files', 'Back up memory', 'Restore memory'],
-      { title: 'Project Memory' },
+      { title: displayText('Project Memory') },
     )
     if (!action || !trust()) return
     const rows = store.list(),
@@ -37,11 +38,11 @@ export function manageMemory(
           .map((r) => r.title + ' · ' + r.checks + ' checks · ' + r.proofs + ' proofs')
           .join('\n') + (preview.note ? '\nProject note · ' + preview.note : '')
       if (!detail) {
-        void v.window.showInformationMessage('No new records.')
+        void displayDialogs(v.window).showInformationMessage('No new records.')
         return
       }
       if (
-        (await v.window.showInformationMessage(
+        (await displayDialogs(v.window).showInformationMessage(
           'Import the selected project history?',
           { modal: true, detail },
           'Import',
@@ -50,24 +51,24 @@ export function manageMemory(
         return
       const result = importHistory(s, p, store)
       if (result.failed)
-        void v.window.showWarningMessage(
+        void displayDialogs(v.window).showWarningMessage(
           'Some records could not be imported. Check the source data.',
         )
     } else if (action === 'Scan tracked files') {
       const components = await v.window.withProgress(
         {
           location: v.ProgressLocation.Notification,
-          title: 'Scan tracked files',
+          title: displayText('Scan tracked files'),
           cancellable: true,
         },
         (_, token) => componentRecords(root, p, () => token.isCancellationRequested),
       )
       if (!components.length) {
-        void v.window.showInformationMessage('No supported source files.')
+        void displayDialogs(v.window).showInformationMessage('No supported source files.')
         return
       }
       if (
-        (await v.window.showInformationMessage(
+        (await displayDialogs(v.window).showInformationMessage(
           'Update the component map?',
           { modal: true, detail: components.map((c) => c.summary).join('\n') },
           'Update',
@@ -90,7 +91,7 @@ export function manageMemory(
       const incoming = readBackup(readFileSync(src.fsPath, 'utf8'))
       const conflicts = incoming.filter((r) => rows.some((x) => x.id === r.id))
       if (
-        (await v.window.showWarningMessage(
+        (await displayDialogs(v.window).showWarningMessage(
           'Restore ' + incoming.length + ' records?',
           {
             modal: true,

@@ -175,6 +175,8 @@ summary,
   font: 500 var(--small)/1.4 var(--ui);
 }
 .status {
+  max-width: 100%;
+  overflow-wrap: anywhere;
   color: var(--tone);
   background: color-mix(in srgb, var(--tone) 9%, var(--bg));
   border-radius: 100px;
@@ -529,9 +531,13 @@ ol li:last-child {
   margin: 0;
 }
 .child-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
   flex: 1;
 }
 .child-state {
+  overflow-wrap: anywhere;
+  white-space: normal;
   color: var(--tone);
   font-size: var(--small);
   font-weight: 500;

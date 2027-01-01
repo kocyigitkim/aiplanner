@@ -1,3 +1,6 @@
+import { tr as displayText } from './i18n'
+import { tr } from './i18n'
+import { onLanguageChange } from './i18n/locale'
 import { manageMemory } from './memoryManage'
 import * as v from 'vscode'
 import { Store, Item } from './store'
@@ -50,11 +53,11 @@ export function registerMemoryView(
     getTreeItem(item) {
       const r = item.row
       const row = new v.TreeItem(
-        r ? (r.request ? r.request.ref + ' · ' : '') + r.summary.split('\n')[0] : item.category,
+        r ? (r.request ? r.request.ref + ' · ' : '') + r.summary.split('\n')[0] : tr(item.category),
         r || !item.count ? v.TreeItemCollapsibleState.None : v.TreeItemCollapsibleState.Collapsed,
       )
       row.id = item.project + '/' + item.category + '/' + (r?.id ?? '')
-      row.description = r ? r.state : String(item.count)
+      row.description = r ? tr(r.state) : String(item.count)
       const glyphs: Record<string, string> = {
         'Task history': 'history',
         Overview: 'dashboard',
@@ -91,7 +94,7 @@ export function registerMemoryView(
         ].join('\n')
         row.command = {
           command: 'pm.memoryRecord',
-          title: 'Open memory details',
+          title: displayText('Open memory details'),
           arguments: [item],
         }
       }
@@ -104,6 +107,7 @@ export function registerMemoryView(
   })
   let timer: NodeJS.Timeout | undefined
   function update(force = true) {
+    panel.title = tr('Project Memory')
     if (timer) clearTimeout(timer)
     timer = undefined
     const id = project()
@@ -138,17 +142,18 @@ export function registerMemoryView(
       records = []
       loaded = ''
       index.rebuild([])
-      panel.message = 'Check the project memory files.'
+      panel.message = tr('Check the project memory files.')
     }
     panel.description = Object.values(filter).filter(Boolean).join(' · ')
     void v.commands.executeCommand('setContext', 'pm.memoryFiltered', !!panel.description)
     if (!panel.message && panel.description && !visible().length)
-      panel.message = 'No records match. Clear the filters.'
+      panel.message = tr('No records match. Clear the filters.')
     changed.fire()
   }
   function schedule() {
     if (!timer) timer = setTimeout(() => update(false), 150)
   }
+  context.subscriptions.push(onLanguageChange(schedule))
   const actions = memoryActions(
     context,
     s,
@@ -160,14 +165,14 @@ export function registerMemoryView(
   manageMemory(actions, s, project, update)
   actions.register('searchMemory', async (p) => {
     const text = await v.window.showInputBox({
-      title: 'Search project memory',
-      prompt: 'Enter text or a file path. Leave the field empty to show all records.',
+      title: displayText('Search project memory'),
+      prompt: displayText('Enter text or a file path. Leave the field empty to show all records.'),
       value: filter.text,
     })
     if (text === undefined) return
     const state = await v.window.showQuickPick(
       ['All states', 'Observed', 'Inferred', 'Verified', 'Outdated', 'Rejected'],
-      { title: 'Filter by state' },
+      { title: displayText('Filter by state') },
     )
     if (!state || p !== project()) return
     filter = { text, state: state === 'All states' ? undefined : (state as MemoryRecord['state']) }

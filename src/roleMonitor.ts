@@ -1,5 +1,7 @@
 import type { Session, Job } from './orchestrator'
 import type { Role } from './agentProfiles'
+import { metric } from './usage'
+import { tr } from './i18n'
 export function activity(x: Session, j: Job) {
   if (!x.profiles) return
   const active = j.recovery?.active?.role
@@ -21,17 +23,17 @@ export function activity(x: Session, j: Job) {
     [
       c.role,
       c.provider,
-      'Selected model · ' + (c.selectedModel || 'Default'),
-      'Reported model · ' + (c.reportedModel || 'Unavailable'),
-      (c.tokens ?? 'Unknown') + ' tokens',
-      c.input != null ? 'Input ' + c.input : '',
-      c.cached != null ? 'Cached ' + c.cached : '',
+      tr('Selected model') + ' · ' + (c.selectedModel || tr('Default')),
+      tr('Reported model') + ' · ' + (c.reportedModel || tr('Unavailable')),
+      (c.tokens == null ? tr('Unknown') : metric(c.tokens)) + ' ' + tr('tokens'),
+      c.input != null ? tr('Input') + ' ' + c.input : '',
+      c.cached != null ? tr('Cached') + ' ' + c.cached : '',
       c.input != null && c.cached != null && c.input >= c.cached
-        ? 'Uncached input ' + (c.input - c.cached)
+        ? tr('Uncached input') + ' ' + (c.input - c.cached)
         : '',
-      c.output != null ? 'Output ' + c.output : '',
-      c.attempt != null ? 'Attempt ' + c.attempt : '',
-      c.ms != null ? c.ms + ' ms' : '',
+      c.output != null ? tr('Output') + ' ' + c.output : '',
+      c.attempt != null ? tr('Attempt') + ' ' + c.attempt : '',
+      c.ms != null ? metric(c.ms) + ' ms' : '',
     ]
       .filter(Boolean)
       .join(' · '),
@@ -41,11 +43,11 @@ export function activity(x: Session, j: Job) {
     orders,
     requests,
     next: stop
-      ? 'Check the error.'
+      ? tr('Check the error.')
       : j.status === 'review'
-        ? 'Review the evidence.'
+        ? tr('Review the evidence.')
         : j.status === 'done'
-          ? 'Check the results.'
-          : 'Monitor the task.',
+          ? tr('Check the results.')
+          : tr('Monitor the task.'),
   }
 }

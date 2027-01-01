@@ -1,3 +1,4 @@
+import { tr as displayText } from './i18n'
 import * as v from 'vscode'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -33,7 +34,7 @@ export function rejectedModel(message: unknown) {
 }
 export async function alternative() {
   const answer = await v.window.showInputBox({
-    prompt: 'The provider rejected the model. Enter a model ID for this run. Press Esc to cancel.',
+    prompt: displayText('The provider rejected the model. Enter a model ID for this run. Press Esc to cancel.'),
     validateInput: (x) => (/^[\w.-]+$/.test(x) ? undefined : 'Enter a valid model ID.'),
   })
   return answer || undefined

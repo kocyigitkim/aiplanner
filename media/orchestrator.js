@@ -10,12 +10,18 @@ const send = (action, extra = {}) => api.postMessage({ action, run: data?.x?.id,
 const node = (tag, parent, text = '', cls = '') => {
   const el = document.createElement(tag)
   if (parent) parent.append(el)
-  el.textContent = text
+  el.textContent = (tag === 'h2' && cls !== 'user-title') || parent?.classList?.contains('welcome') || parent?.classList?.contains('policy')
+    ? textFor(text) : text
+  if (tag === 'h2' || tag === 'summary') el.dataset.original = text
   el.className = cls
   return el
 }
+const textFor = (key, args) => window.pmI18n?.text(key, args) ??
+  key.replace(/\{(\w+)\}/g, (token, name) => args && Object.hasOwn(args, name) ? String(args[name]) : token)
+const viewKeys = ['Overview', 'Execution', 'Agents', 'Reviews', 'Tests', 'Usage', 'History']
 function button(parent, text, fn, cls = '') {
-  const el = node('button', parent, text, cls)
+  const el = node('button', parent, cls === 'file' ? text : textFor(text), cls)
+  el.dataset.control = cls === 'reviewLink' ? 'Review tasks' : text
   el.onclick = fn
   return el
 }
@@ -40,7 +46,7 @@ function log(parent, x) {
     bar = node('div', section, '', 'line logbar')
   node('h2', bar, 'Live activity')
   const input = node('input', bar)
-  input.placeholder = 'Filter activity'
+  input.placeholder = textFor('Filter activity')
   input.setAttribute('aria-label', input.placeholder)
   input.value = filter
   button(bar, 'Clear view', () => {
@@ -57,7 +63,9 @@ function log(parent, x) {
       .filter((v) => v.toLowerCase().includes(filter.toLowerCase()))) {
       const row = node('div', list)
       if (/^\d{2}:\d{2}:\d{2}  /.test(line)) node('time', row, line.slice(0, 8))
-      node('span', row, line.replace(/^\d{2}:\d{2}:\d{2}  /, ''))
+      const message = line.replace(/^\d{2}:\d{2}:\d{2}  /, '')
+      const notice = ['Review pending decisions, approvals and prerequisites.', 'Paused. Active tasks can finish.', 'Resumed.']
+      node('span', row, notice.includes(message) ? textFor(message) : message)
     }
   }
   input.oninput = () => {
@@ -118,7 +126,7 @@ function summary(root, x) {
       ? 'Run complete'
       : 'Run stopped'
     : lead?.title || (total ? 'Final checks' : 'No tasks')
-  node('h2', info, title)
+  node('h2', info, title, !x.ended && lead?.title ? 'user-title' : '')
   const label = {
     review: 'Review required',
     merge: 'Merge required',
@@ -131,7 +139,7 @@ function summary(root, x) {
     info,
     x.ended
       ? data.title
-      : label[status] ||
+      : (label[status] && textFor(label[status])) ||
           [
             lead?.agent || x.provider,
             lead?.recovery?.active?.role || activityText(lead?.events?.at(-1)),
@@ -144,7 +152,7 @@ function summary(root, x) {
   if (reviews && tab !== 'Reviews')
     button(
       line,
-      'Review tasks (' + reviews + ')',
+      textFor('Review tasks') + ' (' + reviews + ')',
       () => {
         tab = 'Reviews'
         render()
@@ -154,12 +162,12 @@ function summary(root, x) {
     )
   const count = node('div', line, '', 'count')
   node('strong', count, percent + '%')
-  node('div', count, done + ' of ' + total + ' tasks', 'muted')
+  node('div', count, done + ' ' + textFor('of') + ' ' + total + ' ' + textFor('tasks'), 'muted')
   const track = node('div', band, '', 'track')
   const meter = node('progress', track)
   meter.max = 100
   meter.value = percent
-  meter.setAttribute('aria-label', 'Project progress')
+  meter.setAttribute('aria-label', textFor('Project progress'))
   const fill = node('div', track, '', 'fill')
   fill.style.width = percent + '%'
   if (total && !x.ended) {
@@ -167,7 +175,7 @@ function summary(root, x) {
     cursor.setAttribute('aria-hidden', 'true')
   }
   const live = node('div', band, '', 'liveSteps')
-  live.setAttribute('aria-label', 'Current activity')
+  live.setAttribute('aria-label', textFor('Current activity'))
   showLive()
   const bar = node('div', band, '', 'metrics')
   const checks = x.jobs.flatMap((j) => j.checks).concat(x.finalChecks || [])
@@ -191,8 +199,8 @@ function summary(root, x) {
     ],
   ]) {
     const item = node('div', bar)
-    node('span', item, k)
-    node('strong', item, String(v), cls)
+    node('span', item, textFor(k))
+    node('strong', item, textFor(String(v)), cls)
   }
 }
 function showLive() {
@@ -222,12 +230,12 @@ function showLive() {
         node('time', row)
       }
       row.title = [x.jobs.find((j) => j.id === id)?.title, step.command].filter(Boolean).join(' · ')
-      row.querySelector('strong').textContent = step.stage
+      row.querySelector('strong').textContent = textFor(step.stage)
       const result = row.querySelector('.liveResult')
       const value =
         step.passed == null
           ? step.command
-          : step.passed + ' passed  ·  ' + step.failed + ' failed  ·  ' + step.skipped + ' skipped'
+          : [step.passed + ' ' + textFor('passed'), step.failed + ' ' + textFor('failed'), step.skipped + ' ' + textFor('skipped')].join('  ·  ')
       if (result.textContent !== value) {
         result.textContent = value
         result.classList.toggle('failed', !!(step.failed || step.skipped))
@@ -278,7 +286,7 @@ function taskButton(parent, j) {
   )
   el.dataset.job = j.id
   node('span', el, j.title)
-  node('small', el, status[j.status] || j.status, j.status)
+  node('small', el, (status[j.status] || j.status).replace(/^(. )(.+)$/, (_, icon, label) => icon + textFor(label)), j.status)
 }
 function graph(parent, x) {
   const section = node('section', parent, '', 'tasks')
@@ -317,23 +325,23 @@ function header(root, x) {
   )
   svg.append(path)
   bar.append(svg)
-  node('h1', bar, 'Orchestrator')
+  node('h1', bar, textFor('Orchestrator'))
   node('span', bar, data.title, 'muted')
   if (x) {
-    node('strong', bar, x.phase, 'phase ' + x.phase.toLowerCase())
-    if (x.ended) node('span', bar, 'Run policy · ' + x.policy, 'muted')
+    node('strong', bar, textFor(x.phase), 'phase ' + x.phase.toLowerCase())
+    if (x.ended) node('span', bar, textFor('Run policy') + ' · ' + textFor(x.policy), 'muted')
   }
   const controls = node('div', bar, '', 'line controls')
   button(controls, 'Agent profiles', () => send('profiles'))
   if (!x || ['Complete', 'Stopped'].includes(x.phase)) {
     const mode = node('select', controls)
-    mode.setAttribute('aria-label', 'Execution policy')
-    for (const policy of ['Supervised', 'Assisted', 'Autonomous']) node('option', mode, policy)
+    mode.setAttribute('aria-label', textFor('Execution policy'))
+    for (const policy of ['Supervised', 'Assisted', 'Autonomous']) node('option', mode, textFor(policy)).value = policy
     mode.value = api.getState()?.policy || x?.policy || 'Assisted'
     mode.onchange = () => api.setState({ policy: mode.value })
     button(controls, 'Start…', () => send('start', { policy: mode.value }), 'primary')
   } else {
-    node('span', controls, x.policy)
+    node('span', controls, textFor(x.policy))
     const running = x.phase === 'Running'
     button(
       controls,
@@ -356,7 +364,7 @@ function actions(parent, j) {
     button(row, 'Retry…', () => send('retry', { id: j.id }))
 }
 function format(n) {
-  return n == null ? 'Unavailable' : n.toLocaleString('en-US')
+  return n == null ? textFor('Unavailable') : n.toLocaleString(document.documentElement.lang === 'tr' ? 'tr-TR' : 'en-US')
 }
 function duration(start, end) {
   const sec = Math.floor(((end ?? Date.now()) - start) / 1000)
@@ -370,7 +378,7 @@ function agents(parent, x, all = false) {
   const section = node('section', parent)
   node('h2', section, all ? 'Agent sessions' : 'Active agents')
   const jobs = x.jobs.filter((j) => (all ? j.started : j.status === 'running'))
-  if (!jobs.length) node('p', section, 'No active sessions.', 'muted')
+  if (!jobs.length) node('p', section, textFor('No active sessions.'), 'muted')
   for (const j of jobs) {
     const active = j.status === 'running'
     const label = active
@@ -385,7 +393,7 @@ function agents(parent, x, all = false) {
     node(
       'span',
       line,
-      ' · ' + (j.usage == null ? 'Tokens unavailable' : format(j.usage) + ' tokens'),
+      ' · ' + (j.usage == null ? textFor('Tokens unavailable') : format(j.usage) + ' ' + textFor('tokens')),
     )
     const a = data.roles?.[j.id]
     if (all && a) {
@@ -394,7 +402,7 @@ function agents(parent, x, all = false) {
       node('strong', group, [a.owner, a.next].filter(Boolean).join(' · '))
       for (const order of a.orders) node('p', group, order)
       for (const request of a.requests) node('p', group, request)
-      button(group, 'Open checks for ' + (a.owner || j.title), () => {
+      button(group, textFor('Open checks for {name}', {name: a.owner || j.title}), () => {
         tab = 'Tests'
         render()
         Array.from(app.querySelectorAll('.check-heading'))
@@ -428,7 +436,7 @@ function details(parent, j) {
     node('span', item, activityText(line))
   }
   if (j.proof) for (const c of j.proof) node('p', section, c, 'done')
-  if (j.files.length) node('h3', section, 'File changes')
+  if (j.files.length) node('h3', section, textFor('File changes'))
   for (const file of j.files) {
     const link = button(section, file, () => send('diff', { id: j.id, file }), 'file')
     link.disabled = !j.commit
@@ -436,7 +444,7 @@ function details(parent, j) {
   if (j.branch || j.cwd) {
     const location = node('details', section)
     location.dataset.job = j.id
-    node('summary', location, 'Worktree details', 'muted')
+    node('summary', location, textFor('Worktree details'), 'muted')
     if (j.branch) node('p', location, j.branch, 'muted')
     if (j.cwd) node('p', location, j.cwd, 'muted')
   }
@@ -449,7 +457,7 @@ function results(parent, x, reviews) {
       node(
         'p',
         section,
-        [c.ok ? 'Passed' : 'Failed', checkLabel(c.name), c.ms + ' ms'].join(' · '),
+        [textFor(c.ok ? 'Passed' : 'Failed'), checkLabel(c.name), c.ms + ' ms'].join(' · '),
         c.ok ? 'done' : 'failed',
       )
       if (c.output) node('pre', section, c.output)
@@ -467,11 +475,11 @@ function results(parent, x, reviews) {
       else if (j.events.length) node('p', section, activityText(j.events.at(-1)))
     }
     if (reviews) {
-      node('p', section, j.review || 'No review yet.')
+      node('p', section, j.review || textFor('No review yet.'))
       if (j.summary?.length) {
         const details = node('details', section)
         details.dataset.job = j.id
-        node('summary', details, 'Acceptance report')
+        node('summary', details, textFor('Acceptance report'))
         for (const line of j.summary) node('p', details, line)
         for (const file of j.files) {
           const link = button(details, file, () => send('diff', { id: j.id, file }), 'file')
@@ -481,11 +489,11 @@ function results(parent, x, reviews) {
       for (const result of j.proof || []) node('p', section, result, 'done')
       actions(section, j)
     } else {
-      if (!j.checks.length) node('span', section, 'No checks yet.', 'muted')
+      if (!j.checks.length) node('span', section, textFor('No checks yet.'), 'muted')
       for (const c of j.checks) {
         const row = node('div', section, '', 'line')
-        node('strong', row, c.ok ? 'Passed' : 'Failed', c.ok ? 'done' : 'failed')
-        node('span', row, c.stage || 'Task')
+        node('strong', row, textFor(c.ok ? 'Passed' : 'Failed'), c.ok ? 'done' : 'failed')
+        node('span', row, textFor(c.stage || 'Task'))
         node('code', row, checkLabel(c.name))
         node('span', row, c.ms + ' ms')
         if (c.output) node('pre', section, c.output)
@@ -494,17 +502,17 @@ function results(parent, x, reviews) {
   }
 }
 function usageView(root, x) {
-  node('h2', root, 'Tokens · ' + format(data.tokens) + ' / ' + (x.budget || 'No limit'))
+  node('h2', root, textFor('Tokens') + ' · ' + format(data.tokens) + ' / ' + (x.budget ? format(x.budget) : textFor('No limit')))
   if (x.budget)
     node(
       'p',
       root,
-      'Remaining · ' + format(data.tokens == null ? null : Math.max(0, x.budget - data.tokens)),
+      textFor('Remaining') + ' · ' + format(data.tokens == null ? null : Math.max(0, x.budget - data.tokens)),
     )
   for (const j of x.jobs.filter((j) => j.started)) {
     const section = node('section', root)
     taskButton(section, j)
-    node('p', section, (j.calls || []).length + ' requests · ' + format(j.usage) + ' tokens')
+    node('p', section, (j.calls || []).length + ' ' + textFor('requests') + ' · ' + format(j.usage) + ' ' + textFor('tokens'))
     for (const line of data.roles?.[j.id]?.requests || []) node('p', section, line)
     for (const c of j.calls || [])
       node(
@@ -513,34 +521,34 @@ function usageView(root, x) {
         [
           c.provider,
           c.role,
-          'Input ' + format(c.input),
-          'Cached ' + format(c.cached),
-          'Output ' + format(c.output),
-          'Total ' + format(c.tokens),
+          textFor('Input') + ' ' + format(c.input),
+          textFor('Cached') + ' ' + format(c.cached),
+          textFor('Output') + ' ' + format(c.output),
+          textFor('Total') + ' ' + format(c.tokens),
         ].join(' · '),
       )
   }
 }
 function historyView(root) {
-  if (!data.reports.length) node('p', root, 'No saved runs.')
+  if (!data.reports.length) node('p', root, textFor('No saved runs.'))
   for (const r of data.reports) {
     const section = node('details', root)
     node(
       'summary',
       section,
-      new Date(r.started).toLocaleString() +
+      new Date(r.started).toLocaleString(document.documentElement.lang === 'tr' ? 'tr-TR' : 'en-US') +
         ' · ' +
-        r.phase +
+        textFor(r.phase) +
         ' · ' +
         r.done +
         '/' +
         r.total +
         ' · ' +
         format(r.tokens) +
-        ' tokens',
+        ' ' + textFor('tokens'),
     )
     for (const j of r.results) {
-      node('p', section, [j.title, j.status, j.review, j.error].filter(Boolean).join(' · '))
+      node('p', section, [j.title, textFor(j.status.charAt(0).toUpperCase() + j.status.slice(1)), j.review, j.error].filter(Boolean).join(' · '))
       for (const line of j.activity?.requests || []) node('p', section, line)
     }
   }
@@ -550,10 +558,19 @@ function controlKey(el) {
   return JSON.stringify([
     el.tagName,
     el.closest('[data-job]')?.dataset.job,
-    el.closest('section')?.querySelector('h2')?.textContent,
-    el.tagName === 'SELECT' ? 'policy' : el.textContent,
+    el.closest('section')?.querySelector('h2')?.dataset.original,
+    el.tagName === 'SELECT' ? 'policy' : el.dataset.control || el.dataset.original || el.textContent,
   ])
 }
+window.addEventListener('pm-language', () => {
+  if (!data) return
+  const { scrollX, scrollY } = window
+  const position = app.querySelector('.logs')?.scrollTop
+  render()
+  const log = app.querySelector('.logs')
+  if (log && position != null) log.scrollTop = position
+  window.scrollTo(scrollX, scrollY)
+})
 function render(motion = '', retain = true) {
   const active = document.activeElement
   const input = active?.tagName === 'INPUT'
@@ -604,8 +621,8 @@ function render(motion = '', retain = true) {
   }
   summary(app, x)
   const nav = node('nav', app)
-  nav.setAttribute('aria-label', 'Run views')
-  for (const name of ['Overview', 'Execution', 'Agents', 'Reviews', 'Tests', 'Usage', 'History']) {
+  nav.setAttribute('aria-label', textFor('Run views'))
+  for (const name of viewKeys) {
     const b = button(nav, name, () => {
       const changed = tab !== name
       tab = name

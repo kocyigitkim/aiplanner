@@ -55,6 +55,9 @@ body {
 }
 #app button {
   cursor: pointer;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
   text-align: left;
   background: var(--vscode-button-secondaryBackground);
   color: var(--vscode-button-secondaryForeground);
@@ -358,7 +361,7 @@ progress::-webkit-progress-value {
 #app .task small {
   font-size: 0.95em;
 }
-@media (max-width: 1000px) {
+@media (max-width: 1160px) {
   #app .metrics {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));

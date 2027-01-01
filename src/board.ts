@@ -1,3 +1,5 @@
+import { tr } from './i18n'
+import { language } from './i18n/locale'
 import { parseRates, usageSummary } from './usage'
 import { setting } from './studio'
 import { outcomeReport } from './skillEvidence'
@@ -189,7 +191,7 @@ export function board(s: Store, root: Item) {
   const schedule = roadmap(s, root, Array.from(byId.values()))
   if (!rows.length) return schedule ? '<section class="pmboard">' + schedule + '</section>' : ''
   const title = (id: string) =>
-    byId.has(id) ? button('locate', byId.get(id)!.title, 'quiet', id) : 'Archive'
+    byId.has(id) ? button('locate', byId.get(id)!.title, 'quiet', id).replace('<button ', '<button data-record ') : 'Archive'
   const counts = new Map<string, number>()
   for (const r of runs) counts.set(r.task, (counts.get(r.task) ?? 0) + 1)
   const retries = runs.length - counts.size
@@ -292,7 +294,7 @@ export function board(s: Store, root: Item) {
             '"' +
             (selected === t ? '' : ' hidden') +
             '><div><h2>Acceptance criteria</h2><ul>' +
-            (checks || '<li>No criteria recorded.</li>') +
+            (checks || '<li data-i18n="No criteria recorded.">No criteria recorded.</li>') +
             '</ul>' +
             fields
               .map(
@@ -312,10 +314,10 @@ export function board(s: Store, root: Item) {
             (run
               ? esc(run.source) +
                 ' · ' +
-                esc(run.result || 'In progress') +
+                esc(tr(statuses[run.result as keyof typeof statuses] || run.result || 'In progress')) +
                 '<br>' +
-                esc(new Date(run.started).toLocaleString('en-GB'))
-              : 'No runs yet.') +
+                esc(new Date(run.started).toLocaleString(language === 'tr' ? 'tr-TR' : 'en-GB'))
+              : tr('No runs yet.')) +
             '</p>' +
             button('locate', 'Open task', 'quiet', t.id) +
             '</div></div>'

@@ -151,3 +151,12 @@ export function summary(profiles: Profiles) {
     })
     .join('\n')
 }
+
+export function profileChoices(title: string, choices: string[], translate: (s:string)=>string) {
+  const models = ['Select the model','Select the fallback','Select the routineModel'].includes(title)
+  return choices.map((id, index) => {
+    const [key, ...rest] = id.split(' · ')
+    const label = models && index > 0 ? id : [translate(key), ...rest].join(' · ')
+    return { id, label }
+  })
+}

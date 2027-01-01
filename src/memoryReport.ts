@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { localeScript } from './i18n'
 import { randomUUID } from 'node:crypto'
 
 export type ReportData = {
@@ -81,7 +82,7 @@ function results(evidence: string[]) {
       { total, passed, ok: m[1] === 'Passed' && passed === total, ms: Number(m[3]), name: m[2] },
     ]
   })
-  if (!checks.length) return '<p>No test results.</p>'
+  if (!checks.length) return '<p data-i18n="No test results.">No test results.</p>'
   const largest = checks.reduce((a, b) => (a.total > b.total ? a : b))
   const full = checks.every((c) => c.ok)
   const total = full && largest.total > 1 ? largest.total : checks.length
@@ -167,8 +168,8 @@ export function memoryReport(d: ReportData) {
  ${!d.category ? card('Risk factors', d.summary.slice(2)) + blocks(/Proposed and observed files|Proposed files|Observed files|Git comparison/) + blocks(/Change requests|Dependency paths|Regression tests|File change preview/) : ''}
  ${
    criteria.length
-     ? `<section><div class=row><h2>Acceptance criteria</h2><b class=tag>${count} / ${criteria.length}</b></div><progress aria-label="Criteria with evidence" value=${count} max=${criteria.length}></progress>
- ${criteria.map((x, i) => `<details ${proofs[i] ? 'class=proved' : ''} ${i ? '' : 'open'}><summary title="${esc(x)}">${esc(shortCriterion(x))}</summary><p>${esc(proofs[i] || 'No evidence for this criterion.')}</p></details>`).join('')}</section>`
+     ? `<section><div class=row><h2>Acceptance criteria</h2><b class=tag>${count} / ${criteria.length}</b></div><progress data-i18n-aria-label="Criteria with evidence" aria-label="Criteria with evidence" value=${count} max=${criteria.length}></progress>
+ ${criteria.map((x, i) => `<details ${proofs[i] ? 'class=proved' : ''} ${i ? '' : 'open'}><summary title="${esc(x)}">${esc(shortCriterion(x))}</summary><p${proofs[i] ? '' : ' data-i18n="No evidence for this criterion."'}>${esc(proofs[i] || 'No evidence for this criterion.')}</p></details>`).join('')}</section>`
      : ''
  }
  ${field('Decision') ? `<section class=copy><h2><span>⑂</span>Decision</h2>${['Decision', 'Reason', 'Alternative'].map((k) => (field(k) ? '<p><b>' + (k === 'Decision' ? '' : k) + '</b>' + esc(field(k)!) + '</p>' : '')).join('')}</section>` : ''}
@@ -181,7 +182,7 @@ export function memoryReport(d: ReportData) {
  ${mode ? '<div class=info>Design mode <b class=tag>' + esc(mode) + '</b></div>' : ''}
  <div class=info>Related tasks <b>${d.related.length}</b></div>
   ${map ? '' : d.related.map((t, i) => '<div class=info>' + action('task' + i, t) + '</div>').join('')}
- ${d.risk ? '<div class=info>Current risk <b class=risk>' + esc(d.risk) + '</b></div>' : ''}</section>
+ ${d.risk ? '<div class=info>Current risk <b class=risk data-risk="' + esc(d.risk) + '">' + esc(d.risk) + '</b></div>' : ''}</section>
  <div class=row>${action('actions', 'Report actions')}${action('text', 'Text report')}</div></aside></div></main>
- <script nonce="${nonce}">${asset('js')}</script></body></html>`
+ <script nonce="${nonce}">${localeScript()}${asset('js')}</script></body></html>`
 }

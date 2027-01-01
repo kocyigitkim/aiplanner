@@ -1,3 +1,4 @@
+import { localeScript } from './i18n'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { randomBytes } from 'node:crypto'
@@ -21,7 +22,7 @@ const css = asset('screen.css') + '\n' + asset('compact.css'),
   script = asset('screen.js')
 export function documentHtml(compact: boolean) {
   const nonce = randomBytes(18).toString('base64')
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Codex Plan Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'"><style nonce="${nonce}">${css}</style></head><body class="${compact ? 'compact' : 'full'}"><main></main><script nonce="${nonce}">${script}</script></body></html>`
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Codex Plan Manager</title><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'nonce-${nonce}'; script-src 'nonce-${nonce}'"><style nonce="${nonce}">${css}</style></head><body class="${compact ? 'compact' : 'full'}"><main></main><script nonce="${nonce}">${localeScript()}${script}</script></body></html>`
 }
 const paths: Record<string, string> = {
   navigator: 'M14 14l4 4M15 9A6 6 0 1 1 3 9a6 6 0 0 1 12 0',
@@ -186,7 +187,7 @@ export function heading(
     compact || !i.description.trim()
       ? ''
       : task
-        ? `<div class="objective"><h2>Objective</h2><p>${esc(objective.replace(/^Objective · /, ''))}</p>${
+        ? `<div class="objective"><h2 data-i18n="Objective">Objective</h2><p>${esc(objective.replace(/^Objective · /, ''))}</p>${
             rest.length
               ? `<details id="requirements"><summary>Requirements and decisions</summary>${rest
                   .map((line) => {
@@ -194,7 +195,7 @@ export function heading(
                     return (
                       '<p>' +
                       (body.length
-                        ? '<b>' + esc(label) + '</b> ' + esc(body.join(' · '))
+                        ? '<b data-i18n="' + esc(label) + '">' + esc(label) + '</b> ' + esc(body.join(' · '))
                         : esc(line)) +
                       '</p>'
                     )

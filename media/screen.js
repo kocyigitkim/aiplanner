@@ -4,6 +4,61 @@
   let key = '',
     frame = '',
     headerHtml = ''
+  const originals = new WeakMap()
+  function translateFrame() {
+    const api = window.pmI18n
+    if (!api) return
+    api.refresh(main)
+    function label(value) {
+      const t = api.text
+      let match
+      if ((match = /^(\d+\/\d+) (tasks|steps) complete$/.exec(value)))
+        return t('{count} ' + match[2] + ' complete', {count: match[1]})
+      if ((match = /^Step (\d+) in progress$/.exec(value)))
+        return t('Step {step} in progress', {step: match[1]})
+      if ((match = /^(Sprint )?(\d+) tasks · (\d+) complete$/.exec(value)))
+        return (match[1] || '') + t('{total} tasks · {done} complete', {total:match[2], done:match[3]})
+      if ((match = /^(\d+\/\d+) tests passed$/.exec(value)))
+        return t('{count} tests passed', {count:match[1]})
+      if ((match = /^(\d+) blocked$/.exec(value)))
+        return t('{count} blocked', {count:match[1]})
+      if ((match = /^(\d+ \/ \d+) scheduled$/.exec(value)))
+        return t('{count} scheduled', {count:match[1]})
+      if ((match = /^Estimated time left (\d+) min$/.exec(value)))
+        return t('Estimated time left {count} min', {count:match[1]})
+      if ((match = /^([\d,.]+) (reported tokens|retries|failed runs)$/.exec(value)))
+        return t('{count} ' + match[2], {count:match[1]})
+      if ((match = /^(\d+) (links?)$/.exec(value)))
+        return t('{count} ' + match[2], {count: match[1]})
+      return t(value)
+    }
+    const display = value => value.split(' · ').map(label).join(' · ')
+    const controls = 'h2,button[data-action]:not(.child):not(.ticket) > span,summary,.status,.outcome,.empty,.onboarding p,.child-state,.count,.count strong,.sr,.section-title > .meta,.onboarding li > strong,.onboarding li > span,.pmboard > .meta,.noResults,.focus > b,#graph > .meta,#graph [data-tool=reset],.nodeState,.lanes > div > b > span:first-child,.ticket small'
+    for (const el of main.querySelectorAll(controls)) {
+      if (el.closest('[data-i18n], .child-title, [data-record]') || el.matches('.run summary')) continue
+      for (const child of el.childNodes) {
+        if (child.nodeType !== 3) continue
+        if (!originals.has(child)) originals.set(child, child.nodeValue)
+        const original = originals.get(child)
+        const next = original.replace(/^(\s*)(.*?)(\s*)$/, (_,a,key,b)=>a+display(key)+b)
+        if (child.nodeValue !== next) child.nodeValue = next
+      }
+    }
+    for (const el of main.querySelectorAll('button[data-action][aria-label],.dial,nav[aria-label],#output[aria-label],.pmboard progress,.pmboard input[type=search],#graph button[aria-label],#graph svg[aria-label]')) {
+      if (el.matches('.ticket,.child,[data-record]') || !el.hasAttribute('aria-label')) continue
+      if (!originals.has(el)) originals.set(el, el.getAttribute('aria-label'))
+      const text = display(originals.get(el))
+      el.setAttribute('aria-label',text)
+      if (el.hasAttribute('title')) el.title=text
+      if (el.matches('input[type=search]')) el.placeholder = api.text('Filter tasks…')
+    }
+    for (const group of main.querySelectorAll('#graph g[data-state]')) {
+      const title = group.querySelector('title')
+      if (title) group.setAttribute('aria-label',title.textContent + ' · ' + api.text(group.dataset.state))
+    }
+    fitToolbar()
+  }
+  window.addEventListener('pm-language',translateFrame)
   // Preserve the primary label as long as the actual font metrics allow.
   function fitToolbar() {
     const nav = main.querySelector('header nav')
@@ -175,6 +230,7 @@
       const graph = main.querySelector('#graph')
       if (graph?.open) drawGraph(graph)
       frame = data.html
+      translateFrame()
       if (!changed && !focused?.isConnected && focused?.dataset.action) {
         const same = [...main.querySelectorAll('button')].find(
           (el) =>
@@ -339,7 +395,7 @@
       if (!selected) {
         selected = n
         n.el.classList.add('picked')
-        status.textContent = 'Prerequisite · ' + n.label
+        status.textContent = (window.pmI18n?.text('Prerequisite') ?? 'Prerequisite') + ' · ' + n.label
         return
       }
       if (selected !== n)

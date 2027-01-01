@@ -1,5 +1,10 @@
 import { Store, key, transaction } from './store'
 import type { Run } from './tasks'
+import { formatter } from './i18n/formatter'
+import { language } from './i18n/locale'
+
+const metrics = { en: formatter('en'), tr: formatter('tr') }
+export const metric = (value?: number) => metrics[language].number(value)
 export interface Usage {
   provider: 'Codex' | 'Claude Code'
   model?: string

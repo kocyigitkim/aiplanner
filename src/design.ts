@@ -217,3 +217,10 @@ function evidenceInstructions(s: Store, i: Item) {
     ].join('\n') + '\n'
   )
 }
+
+export function designOptions(current: string, translate: (key: string) => string) {
+  return Object.entries(rules).map(([id, detail]) => ({
+    id, label: translate(id), detail: translate(detail),
+    description: id === current ? translate('Active') : '',
+  }))
+}

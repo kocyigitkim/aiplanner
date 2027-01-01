@@ -1,3 +1,4 @@
+import { tr as displayText, dialogs as displayDialogs } from './i18n'
 import { memoryReport } from './memoryReport'
 import {
   validity,
@@ -7,6 +8,8 @@ import {
   affected,
   requestLines,
 } from './memoryTrace'
+import { localeMessage } from './i18n'
+import { onLanguageChange } from './i18n/locale'
 import * as v from 'vscode'
 import { Store, Item } from './store'
 import { MemoryRecord, fields, parseMemory } from './memory'
@@ -53,7 +56,7 @@ export function memoryActions(
           return [
             new v.CodeLens(new v.Range(0, 0, 0, 0), {
               command: 'pm.reportActions',
-              title: 'Report actions',
+              title: displayText('Report actions'),
               arguments: [doc.uri],
             }),
           ]
@@ -62,6 +65,13 @@ export function memoryActions(
     ),
   )
   let panel: v.WebviewPanel | undefined
+  let reportTitle = ''
+  context.subscriptions.push(onLanguageChange(() => {
+    if (panel) {
+      panel.title = displayText(reportTitle)
+      void panel.webview.postMessage(localeMessage())
+    }
+  }))
   let active: Pick<Report, 'project' | 'actions'> | undefined
   let receiver: v.Disposable | undefined
   context.subscriptions.push({
@@ -144,8 +154,9 @@ export function memoryActions(
       observed: row ? undefined : analysis?.observed,
       sprint: items.find((t) => t.id === item?.parent)?.title,
     })
+    reportTitle = title
     if (!panel) {
-      panel = v.window.createWebviewPanel('pm.memoryReport', title, v.ViewColumn.Active, {
+      panel = v.window.createWebviewPanel('pm.memoryReport', displayText(title), v.ViewColumn.Active, {
         enableScripts: true,
         localResourceRoots: [],
         retainContextWhenHidden: true,
@@ -156,7 +167,7 @@ export function memoryActions(
         active = undefined
       })
     } else {
-      panel.title = title
+      panel.title = displayText(title)
       panel.reveal()
     }
     active = { project: p, actions }
@@ -174,11 +185,12 @@ export function memoryActions(
           : v.commands.executeCommand('pm.memoryRecord', { project: p, row: history }),
       )
     receiver = panel.webview.onDidReceiveMessage(async (key) => {
+      if (key === "localeReady") { void panel?.webview.postMessage(localeMessage()); return }
       if (!panel?.active || project() !== p || !v.workspace.isTrusted) return
       try {
         await handlers.get(key)?.()
       } catch (e) {
-        void v.window.showErrorMessage(e instanceof Error ? e.message : 'Cannot open the report.')
+        void displayDialogs(v.window).showErrorMessage(e instanceof Error ? e.message : 'Cannot open the report.')
       }
     })
     panel.webview.html = html
@@ -216,7 +228,7 @@ export function memoryActions(
           if (!p || !v.workspace.isTrusted) throw Error('Select a trusted project.')
           await handler(p, arg)
         } catch (e) {
-          void v.window.showErrorMessage(
+          void displayDialogs(v.window).showErrorMessage(
             e instanceof Error ? e.message : 'Cannot open project memory.',
           )
         }
@@ -238,10 +250,10 @@ export function memoryActions(
     const options = tasks.map((item) => ({ label: item.title, description: item.id, item }))
     const i =
       tasks.find((t) => t.id === (arg?.id ?? selection()?.id)) ??
-      (await v.window.showQuickPick(options, { title: 'Select a task' }))?.item
+      (await v.window.showQuickPick(options, { title: displayText('Select a task') }))?.item
     if (!i) return
     const category = await v.window.showQuickPick(['Decisions', 'Task rules', 'Change requests'], {
-      title: 'Select a record type',
+      title: displayText('Select a record type'),
     })
     if (!category) return
     const ask = async (prompt: string) =>
@@ -260,7 +272,7 @@ export function memoryActions(
       if (!ref) return
       const extra = await v.window.showQuickPick(
         options.filter((o) => o.item.id !== i.id),
-        { title: 'Select additional tasks to change. Press Enter to continue.', canPickMany: true },
+        { title: displayText('Select additional tasks to change. Press Enter to continue.'), canPickMany: true },
       )
       if (!extra) return
       const edits = []
@@ -339,7 +351,7 @@ export function memoryActions(
                 .list(p)
                 .filter((t) => t.kind === 'task' && !t.archived)
                 .map((t) => ({ task: t, label: t.title })),
-              { title: 'Select a task' },
+              { title: displayText('Select a task') },
             )
           )?.task
     if (!i || project() !== p) return
@@ -419,7 +431,7 @@ export function memoryActions(
         ['Change requests', requestLines(s, p, report.requests)],
       ],
       async () => {
-        const choice = await v.window.showQuickPick(choices, { title: 'Open a file or task' })
+        const choice = await v.window.showQuickPick(choices, { title: displayText('Open a file or task') })
         if (choice) await open(p, choice.kindName, choice.value)
       },
       i,
@@ -537,7 +549,7 @@ export function memoryActions(
         if (!rows().some((r) => r.id === row.id && r.revision === row.revision))
           throw Error('The record changed. Open it again.')
         const picked = await v.window.showQuickPick(choices, {
-          title: 'Select a record action',
+          title: displayText('Select a record action'),
         })
         if (!picked || project() !== p || !v.workspace.isTrusted) return
         const { action, value } = picked
@@ -562,7 +574,7 @@ export function memoryActions(
                 { label: 'Cancel' },
                 { label: 'Verify this record', description: row.summary.split('\n')[0] },
               ],
-              { title: 'Check the evidence before you verify this record.' },
+              { title: displayText('Check the evidence before you verify this record.') },
             )
           )?.label !== 'Verify this record'
         )
