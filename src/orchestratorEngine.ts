@@ -41,6 +41,14 @@ type Host = {
   agent?: typeof o.agent
 }
 export class Engine {
+  readonly live = new Map<string, o.LiveCheck & { stage: string }>()
+  private observe(id: string, stage: string) {
+    return (check?: o.LiveCheck) => {
+      if (check) this.live.set(id, { ...check, stage })
+      else this.live.delete(id)
+      if (!this.closed) this.host.notify()
+    }
+  }
   private readonly sprintContext = new SprintContext()
   private budget = new Budget()
   private reservations = new Reservations()
@@ -196,6 +204,7 @@ export class Engine {
             },
             !!x.profiles,
             this.root,
+            this.observe(x.id, 'Final checks'),
           )
           if (this.closed || x.phase !== 'Running') break
           o.transition(x, 'Complete')
@@ -497,6 +506,7 @@ export class Engine {
             signal,
             !!assignment,
             root,
+            this.observe(j.id, 'Task tests'),
           )
           j.checks.push({ ...c, stage: 'Task' })
           update(name + (c.ok ? ' passed.' : ' failed.'))
@@ -677,6 +687,7 @@ export class Engine {
           },
           !!assignment,
           root,
+          this.observe(j.id, 'Integration tests'),
         )
         valid()
         if (

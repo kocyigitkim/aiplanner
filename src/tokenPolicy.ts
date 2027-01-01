@@ -96,9 +96,21 @@ export function summarizeChecks(output: string) {
   const results = output.split(/\r?\n/).filter((r) => /^ok \d+ - /.test(r))
   const count = output.match(/^# pass (\d+)$/m)?.[1]
   if (!count || +count !== results.length || !/^# fail 0$/m.test(output)) return undefined
-  return redact(
-    count + ' passed · ' + results.map((r) => r.replace(/^ok \d+ - /, '')).join(' | '),
-  ).slice(0, 1800)
+  const skippedCount = output.match(/^# skipped (\d+)$/m)?.[1]
+  const total = output.match(/^# tests (\d+)$/m)?.[1]
+  const complete = skippedCount === '0' && total === count
+  const totals = complete ? count + ' passed, 0 failed, 0 skipped.' : count + ' passed'
+  const names = results.map((r) => r.replace(/^ok \d+ - /, ''))
+  const list = redact(names.join(' | '))
+  if (list.length <= 1700) return totals + ' · ' + list
+  return (
+    totals +
+    ' · Test names (shortened) · ' +
+    names
+      .map((n) => redact(n).slice(0, Math.max(12, Math.floor(1600 / names.length) - 3)))
+      .join(' | ')
+      .slice(0, 1700)
+  )
 }
 export function reviewPath(risk: TaskRisk, files: string[], diff: string, notes: string[] = []) {
   if (!diff.trim() || diff.length > 80000 || !files.length || !inspectSecurity(diff, files).ok)

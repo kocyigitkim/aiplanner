@@ -150,3 +150,15 @@ test('PM-227 honor profile selection, actual limits and call accounting', () => 
   a.throws(() => new Budget().check(session, 'frontend'), /budget/)
   a.match(activity(session, j).requests[0], /Uncached input 30/)
 })
+test('PM-229 keep measured totals before shortening test names', () => {
+  const rows = Array.from(
+    { length: 36 },
+    (_, i) => 'ok ' + (i + 1) + ' - ' + ('title ' + i + ' ').repeat(15),
+  )
+  const output = rows.join('\n') + '\n# tests 36\n# pass 36\n# fail 0\n# skipped 0'
+  const summary = summarizeChecks(output)
+  a.match(summary, /^36 passed, 0 failed, 0 skipped/)
+  a.ok(summary.length <= 1800)
+  a.ok(summary.includes('title 35'))
+  a.doesNotMatch(summarizeChecks(output.replace('skipped 0', 'skipped 1')), /0 skipped/)
+})

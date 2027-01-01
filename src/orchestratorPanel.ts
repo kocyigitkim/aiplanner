@@ -447,7 +447,17 @@ export class Monitor {
       const w = panel.webview,
         uri = (f: string) => w.asWebviewUri(v.Uri.joinPath(media, f)),
         nonce = randomUUID()
-      let last = ''
+      let last = '',
+        lastLive = ''
+      const deliver = (value: unknown) => {
+        const reset = () => {
+          last = ''
+          lastLive = ''
+        }
+        void Promise.resolve(w.postMessage(value)).then((ok) => {
+          if (ok === false) reset()
+        }, reset)
+      }
       const send = () => {
         if (!panel.visible || !allow()) return
         engine.sync()
@@ -470,14 +480,19 @@ export class Monitor {
                 .map((i) => i.title),
         }
         const key = JSON.stringify(snapshot)
+        const live = Object.fromEntries(engine.live)
+        const liveKey = JSON.stringify(live)
         if (last !== key) {
           last = key
-          void w.postMessage(snapshot)
+          deliver({ ...snapshot, live })
+        } else if (lastLive !== liveKey) {
+          deliver({ kind: 'checks', id: x?.id, live })
         }
+        lastLive = liveKey
       }
       this.snapshots.set(p, send)
       const timer = setInterval(() => {
-        if (!engine.running && engine.x?.phase === 'Paused') send()
+        if (engine.running || engine.x?.phase === 'Paused') send()
       }, 1200)
       panel.onDidChangeViewState(() => {
         last = ''

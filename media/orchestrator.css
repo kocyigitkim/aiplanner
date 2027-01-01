@@ -599,3 +599,80 @@ body.vscode-reduce-motion progress::-webkit-progress-value {
   outline: 1px solid var(--vscode-focusBorder);
   outline-offset: 4px;
 }
+#app .liveStep {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 8px 12px;
+  margin-top: 12px;
+  border-radius: 4px;
+  background: var(--vscode-editor-inactiveSelectionBackground, var(--subtle));
+  border-inline-start: 3px solid var(--accent);
+}
+#app .liveStep time {
+  margin-inline-start: auto;
+  color: var(--vscode-foreground);
+}
+#app .liveResult {
+  font-variant-numeric: tabular-nums;
+}
+#app .signal {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 16px;
+  color: var(--accent);
+}
+#app .signal i {
+  width: 3px;
+  height: 12px;
+  background: currentColor;
+  border-radius: 4px;
+}
+#app .signal i:nth-child(odd) {
+  height: 6px;
+}
+#app .signal i:nth-child(3) {
+  height: 16px;
+}
+@keyframes live-count {
+  from {
+    opacity: 0.65;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes live-signal {
+  from {
+    transform: scaleY(0.45);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.vscode-reduce-motion) #app .countIn {
+    animation: live-count 180ms ease-out;
+  }
+  body:not(.vscode-reduce-motion) #app .signal i {
+    animation: live-signal 200ms ease-in-out alternate 4;
+  }
+  #app .signal i:nth-child(2) {
+    animation-delay: 60ms !important;
+  }
+  #app .signal i:nth-child(3) {
+    animation-delay: 120ms !important;
+  }
+  #app .signal i:nth-child(4) {
+    animation-delay: 180ms !important;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  body:not(.vscode-reduce-motion) #app .signal.beat i {
+    animation: none;
+  }
+}

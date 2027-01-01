@@ -546,12 +546,22 @@ export function approvedChecks(list: string[], available: string[]) {
     list.every((k) => available.includes(k))
   )
 }
+export type LiveCheck = {
+  command: string
+  started: number
+  passed: number
+  failed: number
+  skipped: number
+}
+type CheckListener = (value?: LiveCheck) => void
+
 export function checkScript(
   cwd: string,
   name: string,
   signal: AbortSignal,
   strict = false,
   root = cwd,
+  observe?: CheckListener,
 ) {
   if (!scripts(cwd).includes(name)) throw Error('Check the test command.')
   const at = Date.now()
@@ -566,11 +576,14 @@ export function checkScript(
       }
     : process.env
   return new Promise<Check>((resolve) => {
-    execFile(
+    const current = { command: testCommand(name), started: at, passed: 0, failed: 0, skipped: 0 }
+    observe?.({ ...current })
+    const child = execFile(
       direct ? 'node' : process.platform === 'win32' ? 'npm.cmd' : 'npm',
       direct ? nodeTest.split(' ').slice(1) : ['run', name],
       { cwd, env, signal, timeout: 600000, maxBuffer: 8000000 },
       (err, out, stderr) => {
+        observe?.()
         const incomplete =
           ((strict || direct) && skipped(out + '\n' + stderr)) ||
           (direct &&
@@ -601,6 +614,21 @@ export function checkScript(
         })
       },
     )
+    if (!observe) return
+    let pending = ''
+    child.stdout?.on('data', (chunk) => {
+      const lines = (pending + chunk).split(/\r?\n/)
+      pending = lines.pop()!.slice(-4096)
+      let changed = false
+      for (const line of lines) {
+        if (!/^(not )?ok \d+\b/.test(line)) continue
+        if (/# (skip|todo)\b/i.test(line)) current.skipped++
+        else if (line.startsWith('not ')) current.failed++
+        else current.passed++
+        changed = true
+      }
+      if (changed) observe({ ...current })
+    })
   })
 }
 export function passed(checks: Check[], commit: string, current: string) {
@@ -876,13 +904,14 @@ export async function combined(
   update: (c: Check) => void,
   strict = false,
   root = cwd,
+  observe?: CheckListener,
 ) {
   if ((await cleanHead(cwd)) !== base) await git(cwd, 'merge', '--no-edit', base)
   const commit = await cleanHead(cwd)
   const checks: Check[] = []
   for (const name of commands) {
     signal.throwIfAborted()
-    const check = await checkScript(cwd, name, signal, strict, root)
+    const check = await checkScript(cwd, name, signal, strict, root, observe)
     checks.push(check)
     update(check)
     if (!check.ok) break

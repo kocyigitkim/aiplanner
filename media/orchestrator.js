@@ -67,6 +67,11 @@ function log(parent, x) {
   show()
 }
 window.addEventListener('message', (e) => {
+  if (e.data.kind === 'checks' && data?.x && data.x.id === e.data.id) {
+    data.live = e.data.live
+    showLive()
+    return
+  }
   if (e.data.kind !== 'snapshot') return
   if (data?.x?.id !== e.data.x?.id) {
     tab = 'Overview'
@@ -114,7 +119,6 @@ function summary(root, x) {
       : 'Run stopped'
     : lead?.title || (total ? 'Final checks' : 'No tasks')
   node('h2', info, title)
-  const stage = lead?.events?.findLast((v) => v.endsWith(' · ' + (lead.agent || x.provider)))
   const label = {
     review: 'Review required',
     merge: 'Merge required',
@@ -128,7 +132,10 @@ function summary(root, x) {
     x.ended
       ? data.title
       : label[status] ||
-          [lead?.agent || x.provider, stage?.split(' · ')[0] || activityText(lead?.events?.at(-1))]
+          [
+            lead?.agent || x.provider,
+            lead?.recovery?.active?.role || activityText(lead?.events?.at(-1)),
+          ]
             .filter(Boolean)
             .join('  /  '),
     'muted',
@@ -159,6 +166,9 @@ function summary(root, x) {
     const cursor = node('span', fill, '', 'cursor ' + status)
     cursor.setAttribute('aria-hidden', 'true')
   }
+  const live = node('div', band, '', 'liveSteps')
+  live.setAttribute('aria-label', 'Current activity')
+  showLive()
   const bar = node('div', band, '', 'metrics')
   const checks = x.jobs.flatMap((j) => j.checks).concat(x.finalChecks || [])
   const passed = checks.filter((c) => c.ok).length
@@ -177,12 +187,59 @@ function summary(root, x) {
       done && (!x.ended || done === total)
         ? duration(0, (((x.ended || Date.now()) - x.started) * (total - done)) / done)
         : 'Unavailable',
+      'remaining',
     ],
   ]) {
     const item = node('div', bar)
     node('span', item, k)
     node('strong', item, String(v), cls)
   }
+}
+function showLive() {
+  const area = app.querySelector('.liveSteps')
+  if (!area) return
+  const x = data.x
+  const steps = Object.entries(data.live || {})
+  for (const job of x.jobs) {
+    const active = job.recovery?.active
+    if (job.status === 'running' && active && !data.live?.[job.id]) {
+      steps.push([job.id, { stage: active.role, command: job.agent, started: active.started }])
+    }
+  }
+  const keep = new Set()
+  if (!x.ended)
+    for (const [id, step] of steps) {
+      keep.add(id)
+      let row = [...area.children].find((r) => r.dataset.job === id)
+      if (!row) {
+        row = node('div', area, '', 'liveStep')
+        row.dataset.job = id
+        const bars = node('span', row, '', 'signal')
+        bars.setAttribute('aria-hidden', 'true')
+        for (let i = 0; i < 4; i++) node('i', bars)
+        node('strong', row)
+        node('span', row, '', 'liveResult').setAttribute('role', 'status')
+        node('time', row)
+      }
+      row.title = [x.jobs.find((j) => j.id === id)?.title, step.command].filter(Boolean).join(' · ')
+      row.querySelector('strong').textContent = step.stage
+      const result = row.querySelector('.liveResult')
+      const value =
+        step.passed == null
+          ? step.command
+          : step.passed + ' passed  ·  ' + step.failed + ' failed  ·  ' + step.skipped + ' skipped'
+      if (result.textContent !== value) {
+        result.textContent = value
+        result.classList.toggle('failed', !!(step.failed || step.skipped))
+        result.classList.remove('countIn')
+        void result.offsetWidth
+        result.classList.add('countIn')
+      }
+      const timer = row.querySelector('time')
+      timer.dataset.start = step.started
+      timer.textContent = duration(step.started)
+    }
+  for (const row of [...area.children]) if (!keep.has(row.dataset.job)) row.remove()
 }
 function taskList(parent, x) {
   const section = node('section', parent, '', 'tasks')
@@ -321,16 +378,14 @@ function agents(parent, x, all = false) {
       : j.calls?.find((c) => c.role === 'Development')?.provider || x.provider
     node('strong', section, label, active ? 'provider running' : 'provider')
     taskButton(section, j)
+    const line = node('p', section)
+    node('span', line, activityText(j.events.at(-1)) + ' · ')
+    const clock = node('time', line, duration(j.started, j.ended))
+    if (active && j.started) clock.dataset.start = j.started
     node(
-      'p',
-      section,
-      [
-        activityText(j.events.at(-1)),
-        duration(j.started, j.ended),
-        j.usage == null ? 'Tokens unavailable' : format(j.usage) + ' tokens',
-      ]
-        .filter(Boolean)
-        .join(' · '),
+      'span',
+      line,
+      ' · ' + (j.usage == null ? 'Tokens unavailable' : format(j.usage) + ' tokens'),
     )
     const a = data.roles?.[j.id]
     if (all && a) {
@@ -601,5 +656,18 @@ setInterval(() => {
   if (!x || x.ended) return
   const elapsed = app.querySelector('.elapsed')
   if (elapsed) elapsed.textContent = duration(x.started)
+  for (const el of app.querySelectorAll('time[data-start]')) {
+    el.textContent = duration(Number(el.dataset.start))
+    const signal = el.parentElement.querySelector('.signal')
+    if (signal) signal.classList.toggle('beat')
+  }
+  const remaining = app.querySelector('.remaining')
+  const { done, total } = data.progress
+  if (remaining && done)
+    remaining.textContent = duration(0, ((Date.now() - x.started) * (total - done)) / done)
 }, 1000)
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) send('sync')
+})
+window.addEventListener('focus', () => send('sync'))
 send('sync')

@@ -877,6 +877,27 @@ test('PM-203 keep focus on the correct task and animate only new data', async (t
     )
     data.x.jobs[1].status = 'running'
     assert.equal(await update(), 1)
+    await page.evaluate(() => {
+      const input = document.querySelector('nav [aria-pressed=true]')
+      input.focus()
+      window.visit = input
+      window.dispatchEvent(
+        new MessageEvent('message', {
+          data: {
+            kind: 'checks',
+            id: 'run',
+            live: {
+              b: { stage: 'Task tests', started: Date.now(), passed: 5, failed: 0, skipped: 0 },
+            },
+          },
+        }),
+      )
+      window.tick()
+    })
+    assert.match(await page.locator('.liveStep').textContent(), /5 passed/)
+    assert(await page.evaluate(() => window.visit === document.activeElement))
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+    assert.equal(await page.evaluate(() => window.last.action), 'sync')
     data.progress = { done: 1, total: 2, percent: 50 }
     data.x.jobs[0].status = 'done'
     await update()
@@ -954,4 +975,23 @@ test('PM-228 run Node.js tests in a worktree without a package manifest', async 
   )
   assert.deepEqual(o.scripts(cwd), ['test'])
   assert.throws(() => o.checkScript(cwd, name, signal))
+})
+test('PM-229 report live results before the process exits', async () => {
+  const dir = tmp()
+  fs.writeFileSync(
+    path.join(dir, 'test.test.cjs'),
+    "const t=require('node:test');t('first',()=>{});t('second',()=>new Promise(r=>setTimeout(r,200)))",
+  )
+  const updates = []
+  const check = await o.checkScript(
+    dir,
+    o.scripts(dir)[0],
+    new AbortController().signal,
+    true,
+    dir,
+    (c) => updates.push(c?.passed),
+  )
+  assert(check.ok)
+  assert.deepEqual(updates, [0, 1, 2, undefined])
+  assert.match(check.summary, /2 passed, 0 failed, 0 skipped/)
 })
