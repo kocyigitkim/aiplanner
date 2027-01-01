@@ -24,6 +24,7 @@ import { stepProgress } from './planTool'
 import { documentHtml } from './screen'
 import { activityItem, details } from './details'
 
+import {Monitor} from './orchestratorPanel'
 export function activate(context: v.ExtensionContext) {
   const store = new Store(join(context.globalStorageUri.fsPath, 'plan.sqlite'))
   const bus = new Changes(store)
@@ -590,6 +591,9 @@ export function activate(context: v.ExtensionContext) {
     return v.commands.executeCommand('pm.' + row.command, row.item)
   })
   modesUI(context, store, onItem, roots, refresh, showDetails)
+  const monitor = new Monitor(context,refresh)
+  context.subscriptions.push(monitor)
+  onItem('orchestrator', i => monitor.open(i,store))
   const live = execute(context, store, onItem, refresh, showDetails, stream)
   context.subscriptions.push(
     ...['pm.codex', 'pm.codexPrimary'].map((id) =>
